@@ -73,6 +73,19 @@ describe('renderSlide', () => {
       expect([t, (await renderSlide(slide(t, 'Order online at https://himalpashmina.com.np/collections/winter-2026 today'), { colours }, '1:1')).overflow]).toEqual([t, false]);
   });
 
+  it('a price stays on one line with its currency', async () => {
+    const cases = [
+      ['headline', 'Dashain offer: हिमाल पश्मिना shawls now रु १,४९९ only', 'रु'],
+      ['offer', 'Handwoven pashmina shawls now only Rs. 1,499 this week', 'Rs.'],
+      ['headline', 'शुद्ध पश्मिना सल अब जम्मा रु. १,४९९ मा', 'रु.'],
+    ] as const;
+    for (const [t, h, cur] of cases) {
+      const { png } = await renderSlide({ template: t, headline: h }, { colours }, '1:1');
+      const bound = await renderSlide({ template: t, headline: h.replace(`${cur} `, `${cur}\u00A0`) }, { colours }, '1:1');
+      expect([h, Buffer.from(png).equals(Buffer.from(bound.png))]).toEqual([h, true]);
+    }
+  });
+
   it('text that does not fit is cut between lines, never through one', async () => {
     const long = 'Our Bhaktapur weavers spent the whole monsoon preparing a new collection of handwoven pashmina shawls, scarves and blankets in twelve colours, and every piece is now ready in our Thamel store for winter';
     const o = { size: 65, min: 65, width: 908, color: '#000000', bold: true, leading: 0.02 };

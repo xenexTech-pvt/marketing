@@ -56,12 +56,15 @@ export const readableOn = (fill: string, ...cands: string[]) =>
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** A currency before an amount ("Rs. 1,499", "रु १,४९९"): the space after it must not break the line. */
+const PRICE = /(?<=^|\s)(Rs\.?|NPR|रु\.?|रू\.?) (?=[\d०-९])/giu;
+
 type TextOpts = { size: number; min: number; width: number; maxH: number; color: string; bold?: boolean; leading?: number; cap?: number };
 
 async function draw(str: string, size: number, o: TextOpts, wrap: 'word' | 'word-char' = 'word-char') {
   const { data, info } = await sharp({
     text: {
-      text: `<span foreground="${o.color}">${esc(str.replace(/\s—\s/g, '\u00A0— ').replace(/ (\S+)$/, '\u00A0$1'))}</span>`,
+      text: `<span foreground="${o.color}">${esc(str.replace(/\s—\s/g, '\u00A0— ').replace(PRICE, '$1\u00A0').replace(/ (\S+)$/, '\u00A0$1'))}</span>`,
       font: `Noto Sans${o.bold ? ' Bold' : ''} ${size}`,
       ...(o.width ? { width: Math.round(o.width) } : {}),
       dpi: 72,
