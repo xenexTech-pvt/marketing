@@ -18,7 +18,7 @@ const NAV_ID: Record<Schemas['HomeModule'], string> = { publish: 'publish', appr
 const ACTION: Record<string, string> = {
   publish_manual: 'Post and confirm', publish_unknown: 'Say whether it posted', publish_stuck: 'Fix the posts',
   approvals_due: 'Review and approve', approvals_waiting: 'Review and approve', approvals_lapsed: 'Approve again', drafts_blocked: 'Fix the draft',
-  drafts_missing: 'Write the drafts', plan_week_missing: 'Plan the week', brief_waiting: 'Review the brief', run_confirm: 'Confirm the cost',
+  drafts_missing: 'Write the drafts', drafts_ready: 'Mark ready', plan_week_missing: 'Plan the week', brief_waiting: 'Review the brief', run_confirm: 'Confirm the cost',
   observations_new: 'See what changed', opportunities_new: 'Decide', facts_conflicts: 'Resolve', facts_review: 'Review the facts',
   readiness_gates: 'Fix it', readiness_missing: 'See what is missing', setup_import: 'Add sources', setup_channels: 'Choose channels', setup_competitor: 'Add a competitor',
 };
