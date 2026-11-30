@@ -148,6 +148,24 @@ describe('renderSlide', () => {
     expect(await darkInBox('#c00000')).toBe(0); // a red wordmark shows as it is
   });
 
+  it('every template draws the badge, and a long badge fits at every ratio', async () => {
+    const kit: BrandKit = { colours: { ...colours, accent: '#c00000' } };
+    const red = async (s: Slide, r: Ratio) => {
+      const out = await renderSlide(s, kit, r);
+      const { data } = await px(out.png);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 3) if (data[i]! > 150 && data[i + 1]! < 60 && data[i + 2]! < 60) n++;
+      return { n, overflow: out.overflow };
+    };
+    for (const t of templates)
+      for (const r of ratios) {
+        const base: Slide = { template: t, headline: 'Fees to college', subline: 'Fee goes to the college' };
+        const plain = await red(base, r);
+        const tagged = await red({ ...base, badge: 'Fees reach the college, not the household' }, r);
+        expect([t, r, tagged.n - plain.n > 20000, tagged.overflow]).toEqual([t, r, true, false]); // the accent pill is there
+      }
+  });
+
   it("a badge's text stays inside its pill when it wraps", async () => {
     const kit: BrandKit = { colours: { primary: '#0f5257', text: '#000000', background: '#ffffff', accent: '#f2b33d' } };
     for (const r of ['1:1', '16:9'] as const) {

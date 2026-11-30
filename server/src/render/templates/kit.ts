@@ -128,6 +128,21 @@ const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="htt
 
 export const rect = (w: number, h: number, fill: string, op = 1, r = 0) =>
   svg(w, h, `<rect width="${w}" height="${h}" rx="${r}" fill="${fill}" fill-opacity="${op}"/>`);
+/** The slide's badge: its text on a pill of the accent colour, at most `width` wide. */
+export async function badgePill(c: Ctx, width: number): Promise<(Item & { overflow: boolean }) | undefined> {
+  if (!c.slide.badge) return undefined;
+  const { s, c: col } = c;
+  const padX = s * 0.04;
+  const t = await fitText(c.slide.badge, { size: s * 0.075, min: s * 0.04, width: width - 2 * padX, maxH: s * 0.2, bold: true, color: readableOn(col.accent, col.bg, col.text) });
+  const [w, h] = [Math.round(t.w + 2 * padX), Math.round(t.h + s * 0.03)];
+  // fully round ends only up to one line's height: the ends of a taller pill would cut into its first and last lines
+  const input = await sharp(rect(w, h, col.accent, 1, Math.min(h / 2, s * 0.05)))
+    .composite([{ input: t.input, left: Math.round(padX), top: Math.round((h - t.h) / 2) }])
+    .png()
+    .toBuffer();
+  return { input, w, h, overflow: t.overflow };
+}
+
 const disc = (d: number, fill: string, op: number) =>
   svg(d, d, `<circle cx="${d / 2}" cy="${d / 2}" r="${d / 2}" fill="${fill}" fill-opacity="${op}"/>`);
 
