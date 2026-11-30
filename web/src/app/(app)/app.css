@@ -89,7 +89,8 @@
   .btn-quiet:not(:disabled):hover { background: color-mix(in oklab, var(--theme-ink) 7%, transparent); }
   .btn-danger { background: var(--color-panel); color: var(--theme-danger); border-color: color-mix(in oklab, var(--theme-danger) 40%, transparent); }
 
-  .field { display: grid; gap: 0.375rem; }
+  /* minmax(0, 1fr): a control with a wide built-in minimum (a date input) shrinks to the field instead of spilling out */
+  .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; }
   .label { font-size: var(--text-sm); font-weight: 550; }
   .hint { font-size: var(--text-sm); color: var(--theme-muted); }
   .input {

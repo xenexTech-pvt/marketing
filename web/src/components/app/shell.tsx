@@ -41,9 +41,16 @@ export function Shell({ children }: { children: ReactNode }) {
 function Nav() {
   const pathname = usePathname();
   const brandId = useBrandId();
+  const list = useRef<HTMLUListElement>(null);
+  // On a phone the row scrolls sideways: bring the current module into view, or the owner cannot see where they are.
+  useEffect(() => {
+    const ul = list.current;
+    const a = ul?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (ul && a && ul.scrollWidth > ul.clientWidth) ul.scrollLeft += a.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - a.offsetWidth) / 2;
+  }, [pathname]);
   return (
     <nav aria-label="Product" className="-mx-1 w-full md:mx-0">
-      <ul className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+      <ul ref={list} className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
         {NAV.map((item) => {
           const href = item.href(brandId);
           const current = href !== null && (item.id === 'home' ? pathname === href || pathname === '/app' || pathname.startsWith('/app/brands') : pathname.startsWith(href));

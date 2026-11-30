@@ -207,7 +207,7 @@ function LeftOut({ v }: { v: DraftView }) {
 
 function factLabel(f: Schemas['StudioFactRef']): string {
   const value = f.value === undefined || f.value === null ? '' : typeof f.value === 'string' ? f.value : JSON.stringify(f.value);
-  return `${f.subjectName ?? f.section} · ${f.field}${value ? `: ${value}${f.unit ? ` ${f.unit}` : ''}` : ''}`;
+  return `${f.subjectName ?? label(f.section)} · ${label(f.field)}${value ? `: ${value}${f.unit ? ` ${f.unit}` : ''}` : ''}`;
 }
 
 function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView; onDirty: (d: boolean) => void; save: MutableRefObject<(() => void) | null> }) {
@@ -364,7 +364,8 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
             </div>
             <div className="field">
               <label className="label" htmlFor={`tags-${ci}`}>Hashtags in {lang}</label>
-              <input id={`tags-${ci}`} className="input" lang={c.language} value={c.hashtags} onChange={(e) => setCopy({ hashtags: e.target.value })} />
+              {/* grows with the list, so every hashtag can be read without scrolling inside the box */}
+              <textarea id={`tags-${ci}`} rows={1} className="input field-sizing-content h-auto min-h-10 resize-y py-2 leading-normal" lang={c.language} value={c.hashtags} onChange={(e) => setCopy({ hashtags: e.target.value })} />
               <p className="hint">Separate with spaces. No # needed.</p>
             </div>
           </fieldset>

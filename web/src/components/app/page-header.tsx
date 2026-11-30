@@ -8,7 +8,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
         <h1 className="text-2xl leading-snug font-semibold">{title}</h1>
         {description ? <p className="max-w-[65ch] text-muted">{description}</p> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {/* max-w-full lets the buttons wrap on a phone instead of running off the screen */}
+      {actions ? <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
   );
 }
