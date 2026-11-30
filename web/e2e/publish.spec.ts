@@ -158,14 +158,14 @@ test.describe('publish, full flow against the real API and mock model', () => {
     await expect(en.getByRole('button', { name: 'Copy Caption' })).toContainText('Copied');
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(LONG);
     const download = page.getByRole('link', { name: /^Download instagram-1\.png/ });
-    await expect(download).toContainText('1:1 · 1080 × 1080'); // Instagram takes 1:1 first; the draft also has 4:5
+    await expect(download).toContainText('4:5 · 1080 × 1350'); // Instagram takes 4:5 when the draft has it
     await expect(page.getByRole('link', { name: /^Download / })).toHaveCount(1);
     const file = await request.get((await download.getAttribute('href'))!);
     expect(file.ok()).toBe(true);
     expect(file.headers()['content-type']).toMatch(/image\/png/);
     expect((await file.body()).subarray(1, 4).toString()).toBe('PNG');
-    const img = page.getByRole('img', { name: /Image 1 of the post, 1:1/ });
-    await expect.poll(() => img.evaluate((e) => [(e as HTMLImageElement).naturalWidth, (e as HTMLImageElement).naturalHeight])).toEqual([1080, 1080]);
+    const img = page.getByRole('img', { name: /Image 1 of the post, 4:5/ });
+    await expect.poll(() => img.evaluate((e) => [(e as HTMLImageElement).naturalWidth, (e as HTMLImageElement).naturalHeight])).toEqual([1080, 1350]);
     if (SHOTS) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.screenshot({ path: `${SHOTS}/job-390.png`, fullPage: true });

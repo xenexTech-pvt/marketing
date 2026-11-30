@@ -97,7 +97,7 @@ describe('publish API', () => {
     expect(body.drafts.map((d: any) => d.draftId)).toEqual([post.id, wide.id]);
     const reasons = (d: any) => Object.fromEntries(d.channels.map((c: any) => [c.platform, c.reason]));
     expect(reasons(body.drafts[0]).x).toBe('Already scheduled to this channel');
-    expect(reasons(body.drafts[0]).instagram).toBeNull(); // a post with no render fits instagram's text
+    expect(reasons(body.drafts[0]).instagram).toMatch(/instagram needs an image or a video/);
     expect(reasons(body.drafts[0]).facebook).toBe('The channel is disabled');
     expect(reasons(body.drafts[1]).instagram).toMatch(/No image in a shape instagram accepts/);
     expect(reasons(body.drafts[1]).x).toBeNull();

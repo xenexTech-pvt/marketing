@@ -103,7 +103,7 @@ describe('scheduling', () => {
     expect(raced.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect((await t.adminQuery(`select state from publish_jobs where draft_id = $1 order by created_at`, [d.id])).map((r) => r.state)).toEqual(['cancelled', 'scheduled']);
     // Another channel is another job.
-    const other = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'instagram', accountName: '@brand' }));
+    const other = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'linkedin', accountName: '@brand' }));
     expect((await schedule(brand, { ...i, channelId: other.id })).state).toBe('scheduled');
   });
 

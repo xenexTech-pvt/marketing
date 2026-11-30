@@ -79,9 +79,10 @@ function Week({ brandId, s }: { brandId: string; s: Schedulable }) {
 function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulable }) {
   const tz = s.timezone;
   const pad = (n: number) => String(n).padStart(2, '0');
-  const [date, setDate] = useState(d.day);
+  // The plan's day, unless it has passed; the plan's channel when the draft fits it.
+  const [date, setDate] = useState(() => { const today = dayKey(new Date(), tz); return d.day >= today ? d.day : today; });
   const [time, setTime] = useState(`${pad(s.settings.windowStart)}:00`);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(d.channels.filter((c) => c.fits && c.platform === d.plannedChannel).slice(0, 1).map((c) => c.channelId)));
   const [results, setResults] = useState<{ id: string; ok: boolean; text: string }[]>([]);
   const id = `d-${d.draftId}`;
   const book = useAct(brandId, async () => {
@@ -101,6 +102,10 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
     setPicked(new Set(out.filter((o) => !o.ok).map((o) => o.id)));
   });
   const toggle = (c: string) => setPicked((p) => { const n = new Set(p); if (n.has(c)) n.delete(c); else n.add(c); return n; });
+  const differs = [
+    date !== d.day ? `the day (the plan has ${formatYmd(d.day)})` : '',
+    [...picked].some((id) => d.channels.find((c) => c.channelId === id)?.platform !== d.plannedChannel) ? `the platform (the plan has ${label(d.plannedChannel)})` : '',
+  ].filter(Boolean);
   return (
     <li className="panel grid gap-4 p-4 md:grid-cols-[8rem_minmax(0,1fr)]">
       {d.thumbnailUrl ? (
@@ -129,6 +134,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
           <div className="field"><label htmlFor={`${id}-day`} className="label">Day</label><input id={`${id}-day`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
           <div className="field"><label htmlFor={`${id}-time`} className="label">Time</label><input id={`${id}-time`} type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} required /></div>
         </div>
+        {differs.length ? <p className="text-sm text-muted">This differs from the plan in {differs.join(' and ')}. You can still schedule it.</p> : null}
         <p className="text-sm text-muted">Times are in {tz}. Posts go out between {pad(s.settings.windowStart)}:00 and {pad(s.settings.windowEnd)}:00 there.</p>
         <div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div>
         {results.length ? <ul aria-label="Scheduling results" role="status" className="grid gap-1 text-sm">{results.map((r) => <li key={r.id} className={r.ok ? 'text-success' : 'text-danger'}>{r.text}</li>)}</ul> : null}

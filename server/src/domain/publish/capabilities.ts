@@ -18,7 +18,7 @@ const cap = (textLimit: number | null, ratios: string[], maxMedia: number): Capa
 
 export const CAPABILITIES: Record<Platform, Capabilities> = {
   facebook: cap(2000, ALL, 10),
-  instagram: cap(2200, ['1:1', '4:5', '9:16'], 10),
+  instagram: cap(2200, ['4:5', '1:1', '9:16'], 10),
   tiktok: cap(2200, ['9:16'], 1),
   youtube: cap(5000, ['16:9', '9:16'], 1),
   linkedin: cap(3000, ['1:1', '4:5', '16:9'], 9),

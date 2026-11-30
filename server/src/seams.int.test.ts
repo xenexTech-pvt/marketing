@@ -107,13 +107,13 @@ describe('the seams between Studio, Approve and Publish', () => {
   it('hands the owner exactly the approved copy and media, and sends exactly that to a connector', async () => {
     const { s, p, jobId } = await scheduledPost();
     const shown = await pkg(p, jobId);
-    expect(shown).toMatchObject({ available: true, ratio: '1:1', captions: [{ language: 'en', caption: 'A warm pashmina shawl. Come and see.', cta: 'Order today', hashtags: ['#pashmina'] }] });
+    expect(shown).toMatchObject({ available: true, ratio: '4:5', captions: [{ language: 'en', caption: 'A warm pashmina shawl. Come and see.', cta: 'Order today', hashtags: ['#pashmina'] }] });
     expect(shown.media).toHaveLength(1);
     expect(shown.media[0].url).toContain(`/brand/${s.brand}/asset/`);
     const { job, calls } = await sendAtItsTime(s.brand, jobId);
     expect(job.state).toBe('published');
     expect(calls).toHaveLength(1);
-    expect(calls[0]!.req).toMatchObject({ caption: 'A warm pashmina shawl. Come and see.\n\nOrder today', hashtags: ['#pashmina'], media: [{ ratio: '1:1', kind: 'image' }] });
+    expect(calls[0]!.req).toMatchObject({ caption: 'A warm pashmina shawl. Come and see.\n\nOrder today', hashtags: ['#pashmina'], media: [{ ratio: '4:5', kind: 'image' }] });
   });
 
   // Each change below lands after the job was scheduled. Nothing stale may reach the package or a connector.

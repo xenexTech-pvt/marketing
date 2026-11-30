@@ -110,7 +110,7 @@ describe('sending a job', () => {
 
   it('one draft on two channels, one failing for a missing permission, ends one published and one failed (AT-015)', async () => {
     const fb = await setup({ platform: 'facebook' });
-    const ig = await setup({ brand: fb.brand, platform: 'instagram', draft: fb.draft });
+    const ig = await setup({ brand: fb.brand, platform: 'linkedin', draft: fb.draft });
     mock.program(ig.key, { result: 'error', kind: 'scope' });
     await Promise.all([send(fb.brand, fb.job.id), send(ig.brand, ig.job.id)]);
     expect(await read(fb.brand, fb.job.id)).toMatchObject({ state: 'published' });
