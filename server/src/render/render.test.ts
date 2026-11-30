@@ -120,6 +120,18 @@ describe('renderSlide', () => {
     }
   });
 
+  it("a quote's attribution stays readable when the primary colour is close to the background", async () => {
+    const kit: BrandKit = { colours: { primary: '#ece4d6', text: '#141414', background: '#f4efe6' } };
+    const dark = async (s: Slide) => {
+      const { data } = await px((await renderSlide(s, kit, '1:1')).png);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 3) if (data[i]! + data[i + 1]! + data[i + 2]! < 300) n++;
+      return n;
+    };
+    const quote: Slide = { template: 'quote', headline: 'Winter sale' };
+    expect((await dark({ ...quote, subline: 'Maya Gurung, Lalitpur' })) - (await dark(quote))).toBeGreaterThan(2000);
+  });
+
   it('a photo renders for every template', async () => {
     const photo = await solid(400, 300, '#336699');
     for (const t of templates) expect((await renderSlide({ ...slide(t), photo }, { colours }, '16:9')).width).toBe(1920);

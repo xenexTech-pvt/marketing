@@ -46,13 +46,13 @@ const lum = (c: string) => {
   const [r, g, b] = rgb(c).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
-const ratio = (a: string, b: string) => {
+export const contrast = (a: string, b: string) => {
   const [hi, lo] = [Math.max(lum(a), lum(b)), Math.min(lum(a), lum(b))];
   return (hi + 0.05) / (lo + 0.05);
 };
 /** The most readable of the candidates on a fill. */
 export const readableOn = (fill: string, ...cands: string[]) =>
-  [...cands, '#ffffff', '#000000'].reduce((best, c) => (ratio(c, fill) > ratio(best, fill) ? c : best));
+  [...cands, '#ffffff', '#000000'].reduce((best, c) => (contrast(c, fill) > contrast(best, fill) ? c : best));
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
