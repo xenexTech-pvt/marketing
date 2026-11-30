@@ -8,13 +8,28 @@ import { audit } from '../audit/index.ts';
 import { cardsOf } from './checks.ts';
 import { getDraftRow, invalidateReady } from './drafts.ts';
 import { assetBytes, loadEnv, loadLogo } from './env.ts';
-import { renderSlide, renderVideo, RenderUnavailable, SIZES, type Renderer, type Slide } from '../../render/index.ts';
+import { renderSlide, renderVideo, RenderUnavailable, SIZES, type BrandKit, type Ratio, type Renderer, type Slide } from '../../render/index.ts';
 
 /** Renderers handed to startRender, by run id; the workflow step takes its own. In-process only. */
 export const pendingRenderers = new Map<string, Renderer>();
 
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const VIDEO_UNAVAILABLE = 'The video could not be made because the video engine (ffmpeg) is not available on this server; the images were kept.';
+const CLOSING_SECONDS = 2;
+
+/** The scene cards, then a closing card with the logo and the call to action (when there is one), held CLOSING_SECONDS. */
+export async function renderDraftVideo(
+  renderer: Renderer,
+  i: { frames: Uint8Array[]; secondsEach: number[]; cta: string | undefined; kit: BrandKit; ratio: Ratio },
+): Promise<{ mp4: Uint8Array; seconds: number; overflow: boolean }> {
+  const cta = i.cta?.trim();
+  const close = cta ? await renderer.renderSlide({ template: 'headline', headline: cta }, i.kit, i.ratio) : undefined;
+  const v = await renderer.renderVideo({
+    frames: close ? [...i.frames, close.png] : i.frames,
+    secondsEach: close ? [...i.secondsEach, CLOSING_SECONDS] : i.secondsEach,
+  });
+  return { ...v, overflow: !!close?.overflow };
+}
 
 export async function renderDraft(brandId: string, runId: string, draftId: string): Promise<{ rendered: number; note?: string }> {
   const plan = await withBrand(brandId, async (tx) => {
@@ -31,6 +46,7 @@ export async function renderDraft(brandId: string, runId: string, draftId: strin
     }
     return {
       d, version: v!.version, kind: d.kind, ratios: v!.content.ratios, seconds: v!.content.scenes.map((s) => s.seconds), slides,
+      cta: v!.content.copies[0]?.cta, // the video closes on the call to action in the draft's first language
       kit: { ...env.kit, ...(logo ? { logo: logo.bytes } : {}) }, used: logo ? { logoAssetId: logo.assetId } : {}, tenantId: await tenantOf(tx),
     };
   });
@@ -54,9 +70,9 @@ export async function renderDraft(brandId: string, runId: string, draftId: strin
   let note: string | undefined;
   if (plan.kind === 'video') {
     try {
-      const v = await renderer.renderVideo({ frames: first, secondsEach: plan.seconds });
       const ratio = plan.ratios[0]!;
-      records.push({ ratio, ...SIZES[ratio], overflow: false, index: 0, type: 'video', ...(await store(v.mp4, 'mp4', 'video/mp4')) });
+      const v = await renderDraftVideo(renderer, { frames: first, secondsEach: plan.seconds, cta: plan.cta, kit: plan.kit, ratio });
+      records.push({ ratio, ...SIZES[ratio], overflow: v.overflow, index: 0, type: 'video', ...(await store(v.mp4, 'mp4', 'video/mp4')) });
     } catch (e) {
       if (!(e instanceof RenderUnavailable)) throw e;
       note = VIDEO_UNAVAILABLE;

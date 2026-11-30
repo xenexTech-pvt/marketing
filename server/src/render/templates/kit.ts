@@ -19,6 +19,8 @@ export type Result = { layers: Layer[]; overflow: boolean };
 export type Item = { input: Buffer; w: number; h: number; gap?: number };
 
 const FONT_DIR = fileURLToPath(new URL('../../../assets/fonts/', import.meta.url));
+// On macOS Pango defaults to CoreText, which ignores the fonts registered below and draws a system face; fontconfig is what Linux uses.
+process.env.PANGOCAIRO_BACKEND ??= 'fc';
 let fontsReady: Promise<unknown> | undefined;
 /** Registers the bundled files with fontconfig (once per process) so Pango finds them by family and falls back to Devanagari. */
 export function loadFonts(): Promise<unknown> {
@@ -44,27 +46,44 @@ const lum = (c: string) => {
   const [r, g, b] = rgb(c).map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
-const ratio = (a: string, b: string) => {
+export const contrast = (a: string, b: string) => {
   const [hi, lo] = [Math.max(lum(a), lum(b)), Math.min(lum(a), lum(b))];
   return (hi + 0.05) / (lo + 0.05);
 };
+/** Whether most of a logo's ink is too close to `bg` to see, as a white wordmark made for dark backgrounds is on a white card. */
+export async function fadesInto(png: Buffer, bg: string): Promise<boolean> {
+  const data = await sharp(png).ensureAlpha().raw().toBuffer();
+  let [ink, faint, clear] = [0, 0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3]! < 128) {
+      clear++;
+      continue;
+    }
+    ink++;
+    if (contrast(`#${[...data.subarray(i, i + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`, bg) < 1.5) faint++;
+  }
+  return clear > 0 && faint > ink / 2; // an opaque logo brings its own background
+}
 /** The most readable of the candidates on a fill. */
 export const readableOn = (fill: string, ...cands: string[]) =>
-  [...cands, '#ffffff', '#000000'].reduce((best, c) => (ratio(c, fill) > ratio(best, fill) ? c : best));
+  [...cands, '#ffffff', '#000000'].reduce((best, c) => (contrast(c, fill) > contrast(best, fill) ? c : best));
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** A currency before an amount ("Rs. 1,499", "रु १,४९९"): the space after it must not break the line. */
+const PRICE = /(?<=^|\s)(Rs\.?|NPR|रु\.?|रू\.?) (?=[\d०-९])/giu;
+
 type TextOpts = { size: number; min: number; width: number; maxH: number; color: string; bold?: boolean; leading?: number; cap?: number };
 
-async function draw(str: string, size: number, o: TextOpts) {
+async function draw(str: string, size: number, o: TextOpts, wrap: 'word' | 'word-char' = 'word-char') {
   const { data, info } = await sharp({
     text: {
-      text: `<span foreground="${o.color}">${esc(str.replace(/\s—\s/g, '\u00A0— ').replace(/ (\S+)$/, '\u00A0$1'))}</span>`,
+      text: `<span foreground="${o.color}">${esc(str.replace(/\s—\s/g, '\u00A0— ').replace(PRICE, '$1\u00A0').replace(/ (\S+)$/, '\u00A0$1'))}</span>`,
       font: `Noto Sans${o.bold ? ' Bold' : ''} ${size}`,
       ...(o.width ? { width: Math.round(o.width) } : {}),
       dpi: 72,
       rgba: true,
-      wrap: 'word-char',
+      wrap,
       spacing: Math.round(size * (o.leading ?? 0)),
     },
   })
@@ -73,31 +92,57 @@ async function draw(str: string, size: number, o: TextOpts) {
   return { input: data, w: info.width, h: info.height };
 }
 
-/** Wraps and shrinks step by step down to `min`; if it still does not fit, keeps the whole lines that do and flags overflow. */
+/**
+ * Wraps and shrinks step by step down to `min`; if it still does not fit, keeps the whole lines that do and flags overflow.
+ * `cap` is how tall the text may grow before it shrinks; at `min` only the real space, `maxH`, decides overflow.
+ */
 export async function fitText(str: string, o: TextOpts): Promise<Item & { overflow: boolean }> {
   await loadFonts();
-  const maxH = Math.min(o.maxH, o.cap ?? Infinity);
-  const word = str.split(/\s+/).reduce((a, w) => (w.length > a.length ? w : a), '');
-  // a single word wider than the box would be broken mid-word, which counts as not fitting
-  const fits = async (size: number, t: Item) => t.h <= maxH && (await draw(word, size, { ...o, width: 0 })).w <= o.width;
+  // A word wider than the box would be broken mid-word, which counts as not fitting. Wrapping at word boundaries only
+  // shows it: such a word sticks out past the width, while a web address still breaks at its slashes.
+  const fits = async (size: number, t: Item, maxH = Math.min(o.maxH, o.cap ?? Infinity)) =>
+    t.h <= maxH && (await draw(str, size, o, 'word')).w <= o.width;
   let size = Math.round(o.size);
   let t = await draw(str, size, o);
   while (!(await fits(size, t)) && size > Math.round(o.min)) {
     size = Math.max(Math.round(o.min), Math.floor(size * 0.9));
     t = await draw(str, size, o);
   }
-  if (await fits(size, t)) return { ...t, overflow: false };
-  const line = (await draw('Ag\u0939\u093f', size, { ...o, width: 0 })).h; // one line's height at this size
-  const cropH = Math.min(Math.max(line, Math.floor(maxH / line) * line), t.h);
+  if (await fits(size, t, o.maxH)) return { ...t, overflow: false };
+  if (t.h <= o.maxH) return { ...t, overflow: true }; // a word is broken, but every line is there
+  // Cut below the last whole line that fits: the height of the most words that fit. A drawing is only as tall as its
+  // ink, and a line with Devanagari is taller than one without, so no single line height finds the breaks.
+  const words = str.split(/\s+/);
+  let [fit, lo, hi] = [0, 1, words.length - 1];
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const h = (await draw(words.slice(0, mid).join(' '), size, o)).h;
+    if (h <= o.maxH) [fit, lo] = [h, mid + 1];
+    else hi = mid - 1;
+  }
+  const cropH = fit || o.maxH;
   return { input: await sharp(t.input).extract({ left: 0, top: 0, width: t.w, height: cropH }).png().toBuffer(), w: t.w, h: cropH, overflow: true };
 }
 
 const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`);
 
-export const pill = (w: number, h: number, fill: string) =>
-  svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${fill}"/>`);
 export const rect = (w: number, h: number, fill: string, op = 1, r = 0) =>
   svg(w, h, `<rect width="${w}" height="${h}" rx="${r}" fill="${fill}" fill-opacity="${op}"/>`);
+/** The slide's badge: its text on a pill of the accent colour, at most `width` wide. */
+export async function badgePill(c: Ctx, width: number): Promise<(Item & { overflow: boolean }) | undefined> {
+  if (!c.slide.badge) return undefined;
+  const { s, c: col } = c;
+  const padX = s * 0.04;
+  const t = await fitText(c.slide.badge, { size: s * 0.075, min: s * 0.04, width: width - 2 * padX, maxH: s * 0.2, bold: true, color: readableOn(col.accent, col.bg, col.text) });
+  const [w, h] = [Math.round(t.w + 2 * padX), Math.round(t.h + s * 0.03)];
+  // fully round ends only up to one line's height: the ends of a taller pill would cut into its first and last lines
+  const input = await sharp(rect(w, h, col.accent, 1, Math.min(h / 2, s * 0.05)))
+    .composite([{ input: t.input, left: Math.round(padX), top: Math.round((h - t.h) / 2) }])
+    .png()
+    .toBuffer();
+  return { input, w, h, overflow: t.overflow };
+}
+
 const disc = (d: number, fill: string, op: number) =>
   svg(d, d, `<circle cx="${d / 2}" cy="${d / 2}" r="${d / 2}" fill="${fill}" fill-opacity="${op}"/>`);
 
@@ -114,11 +159,15 @@ export async function photoFrame(photo: Uint8Array, w: number, h: number, r: num
     .toBuffer();
 }
 
-/** A full-bleed photo with the background colour fading in over the text side, so the text keeps its contrast. */
-export async function bleed(c: Ctx): Promise<Layer[]> {
+/**
+ * A full-bleed photo with the background colour fading in over the text side, so the text keeps its contrast.
+ * Upright cards fade from the bottom, fully by `textTop` (a long headline reaches higher than a short one).
+ */
+export async function bleed(c: Ctx, textTop: number): Promise<Layer[]> {
   const { W, H, land } = c;
   const [x2, y2] = land ? [1, 0] : [0, 1];
-  const [a, b] = land ? [0.2, 0.62] : [0.2, 0.55];
+  const b = land ? 0.62 : Math.min(0.55, (textTop - c.m / 2) / H);
+  const a = land ? 0.2 : Math.max(0, b - 0.35);
   const fade = svg(W, H, `<defs><linearGradient id="g" x1="0" y1="0" x2="${x2}" y2="${y2}">
     <stop offset="${a}" stop-color="${c.c.bg}" stop-opacity="${land ? 0.96 : 0}"/>
     <stop offset="${b}" stop-color="${c.c.bg}" stop-opacity="${land ? 0.78 : 0.92}"/>

@@ -1,5 +1,4 @@
-import sharp from 'sharp';
-import { decor, fitText, photoFrame, pill, readableOn, stack, type Ctx, type Item, type Layer, type Result } from './kit.ts';
+import { badgePill, decor, fitText, photoFrame, stack, type Ctx, type Item, type Layer, type Result } from './kit.ts';
 
 export async function offer(c: Ctx): Promise<Result> {
   const { s, m, W, H, land, slide, c: col } = c;
@@ -22,15 +21,7 @@ export async function offer(c: Ctx): Promise<Result> {
     }
   } else layers.push(...decor(c));
 
-  const fill = col.accent;
-  const ink = readableOn(fill, col.bg, col.text);
-  let badge: (Item & { overflow: boolean }) | undefined;
-  if (slide.badge) {
-    const padX = s * 0.04;
-    const t = await fitText(slide.badge, { size: s * 0.075, min: s * 0.04, width: width - 2 * padX, maxH: s * 0.2, bold: true, color: ink });
-    const [w, h] = [Math.round(t.w + 2 * padX), Math.round(t.h + s * 0.03)];
-    badge = { ...t, input: await pillWith(t.input, w, h, fill, padX), w, h };
-  }
+  const badge = await badgePill(c, width);
   const straddle = badgeY !== undefined && badge;
   if (straddle) y0 += badge!.h / 2;
 
@@ -48,13 +39,4 @@ export async function offer(c: Ctx): Promise<Result> {
   layers.push(...stack(items, x, y0 + (straddle ? s * 0.05 : 0), y1, slide.photo && !land ? 'top' : 'center'));
   if (straddle) layers.push({ input: badge!.input, left: m + Math.round(s * 0.03), top: Math.round(badgeY! - badge!.h / 2) });
   return { layers, overflow: head.overflow || !!sub?.overflow || !!badge?.overflow };
-}
-
-/** A pill of `fill` with the text image centred inside. */
-async function pillWith(text: Buffer, w: number, h: number, fill: string, padX: number): Promise<Buffer> {
-  const meta = await sharp(text).metadata();
-  return sharp(pill(w, h, fill))
-    .composite([{ input: text, left: Math.round(padX), top: Math.round((h - meta.height!) / 2) }])
-    .png()
-    .toBuffer();
 }
