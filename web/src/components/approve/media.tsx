@@ -14,14 +14,18 @@ export function Media({ d }: { d: Draft }) {
   return (
     <div className="grid gap-6">
       {[...groups].map(([ratio, list]) => {
-        const sorted = [...list].sort((a, b) => a.index - b.index);
+        // The video first, then its scene stills (or the slides); only the stills are counted.
+        const sorted = [...list].sort((a, b) => Number(b.type === 'video') - Number(a.type === 'video') || a.index - b.index);
+        const stills = sorted.filter((r) => r.type !== 'video').length;
+        const word = d.kind === 'video' ? 'Scene' : 'Slide';
         return (
           <section key={ratio} aria-label={`Size ${ratio}`} className="grid gap-3">
             {groups.size > 1 || sorted.length > 1 ? <h3 className="text-sm font-semibold">Size {ratio} <span className="font-normal text-muted">· {sorted[0]!.width} × {sorted[0]!.height}</span></h3> : null}
             <ol className="flex flex-wrap items-start gap-4">
               {sorted.map((r) => {
-                const text = r.type === 'video' ? scenes.map((s) => s.onScreenText).join(', ') : slides[r.index]?.headline;
-                const label = r.type === 'video' ? `Video, size ${ratio}` : sorted.length > 1 ? `Slide ${r.index + 1} of ${sorted.length}, size ${ratio}` : `Image, size ${ratio}`;
+                const text = r.type === 'video' ? scenes.map((s) => s.onScreenText).join(', ') : d.kind === 'video' ? scenes[r.index]?.onScreenText : slides[r.index]?.headline;
+                const caption = r.type === 'video' ? 'Video' : stills > 1 || d.kind === 'video' ? `${word} ${r.index + 1} of ${stills}` : null;
+                const label = caption ? `${caption}, size ${ratio}` : `Image, size ${ratio}`;
                 const alt = text ? `${label}. Text: ${text}` : label;
                 return (
                   <li key={`${r.type}-${r.index}`} className="grid gap-1.5" style={{ width: `min(100%, ${r.width >= r.height ? 28 : 18}rem)` }}>
@@ -31,7 +35,7 @@ export function Media({ d }: { d: Draft }) {
                       ) : (
                         <img src={r.url} alt={alt} width={r.width} height={r.height} className="h-auto w-full rounded-md border border-line bg-panel object-contain" />
                       )}
-                      {sorted.length > 1 ? <figcaption className="num text-xs text-muted">Slide {r.index + 1} of {sorted.length}</figcaption> : null}
+                      {caption && sorted.length > 1 ? <figcaption className="num text-xs text-muted">{caption}</figcaption> : null}
                     </figure>
                     {r.overflow ? <p className="flex items-start gap-1.5 text-xs text-danger"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />The text may not fit at this size.</p> : null}
                   </li>

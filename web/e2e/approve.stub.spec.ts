@@ -11,11 +11,11 @@ const IMG = 'http://media.test/img';
 type Spec = {
   id: string; state?: string; version?: number; hash?: string; channel?: string; day?: string; week?: string; risk?: 'low' | 'medium' | 'high';
   text?: string; kind?: 'post' | 'static' | 'carousel' | 'video'; riskReasons?: string[]; viewed?: boolean; bulkReason?: string | null;
-  slides?: string[]; findings?: unknown[]; gone?: boolean; history?: unknown[]; stateReason?: string | null; noteRequired?: boolean;
+  slides?: string[]; scenes?: string[]; findings?: unknown[]; gone?: boolean; history?: unknown[]; stateReason?: string | null; noteRequired?: boolean;
 };
 const spec = (s: Spec) => ({
   state: 'waiting', version: 2, hash: `hash-${s.id}-v${s.version ?? 2}`, channel: 'facebook', day: '2026-11-29', week: '2026-11-29', risk: 'low', kind: 'post', riskReasons: [],
-  viewed: true, bulkReason: null, slides: [], findings: [], gone: false, history: [], stateReason: null, ...s,
+  viewed: true, bulkReason: null, slides: [], scenes: ['Woven in Patan'], findings: [], gone: false, history: [], stateReason: null, ...s,
 }) as Required<Spec>;
 
 const decision = (o: object = {}) => ({ id: 'dec-1', draftId: 'd-1', version: 2, decision: 'approved', payloadHash: 'h', risk: 'low', reason: null, reviewNote: null, decidedBy: 'Owner', decidedAt: NOW, expiresAt: '2026-12-11T06:00:00.000Z', bulkId: null, ...o });
@@ -23,15 +23,17 @@ const paused = (s: Spec) => s.state === 'approved' && w.paused;
 
 function previewOf(s: Required<Spec>) {
   const slides = s.slides.map((headline) => ({ headline }));
-  const n = s.kind === 'video' ? 1 : s.kind === 'static' ? 1 : s.slides.length;
+  const n = s.kind === 'static' ? 1 : s.slides.length;
+  // As the API sends a video: a still of each scene, then the video itself.
+  const video = [...s.scenes.map((_, i) => ({ index: i, type: 'image' })), { index: 0, type: 'video' }].map((r) => ({ ratio: '9:16', width: 1080, height: 1920, overflow: false, ...r, url: `${IMG}/${s.id}-${r.type}-${r.index}.png` }));
   return {
     draftId: s.id, state: s.state, stateReason: s.stateReason, paused: false,
     draft: s.gone ? null : {
       version: s.version, kind: s.kind, status: 'ready', channel: s.channel, day: s.day, weekStart: s.week, pillar: 'offer', campaignId: null,
-      content: { copies: [{ language: 'en', sentences: [{ text: s.text, claim: false, factIds: [] }], hashtags: ['pashmina'], cta: 'Order today' }, { language: 'ne', sentences: [{ text: 'हस्तनिर्मित पश्मिना सल, पाटनमा बुनिएको।', claim: false, factIds: [] }], hashtags: [], cta: '' }], slides, scenes: s.kind === 'video' ? [{ onScreenText: 'Woven in Patan', voiceover: '', shot: 'loom', seconds: 5 }] : [], template: 'headline', ratios: ['1:1'] },
+      content: { copies: [{ language: 'en', sentences: [{ text: s.text, claim: false, factIds: [] }], hashtags: ['pashmina'], cta: 'Order today' }, { language: 'ne', sentences: [{ text: 'हस्तनिर्मित पश्मिना सल, पाटनमा बुनिएको।', claim: false, factIds: [] }], hashtags: [], cta: '' }], slides, scenes: s.kind === 'video' ? s.scenes.map((onScreenText) => ({ onScreenText, voiceover: '', shot: 'loom', seconds: 5 })) : [], template: 'headline', ratios: ['1:1'] },
       leftOut: [{ language: 'en', text: 'The softest shawl in Nepal', reason: 'no approved fact' }], findings: s.findings, blockingCount: s.findings.length,
       facts: [{ id: 'f-1', section: 'products', subjectName: 'Pashmina shawl', field: 'price', value: 3900, unit: 'NPR', expiresAt: '2027-01-15T00:00:00.000Z' }], missingFactIds: [],
-      renders: Array.from({ length: n }, (_, i) => ({ ratio: s.kind === 'video' ? '9:16' : '4:5', width: s.kind === 'video' ? 1080 : 1080, height: s.kind === 'video' ? 1920 : 1350, overflow: i === 1, index: i, type: s.kind === 'video' ? 'video' : 'image', url: `${IMG}/${s.id}-${i}.png` })),
+      renders: s.kind === 'video' ? video : Array.from({ length: n }, (_, i) => ({ ratio: '4:5', width: 1080, height: 1350, overflow: i === 1, index: i, type: 'image', url: `${IMG}/${s.id}-${i}.png` })),
       risk: s.risk, riskReasons: s.riskReasons, payloadHash: s.hash, expiresIfApproved: '2026-12-11T06:00:00.000Z',
       noteRequired: s.noteRequired || s.risk === 'high', canApprove: ['waiting', 'expired', 'invalid'].includes(s.state) && s.findings.length === 0, cannotApproveReason: s.findings.length ? 'A blocking check failed.' : null,
       canReject: s.state === 'waiting' || s.state === 'approved', cannotRejectReason: null,
@@ -159,11 +161,12 @@ test('approving a low-risk item sends the hash it showed', async ({ page }) => {
   await expect(as).toContainText('Order today');
   await expect(as.getByText('हस्तनिर्मित पश्मिना सल, पाटनमा बुनिएको।')).toBeVisible();
   await expect(as.getByRole('img', { name: /^Image, size 4:5/ })).toHaveAttribute('width', '1080');
-  await expect(page.getByText('Pashmina shawl: price = 3900 NPR')).toBeVisible();
+  await expect(page.getByText('Pashmina shawl: Price = 3900 NPR')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Left out' })).toContainText('The softest shawl in Nepal');
   await expect(page.getByRole('complementary', { name: 'Decision' })).toContainText('If anyone edits this draft afterwards, your approval is undone');
   await page.getByRole('button', { name: 'Approve version 2' }).click();
   await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Decision' })).toContainText('this approval stops counting');
   expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2' }]);
   await expect(page.getByRole('list').filter({ hasText: 'by Owner' })).toBeVisible();
 });
@@ -183,6 +186,25 @@ test('a video preview is a video with its own text alternative', async ({ page }
   await stub(page, [{ id: 'd-1', text: 'Watch it woven.', kind: 'video' }]);
   await page.goto(`/app/b/${B}/approve/d-1`);
   await expect(page.locator('video')).toHaveAttribute('aria-label', 'Video, size 9:16. Text: Woven in Patan');
+});
+
+test('a video comes first and its scene stills are counted as scenes, not slides', async ({ page }) => {
+  await stub(page, [{ id: 'd-1', text: 'Watch it woven.', kind: 'video', scenes: ['Woven in Patan', 'Dyed by hand'] }]);
+  await page.goto(`/app/b/${B}/approve/d-1`);
+  const size = page.getByRole('region', { name: 'Size 9:16' });
+  await expect(size.locator('figure').first().locator('video')).toHaveAttribute('aria-label', 'Video, size 9:16. Text: Woven in Patan, Dyed by hand');
+  await expect(size.locator('figcaption')).toHaveText(['Video', 'Scene 1 of 2', 'Scene 2 of 2']);
+  await expect(size.getByRole('img').nth(1)).toHaveAttribute('alt', 'Scene 2 of 2, size 9:16. Text: Dyed by hand');
+  await expect(size.getByText(/Slide/)).toHaveCount(0);
+});
+
+test('a draft back in Studio has no decision and does not speak of an approval it never had', async ({ page }) => {
+  await stub(page, [{ id: 'd-1', text: 'Still being edited.', hash: '', stateReason: 'Not ready: the draft is back in Studio' }]);
+  await page.goto(`/app/b/${B}/approve/d-1`);
+  const decision = page.getByRole('complementary', { name: 'Decision' });
+  await expect(decision.getByRole('heading', { name: 'No decision to make' })).toBeVisible();
+  await expect(decision).toContainText('Not ready: the draft is back in Studio');
+  await expect(decision).not.toContainText('this approval stops counting');
 });
 
 test('a high-risk item cannot be approved until the review note is long enough', async ({ page }) => {

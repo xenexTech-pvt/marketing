@@ -96,7 +96,7 @@ function Facts({ d }: { d: Draft }) {
         <ul aria-label="Cited facts" className="panel divide-y divide-line">
           {d.facts.map((f) => (
             <li key={f.id} className="grid gap-0.5 px-4 py-3">
-              <span className="font-medium break-words">{f.subjectName ? `${f.subjectName}: ` : ''}{f.field} = {typeof f.value === 'string' || typeof f.value === 'number' ? String(f.value) : JSON.stringify(f.value)}{f.unit ? ` ${f.unit}` : ''}</span>
+              <span className="font-medium break-words">{f.subjectName ? `${f.subjectName}: ` : ''}{label(f.field)} = {typeof f.value === 'string' || typeof f.value === 'number' ? String(f.value) : JSON.stringify(f.value)}{f.unit ? ` ${f.unit}` : ''}</span>
               <span className="text-sm text-muted">{label(f.section)} · approved{f.expiresAt ? `, valid until ${formatDateOnly(f.expiresAt)}` : ''}</span>
             </li>
           ))}
@@ -166,7 +166,7 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
         <h2 className="text-lg font-semibold">{p.state === 'approved' || p.state === 'paused' ? 'You approved this version' : p.state === 'rejected' ? 'You rejected this version' : 'No decision to make'}</h2>
         <StateTag state={p.state} />
         <p className="text-sm break-words text-muted">{p.stateReason ?? (p.state === 'approved' ? 'Valid until the approval runs out or something it depends on changes.' : 'A decision is recorded once for each version.')}</p>
-        <p className="flex items-start gap-2 text-sm"><Lock className="mt-0.5 size-4 shrink-0" aria-hidden />Any later edit makes a new version. It comes back for a new decision, and this approval stops counting.</p>
+        {p.state === 'approved' || p.state === 'paused' ? <p className="flex items-start gap-2 text-sm"><Lock className="mt-0.5 size-4 shrink-0" aria-hidden />Any later edit makes a new version. It comes back for a new decision, and this approval stops counting.</p> : null}
         {withdrawable && hash ? (
           <div className="grid gap-3 border-t border-line pt-4">
             {rejecting ? (
