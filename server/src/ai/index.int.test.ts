@@ -1,3 +1,4 @@
+import { APICallError, RetryError } from 'ai';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { testDb, type TestDb } from '../../test/helpers.ts';
@@ -124,5 +125,35 @@ describe('extract', () => {
       delete entry.thinkingTokens;
     }
     expect(mockAi.calls[1]!.maxOutputTokens).toBe(1512);
+  });
+
+  describe('a provider 429', () => {
+    // The SDK throws a RetryError holding the provider's error once its retries are used up.
+    const rateLimited = async (message: string) => {
+      const last = new APICallError({ message, url: 'https://x', requestBodyValues: {}, statusCode: 429 });
+      const spy = vi.spyOn(mockModel as unknown as { doGenerate: () => Promise<unknown> }, 'doGenerate').mockRejectedValue(
+        new RetryError({ message: `Failed after 3 attempts. Last error: ${message}`, reason: 'maxRetriesExceeded', errors: [last, last, last] }),
+      );
+      try {
+        return await run().catch((err) => err);
+      } finally {
+        spy.mockRestore();
+      }
+    };
+
+    it('says a used-up daily limit in plain words and stays retryable', async () => {
+      const e = await rateLimited('Rate limit exceeded: free-models-per-day. Add 10 credits: https://openrouter.ai/settings/credits');
+      expect(e).toBeInstanceOf(AiError);
+      expect(e.retryable).toBe(true);
+      expect(e.message).toContain('00:00 UTC');
+      expect(e.message).not.toContain('openrouter');
+    });
+
+    it('calls any other 429 busy and stays retryable', async () => {
+      const e = await rateLimited('Rate limit exceeded: free-models-per-min');
+      expect(e).toBeInstanceOf(AiError);
+      expect(e.retryable).toBe(true);
+      expect(e.message).toContain('busy');
+    });
   });
 });

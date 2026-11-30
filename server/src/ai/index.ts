@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createAnthropic } from '@ai-sdk/anthropic';
-import { APICallError, generateText, type LanguageModel, type ModelMessage } from 'ai';
+import { APICallError, generateText, RetryError,type LanguageModel, type ModelMessage } from 'ai';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '../config.ts';
@@ -55,6 +55,17 @@ async function callModel(system: string, messages: ModelMessage[], maxOutputToke
       outputTokens: r.usage.outputTokens ?? 0,
     };
   } catch (e) {
+    // The SDK wraps the provider's error in a RetryError once its own retries are used up.
+    const last = RetryError.isInstance(e) ? e.lastError : e;
+    if (APICallError.isInstance(last) && last.statusCode === 429) {
+      const perDay = /per[-\s]day/i.test(`${last.message} ${last.responseBody ?? ''}`);
+      throw new AiError(
+        perDay
+          ? "The model's daily request limit is used up. It resets at 00:00 UTC. Until then, retry later, add credits with the model provider, or set another AI_MODEL."
+          : 'The model is busy right now. Retry in a minute.',
+        true,
+      );
+    }
     const retryable = APICallError.isInstance(e) ? e.isRetryable : true;
     // No cause: the SDK's error holds the whole request (prompt, facts, files), and DBOS stores a step's error with its causes.
     throw new AiError(`The model call failed: ${(e as Error).message}`, retryable);
