@@ -36,7 +36,7 @@ describe('renderSlide', () => {
 
   it('long text reports overflow without throwing', { timeout: 120000 }, async () => {
     for (const t of templates) {
-      expect((await renderSlide(slide(t, 'शब्द '.repeat(60).slice(0, 300)), { colours }, '1:1')).overflow).toBe(true);
+      expect((await renderSlide(slide(t, 'शब्द '.repeat(100)), { colours }, '1:1')).overflow).toBe(true);
       expect((await renderSlide(slide(t, 'x'.repeat(80)), { colours }, '9:16')).overflow).toBe(true);
       expect((await renderSlide(slide(t, 'Twenty characters ok'), { colours }, '16:9')).overflow).toBe(false);
     }
@@ -60,6 +60,12 @@ describe('renderSlide', () => {
       expect((x1 - x0 + 1) / (y1 - y0 + 1)).toBeCloseTo(w / h, 0); // not stretched
     }
     expect((await renderSlide(slide('quote'), { colours }, '4:5')).width).toBe(1080);
+  });
+
+  it('a long headline that has room on a tall card is neither flagged nor cut', async () => {
+    const long = 'Our Bhaktapur weavers spent the whole monsoon preparing a new collection of handwoven pashmina shawls, scarves and blankets in twelve colours, and every piece is now ready in our Thamel store for winter';
+    for (const t of templates)
+      for (const r of ['4:5', '9:16'] as const) expect([t, r, (await renderSlide(slide(t, long), { colours }, r)).overflow]).toEqual([t, r, false]);
   });
 
   it('text is drawn in the bundled Noto Sans, not a system face', async () => {

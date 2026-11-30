@@ -75,20 +75,24 @@ async function draw(str: string, size: number, o: TextOpts) {
   return { input: data, w: info.width, h: info.height };
 }
 
-/** Wraps and shrinks step by step down to `min`; if it still does not fit, keeps the whole lines that do and flags overflow. */
+/**
+ * Wraps and shrinks step by step down to `min`; if it still does not fit, keeps the whole lines that do and flags overflow.
+ * `cap` is how tall the text may grow before it shrinks; at `min` only the real space, `maxH`, decides overflow.
+ */
 export async function fitText(str: string, o: TextOpts): Promise<Item & { overflow: boolean }> {
   await loadFonts();
-  const maxH = Math.min(o.maxH, o.cap ?? Infinity);
   const word = str.split(/\s+/).reduce((a, w) => (w.length > a.length ? w : a), '');
   // a single word wider than the box would be broken mid-word, which counts as not fitting
-  const fits = async (size: number, t: Item) => t.h <= maxH && (await draw(word, size, { ...o, width: 0 })).w <= o.width;
+  const fits = async (size: number, t: Item, maxH = Math.min(o.maxH, o.cap ?? Infinity)) =>
+    t.h <= maxH && (await draw(word, size, { ...o, width: 0 })).w <= o.width;
   let size = Math.round(o.size);
   let t = await draw(str, size, o);
   while (!(await fits(size, t)) && size > Math.round(o.min)) {
     size = Math.max(Math.round(o.min), Math.floor(size * 0.9));
     t = await draw(str, size, o);
   }
-  if (await fits(size, t)) return { ...t, overflow: false };
+  if (await fits(size, t, o.maxH)) return { ...t, overflow: false };
+  const maxH = o.maxH;
   const line = (await draw('Ag\u0939\u093f', size, { ...o, width: 0 })).h; // one line's height at this size
   const cropH = Math.min(Math.max(line, Math.floor(maxH / line) * line), t.h);
   return { input: await sharp(t.input).extract({ left: 0, top: 0, width: t.w, height: cropH }).png().toBuffer(), w: t.w, h: cropH, overflow: true };
