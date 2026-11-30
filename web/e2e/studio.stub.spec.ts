@@ -217,7 +217,7 @@ test('the editor shows copy with cited facts, the left-out claim and findings wi
   await expect(items.nth(0)).toContainText('Blocks Ready');
   await expect(items.nth(1)).toContainText('Advice only');
   await expect(page.getByText('The lowest price in Kathmandu')).toBeVisible();
-  await expect(page.getByText('Fact: Pashmina shawl · price: 4500 NPR')).toBeVisible();
+  await expect(page.getByText('Fact: Pashmina shawl · Price: 4500 NPR')).toBeVisible();
   await expect(page.getByLabel('Sentence 1 in नेपाली (Nepali)')).toHaveValue(NEPALI);
   const mark = page.getByRole('button', { name: 'Mark ready' });
   await expect(mark).toBeDisabled();
@@ -476,4 +476,19 @@ test('a brand without photos says where to add one', async ({ page }) => {
   await page.getByRole('button', { name: 'Choose a photo for slide 3' }).click();
   await expect(page.getByRole('group', { name: 'Photos for slide 3' })).toContainText('The brand has no photos yet');
   await expect(page.getByRole('link', { name: 'Sources' })).toHaveAttribute('href', `/app/b/${B}/brand/sources`);
+});
+
+test('on a phone the editor fits the screen: the header buttons wrap, every hashtag shows and the nav shows Studio', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tags = ['Unnati', 'EducationLoan', 'Nepal', 'StudentLoan', 'DigitalLoan', 'ApplyOnline', 'CollegeFees', 'Kathmandu', 'Butwal', 'NPR'];
+  const [en, ne] = view().content.copies;
+  await stub(page, { draft: visualView({ content: { ...visualView().content, copies: [{ ...en, hashtags: tags }, ne] } }) });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByRole('button', { name: 'Mark ready' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const box = page.getByLabel('Hashtags in English');
+  await expect(box).toHaveValue(tags.join(' '));
+  const size = await box.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
+  expect(size.scroll).toBeLessThanOrEqual(size.client + 1);
+  await expect(page.getByRole('navigation', { name: 'Product' }).getByRole('link', { name: 'Studio' })).toBeInViewport({ ratio: 1 });
 });
