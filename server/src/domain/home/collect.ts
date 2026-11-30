@@ -60,7 +60,8 @@ export async function publish(tx: Tx, c: Ctx): Promise<Collected> {
     'It was not published; retry it, post it by hand or cancel it.', href(stuck), { count: stuck.length === 1 ? null : stuck.length, due: first(stuck.map((j) => j.dueAt)) }));
   const upcoming = s.upcoming.map((j) => ({ title: j.excerpt || `A ${j.channel?.platform ?? ''} post`.replace('  ', ' '), at: j.dueAt, href: app(c, `/publish/jobs/${j.id}`) }));
   const status = !s.hasChannels ? 'No channel connected' : s.upcoming.length ? `${plural(s.upcoming.length, 'post', 'posts')} scheduled in the next 7 days` : 'Nothing scheduled in the next 7 days';
-  return { items, status, extra: { upcoming } };
+  const done = s.counts.published ? `; ${plural(s.counts.published, 'post', 'posts')} published` : '';
+  return { items, status: status + done, extra: { upcoming } };
 }
 
 export async function approve(tx: Tx, c: Ctx): Promise<Collected> {
@@ -89,13 +90,25 @@ export async function approve(tx: Tx, c: Ctx): Promise<Collected> {
 }
 
 export async function studio(tx: Tx, c: Ctx): Promise<Collected> {
-  const o = await studioOverview(tx, c.brandId, undefined, await approvedFacts(tx, c.brandId));
+  const facts = await approvedFacts(tx, c.brandId);
+  let o = await studioOverview(tx, c.brandId, undefined, facts);
+  const noneNow = !o.planApproved;
+  // Nothing approved for this week: work from the coming week if that one is approved.
+  const next = noneNow ? await studioOverview(tx, c.brandId, addDays(o.weekStart, 7), facts) : null;
+  if (next?.planApproved) o = next;
+  const when = noneNow && o.planApproved ? 'next week' : 'this week';
   const items: Item[] = [];
   const missing = o.items.filter((i) => !i.draft);
-  if (missing.length) items.push(make('drafts_missing', 'studio', 'soon', missing.length === 1 ? 'An item of this week has no draft yet' : `${missing.length} items of this week have no draft yet`,
-    'The plan is approved; Studio writes the posts.', app(c, '/studio'), { count: missing.length === 1 ? null : missing.length, due: first(missing.map((i) => startOfDay(i.item.day, c.timezone))) }));
-  if (o.latestRun?.state === 'awaiting_approval') items.push(confirm('studio', 1, app(c, '/studio')));
-  const status = !o.planApproved ? 'No approved plan this week' : `${o.items.length - missing.length} of ${plural(o.items.length, 'item', 'items')} drafted this week`;
+  const week = noneNow && o.planApproved ? `?week=${o.weekStart}` : '';
+  if (missing.length) items.push(make('drafts_missing', 'studio', 'soon', missing.length === 1 ? `An item of ${when} has no draft yet` : `${missing.length} items of ${when} have no draft yet`,
+    'The plan is approved; Studio writes the posts.', app(c, `/studio${week}`), { count: missing.length === 1 ? null : missing.length, due: first(missing.map((i) => startOfDay(i.item.day, c.timezone))) }));
+  // A draft with a blocking finding is included: the link goes to the draft, where the finding is fixed before it can be marked ready.
+  const unready = o.items.flatMap((i) => (i.draft && i.draft.status === 'draft' ? [{ id: i.draft.id, day: i.item.day }] : []));
+  if (unready.length) items.push(make('drafts_ready', 'studio', 'soon', unready.length === 1 ? 'A draft is waiting to be marked ready' : `${unready.length} drafts are waiting to be marked ready`,
+    'Only a draft you mark ready can go to Approve; a blocking finding has to be fixed first.', unready.length === 1 ? app(c, `/studio/drafts/${unready[0]!.id}`) : app(c, `/studio${week}`), { count: unready.length === 1 ? null : unready.length, due: first(unready.map((d) => startOfDay(d.day, c.timezone))) }));
+  if (o.latestRun?.state === 'awaiting_approval') items.push(confirm('studio', 1, app(c, `/studio${week}`)));
+  const drafted = `${o.items.length - missing.length} of ${plural(o.items.length, 'item', 'items')} drafted`;
+  const status = !o.planApproved ? 'No approved plan this week' : noneNow ? `No approved plan this week; next week ${drafted}` : `${drafted} this week`;
   return { items, status };
 }
 

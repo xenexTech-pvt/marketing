@@ -155,3 +155,9 @@ test('at 390 pixels nothing scrolls sideways, the now action fills the row and t
   expect(new Set(mods).size).toBe(2);
   await page.screenshot({ path: process.env.HOME_SHOT_390, fullPage: true }).catch(() => {});
 });
+
+test('a draft waiting to be marked ready links to the draft with its own button', async ({ page }) => {
+  await stub(page, { ...base, items: [item({ kind: 'drafts_ready', module: 'studio', urgency: 'soon', title: 'A draft is waiting to be marked ready', detail: 'Only a draft you mark ready can go to Approve.', href: at('/studio/drafts/d-1') })] });
+  await page.goto(at(''));
+  await expect(page.getByRole('link', { name: /Mark ready/ })).toHaveAttribute('href', at('/studio/drafts/d-1'));
+});

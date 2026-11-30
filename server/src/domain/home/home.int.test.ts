@@ -189,6 +189,36 @@ describe('each kind appears from seeded data and goes when it is dealt with', ()
     expect(await kinds(b)).not.toContain('plan_week_missing');
   });
 
+  it('studio: a coming week with the only approved plan is worked from, and drafts waiting to be marked ready are listed', async () => {
+    use();
+    const { b, factId } = await readyBrand();
+    const itemId = await approvePlan(b, factId, 1);
+    const ws = weekStart(1);
+    const h = await home(b);
+    expect(h.modules.find((m) => m.module === 'studio')!.status).toBe('No approved plan this week; next week 0 of 1 item drafted');
+    expect(h.items.find((i) => i.kind === 'drafts_missing')).toMatchObject({
+      module: 'studio', title: 'An item of next week has no draft yet', href: `/app/b/${b}/studio?week=${ws}`,
+    });
+    const [d] = await t.adminQuery(`insert into studio_drafts (tenant_id, brand_id, plan_item_id, kind) values ($1, $2, $3, 'static') returning id`, [t.tenantId, b, itemId]);
+    await t.adminQuery(`insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`, [t.tenantId, b, d.id, JSON.stringify(content())]);
+    expect(await kinds(b)).not.toContain('drafts_missing');
+    expect(await item(b, 'drafts_ready')).toMatchObject({ module: 'studio', title: 'A draft is waiting to be marked ready', href: `/app/b/${b}/studio/drafts/${d.id}` });
+    await t.adminQuery(`update studio_drafts set status = 'ready', ready_version = 1 where id = $1`, [d.id]);
+    expect(await kinds(b)).not.toContain('drafts_ready');
+  });
+
+  it('publish: the status line counts published posts', async () => {
+    use();
+    const brand = await t.makeBrand();
+    const channel = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'facebook', accountName: '@brand' }));
+    const d = pub.add(brand);
+    const j = await withBrand(brand, (tx) => scheduleJob(tx, brand, { draftId: d.id, channelId: channel.id, scheduledAt: new Date(Date.now() + 86_400_000).toISOString() }, [], pub.reads));
+    const status = async () => (await home(brand)).modules.find((m) => m.module === 'publish')!.status;
+    expect(await status()).toBe('1 post scheduled in the next 7 days');
+    await t.adminQuery(`update publish_jobs set state = 'published', published_at = now() where id = $1`, [j.id]);
+    expect(await status()).toBe('Nothing scheduled in the next 7 days; 1 post published');
+  });
+
   it('plan and the other modules: a run waiting for a cost confirmation, one item per module', async () => {
     use();
     const { b } = await readyBrand();
