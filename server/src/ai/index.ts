@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createAnthropic } from '@ai-sdk/anthropic';
-import { APICallError, generateText, RetryError,type LanguageModel, type ModelMessage } from 'ai';
+import { APICallError, generateText, RetryError, type LanguageModel, type ModelMessage } from 'ai';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { config } from '../config.ts';
