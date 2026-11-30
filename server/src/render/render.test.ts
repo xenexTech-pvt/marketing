@@ -68,6 +68,21 @@ describe('renderSlide', () => {
       for (const r of ['4:5', '9:16'] as const) expect([t, r, (await renderSlide(slide(t, long), { colours }, r)).overflow]).toEqual([t, r, false]);
   });
 
+  it('text that does not fit is cut between lines, never through one', async () => {
+    const long = 'Our Bhaktapur weavers spent the whole monsoon preparing a new collection of handwoven pashmina shawls, scarves and blankets in twelve colours, and every piece is now ready in our Thamel store for winter';
+    const o = { size: 65, min: 65, width: 908, color: '#000000', bold: true, leading: 0.02 };
+    const full = await fitText(long, { ...o, maxH: 5000 });
+    const alpha = async (b: Buffer) => sharp(b).ensureAlpha().extractChannel(3).raw().toBuffer();
+    const fa = await alpha(full.input);
+    for (const maxH of [300, 400, 500]) {
+      const cut = await fitText(long, { ...o, maxH });
+      expect(cut.overflow).toBe(true);
+      expect(cut.h).toBeLessThanOrEqual(maxH);
+      expect((await alpha(cut.input)).equals(fa.subarray(0, cut.w * cut.h))).toBe(true); // the top of the full text
+      expect(fa.subarray(cut.w * cut.h, cut.w * (cut.h + 1)).every((a) => a === 0)).toBe(true); // and the full text has a gap right below the cut
+    }
+  });
+
   it('text is drawn in the bundled Noto Sans, not a system face', async () => {
     // "Handwoven" in Noto Sans Bold at 100 px is 578 px of ink; Helvetica, the macOS fallback, is 549
     const t = await fitText('Handwoven', { size: 100, min: 100, width: 3000, maxH: 1000, color: '#000000', bold: true });

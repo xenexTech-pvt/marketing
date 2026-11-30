@@ -92,9 +92,18 @@ export async function fitText(str: string, o: TextOpts): Promise<Item & { overfl
     t = await draw(str, size, o);
   }
   if (await fits(size, t, o.maxH)) return { ...t, overflow: false };
-  const maxH = o.maxH;
-  const line = (await draw('Ag\u0939\u093f', size, { ...o, width: 0 })).h; // one line's height at this size
-  const cropH = Math.min(Math.max(line, Math.floor(maxH / line) * line), t.h);
+  if (t.h <= o.maxH) return { ...t, overflow: true }; // a word is broken, but every line is there
+  // Cut below the last whole line that fits: the height of the most words that fit. A drawing is only as tall as its
+  // ink, and a line with Devanagari is taller than one without, so no single line height finds the breaks.
+  const words = str.split(/\s+/);
+  let [fit, lo, hi] = [0, 1, words.length - 1];
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const h = (await draw(words.slice(0, mid).join(' '), size, o)).h;
+    if (h <= o.maxH) [fit, lo] = [h, mid + 1];
+    else hi = mid - 1;
+  }
+  const cropH = fit || o.maxH;
   return { input: await sharp(t.input).extract({ left: 0, top: 0, width: t.w, height: cropH }).png().toBuffer(), w: t.w, h: cropH, overflow: true };
 }
 
