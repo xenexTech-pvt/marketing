@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { decor, fitText, photoFrame, pill, readableOn, stack, type Ctx, type Item, type Layer, type Result } from './kit.ts';
+import { decor, fitText, photoFrame, readableOn, rect, stack, type Ctx, type Item, type Layer, type Result } from './kit.ts';
 
 export async function offer(c: Ctx): Promise<Result> {
   const { s, m, W, H, land, slide, c: col } = c;
@@ -29,7 +29,8 @@ export async function offer(c: Ctx): Promise<Result> {
     const padX = s * 0.04;
     const t = await fitText(slide.badge, { size: s * 0.075, min: s * 0.04, width: width - 2 * padX, maxH: s * 0.2, bold: true, color: ink });
     const [w, h] = [Math.round(t.w + 2 * padX), Math.round(t.h + s * 0.03)];
-    badge = { ...t, input: await pillWith(t.input, w, h, fill, padX), w, h };
+    // fully round ends only up to one line's height: the ends of a taller pill would cut into its first and last lines
+    badge = { ...t, input: await pillWith(t.input, w, h, fill, padX, Math.min(h / 2, s * 0.05)), w, h };
   }
   const straddle = badgeY !== undefined && badge;
   if (straddle) y0 += badge!.h / 2;
@@ -51,9 +52,9 @@ export async function offer(c: Ctx): Promise<Result> {
 }
 
 /** A pill of `fill` with the text image centred inside. */
-async function pillWith(text: Buffer, w: number, h: number, fill: string, padX: number): Promise<Buffer> {
+async function pillWith(text: Buffer, w: number, h: number, fill: string, padX: number, r: number): Promise<Buffer> {
   const meta = await sharp(text).metadata();
-  return sharp(pill(w, h, fill))
+  return sharp(rect(w, h, fill, 1, r))
     .composite([{ input: text, left: Math.round(padX), top: Math.round((h - meta.height!) / 2) }])
     .png()
     .toBuffer();

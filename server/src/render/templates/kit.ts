@@ -126,8 +126,6 @@ export async function fitText(str: string, o: TextOpts): Promise<Item & { overfl
 
 const svg = (w: number, h: number, body: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`);
 
-export const pill = (w: number, h: number, fill: string) =>
-  svg(w, h, `<rect width="${w}" height="${h}" rx="${h / 2}" fill="${fill}"/>`);
 export const rect = (w: number, h: number, fill: string, op = 1, r = 0) =>
   svg(w, h, `<rect width="${w}" height="${h}" rx="${r}" fill="${fill}" fill-opacity="${op}"/>`);
 const disc = (d: number, fill: string, op: number) =>

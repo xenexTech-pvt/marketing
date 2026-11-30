@@ -148,6 +148,28 @@ describe('renderSlide', () => {
     expect(await darkInBox('#c00000')).toBe(0); // a red wordmark shows as it is
   });
 
+  it("a badge's text stays inside its pill when it wraps", async () => {
+    const kit: BrandKit = { colours: { primary: '#0f5257', text: '#000000', background: '#ffffff', accent: '#f2b33d' } };
+    for (const r of ['1:1', '16:9'] as const) {
+      const { data, info } = await px((await renderSlide({ template: 'offer', headline: 'Fees to college', badge: 'Fees reach the college, not the household, every single term' }, kit, r)).png);
+      const at = (x: number, y: number) => (y * info.width + x) * 3;
+      const fill = (x: number, y: number) => data[at(x, y)]! > 220 && data[at(x, y) + 1]! > 150 && data[at(x, y) + 1]! < 200 && data[at(x, y) + 2]! < 90;
+      let [x0, y0, x1, y1] = [info.width, info.height, 0, 0];
+      for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) if (fill(x, y)) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+      let outside = 0; // text pixels with no pill on one side of them in their row
+      for (let y = y0; y <= y1; y++)
+        for (let x = x0; x <= x1; x++) {
+          const i = at(x, y);
+          if (data[i]! + data[i + 1]! + data[i + 2]! > 200) continue;
+          let [l, rt] = [false, false];
+          for (let u = x0; u < x && !l; u++) l = fill(u, y);
+          for (let u = x + 1; u <= x1 && !rt; u++) rt = fill(u, y);
+          if (!l || !rt) outside++;
+        }
+      expect([r, outside]).toEqual([r, 0]);
+    }
+  });
+
   it('a photo renders for every template', async () => {
     const photo = await solid(400, 300, '#336699');
     for (const t of templates) expect((await renderSlide({ ...slide(t), photo }, { colours }, '16:9')).width).toBe(1920);
