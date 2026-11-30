@@ -35,10 +35,11 @@ export async function renderVideo(i: {
     lines.push(`file 'f${i.frames.length - 1}.png'`); // the concat demuxer ignores the last duration unless the file repeats; -t trims the extra hold
     await writeFile(join(dir, 'list.txt'), lines.join('\n'));
     const seconds = i.secondsEach.reduce((a, b) => a + b, 0);
-    // even dimensions are required by yuv420p
+    // Even dimensions are required by yuv420p. The default conversion is BT.601 and untagged, which players read as
+    // BT.709 for HD, shifting every brand colour (#1c9a68 shows as #118b68); convert to BT.709 and say so.
     await run([
       '-y', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'),
-      '-vf', `fps=${FPS},scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p`,
+      '-vf', `fps=${FPS},scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`,
       '-t', String(seconds), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-movflags', '+faststart',
       join(dir, 'out.mp4'),
     ]);

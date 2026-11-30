@@ -221,6 +221,17 @@ describe('renderVideo', () => {
     expect(Math.abs(Number(p.format.duration) - 6)).toBeLessThan(0.2);
   });
 
+  it.skipIf(!ffmpegHere)('keeps brand colours: BT.709, tagged, as players assume for HD video', async () => {
+    const { mp4 } = await renderVideo({ frames: [await solid(1080, 1920, '#1c9a68')], secondsEach: [1] });
+    const f = join(mkdtempSync(join(tmpdir(), 'probe-')), 'v.mp4');
+    writeFileSync(f, mp4);
+    const p = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_space,color_primaries,color_transfer', '-of', 'json', f]).toString());
+    expect(p.streams[0]).toMatchObject({ color_space: 'bt709', color_primaries: 'bt709', color_transfer: 'bt709' });
+    const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', 'scale=in_color_matrix=bt709:in_range=tv,format=rgb24', '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: 1e8 });
+    const at = (960 * 1080 + 540) * 3;
+    for (const [i, want] of [0x1c, 0x9a, 0x68].entries()) expect(Math.abs(rgb[at + i]! - want)).toBeLessThanOrEqual(3);
+  });
+
   it('throws RenderUnavailable when ffmpeg is not on the PATH', async () => {
     const saved = process.env.PATH;
     process.env.PATH = '';
