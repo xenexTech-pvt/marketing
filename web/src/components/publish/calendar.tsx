@@ -110,6 +110,8 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
     date !== d.day ? `the day (the plan has ${formatYmd(d.day)})` : '',
     [...picked].some((id) => d.channels.find((c) => c.channelId === id)?.platform !== d.plannedChannel) ? `the platform (the plan has ${label(d.plannedChannel)})` : '',
   ].filter(Boolean);
+  const expiry = d.approvalExpiresAt ? dayKey(d.approvalExpiresAt, tz) : null;
+  const afterExpiry = !!d.approvalExpiresAt && new Date(wallToIso(date, time, tz)) > new Date(d.approvalExpiresAt);
   return (
     <li className="panel grid gap-4 p-4 md:grid-cols-[8rem_minmax(0,1fr)]">
       {d.thumbnailUrl ? (
@@ -121,6 +123,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
         <div className="grid gap-1">
           <p className="text-sm text-muted">{label(d.kind)} · planned for {formatYmd(d.day)} on {label(d.plannedChannel)}</p>
           <p className="break-words">{d.excerpt}</p>
+          {expiry ? <p className="text-sm text-muted">Approval lasts until {formatYmd(expiry)}</p> : null}
         </div>
         <fieldset className="grid gap-2">
           <legend className="label pb-1">Post to</legend>
@@ -138,6 +141,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
           <div className="field"><label htmlFor={`${id}-day`} className="label">Day</label><input id={`${id}-day`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} required /></div>
           <div className="field"><label htmlFor={`${id}-time`} className="label">Time</label><input id={`${id}-time`} type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} required /></div>
         </div>
+        {afterExpiry ? <p role="alert" className="text-sm text-danger">This time is after the approval ends. Approve the draft again first, or pick an earlier time.</p> : null}
         {differs.length ? <p className="text-sm text-muted">This differs from the plan in {differs.join(' and ')}. You can still schedule it.</p> : null}
         <p className="text-sm text-muted">Times are in {tz}. Posts go out between {pad(s.settings.windowStart)}:00 and {pad(s.settings.windowEnd)}:00 there.</p>
         <div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div>

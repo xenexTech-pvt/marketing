@@ -245,6 +245,16 @@ test.describe('words and weeks', () => {
     });
   }
 
+  test('a draft shows when its approval ends and warns when the chosen time is after it', async ({ page }) => {
+    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2099-12-01', approvalExpiresAt: '2099-12-14T10:00:00.000Z' }] } });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
+    await expect(card).toContainText('Approval lasts until 14 Dec');
+    await expect(card.getByRole('alert')).toHaveCount(0);
+    await card.getByLabel('Day').fill('2099-12-20');
+    await expect(card.getByRole('alert')).toContainText('Approve the draft again first');
+  });
+
   test('a scheduled carousel shows its caption, image and a link to the draft', async ({ page }) => {
     await stub(page, { detail: withJob('scheduled', { job: { ...STATES.scheduled!, kind: 'carousel' } }) });
     await page.goto(`/app/b/${B}/publish/jobs/job-scheduled`);
