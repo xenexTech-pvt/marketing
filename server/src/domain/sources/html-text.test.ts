@@ -15,6 +15,22 @@ describe('htmlText', () => {
     expect(text).not.toContain('हाम्रो बारेमा');
   });
 
+  const encode = (key: number, s: string) => key.toString(16).padStart(2, '0') + [...s].map((c) => (c.charCodeAt(0) ^ key).toString(16).padStart(2, '0')).join('');
+
+  it('puts the decoded address where Cloudflare email protection hid it', () => {
+    const hex = encode(0x2a, 'a@b.co');
+    const text = htmlText(
+      `<body><p>Write to <a class="__cf_email__" href="/cdn-cgi/l/email-protection" data-cfemail="${hex}">[email&#160;protected]</a> today.</p></body>`,
+    );
+    expect(text).toBe('Write to a@b.co today.');
+  });
+
+  it('leaves the placeholder when the hex is odd, not hex, or not an address', () => {
+    for (const hex of ['2a4', 'zz11', encode(0x2a, 'hello')]) {
+      expect(htmlText(`<body><a data-cfemail="${hex}">[email&#160;protected]</a></body>`)).toBe('[email protected]');
+    }
+  });
+
   it('reads the title', () => {
     expect(htmlTitle(nepali)).toBe('हिमाल पश्मिना');
   });
