@@ -75,17 +75,25 @@ export function checkDraft(i: {
     if (!f || (f.expiresAt && new Date(f.expiresAt) <= now)) add('expired_fact', true, `fact ${id}`, 'A fact this draft cites is not approved any more');
   }
 
-  // Text units: [where, text]. Numbers in any of them must appear in a cited fact's value.
-  const texts: [string, string][] = [];
+  // Text units: [where, text, parts]. Numbers in any of them must appear in a cited fact's value. Numbers are read part by
+  // part, as each part is shown apart: joined, a headline "NPR 1" and a badge "500 left" would read as 1500.
+  const units: [string, string, string[]][] = [];
+  const unit = (where: string, parts: (string | undefined)[]) => {
+    const p = parts.filter((x): x is string => !!x);
+    units.push([where, p.join(' '), p]);
+  };
   for (const x of c.copies) {
-    texts.push([`caption ${x.language}`, captionOf(x)], [`cta ${x.language}`, x.cta], [`hashtags ${x.language}`, x.hashtags.join(' ')]);
+    unit(`caption ${x.language}`, [captionOf(x)]);
+    unit(`cta ${x.language}`, [x.cta]);
+    unit(`hashtags ${x.language}`, x.hashtags);
   }
-  c.slides.forEach((s, n) => texts.push([`slide ${n + 1}`, [s.headline, s.subline, s.badge].filter(Boolean).join(' ')]));
-  c.scenes.forEach((s, n) => texts.push([`scene ${n + 1}`, `${s.onScreenText} ${s.voiceover}`]));
+  c.slides.forEach((s, n) => unit(`slide ${n + 1}`, [s.headline, s.subline, s.badge]));
+  c.scenes.forEach((s, n) => unit(`scene ${n + 1}`, [s.onScreenText, s.voiceover]));
+  const texts = units.map(([where, text]) => [where, text] as const);
 
   const allowed = new Set(cited.flatMap((id) => numbersIn(flat(byId.get(id)?.value))));
-  for (const [where, text] of texts)
-    for (const n of new Set(numbersIn(text)))
+  for (const [where, , parts] of units)
+    for (const n of new Set(parts.flatMap(numbersIn)))
       if (!allowed.has(n)) add('unverified_number', true, where, `${n} is not in any approved fact this draft cites`);
 
   // A hashtag runs words together ("PashminaGuaranteed"), so there the word is looked for anywhere in it.
