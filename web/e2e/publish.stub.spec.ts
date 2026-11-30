@@ -179,6 +179,7 @@ test.describe('calendar', () => {
     // the misfit channel is disabled and says why, before anything is submitted
     await expect(card.getByLabel(/X · @himal_x/)).toBeDisabled();
     await expect(card).toContainText('Cannot schedule here: the caption is 412 characters and X takes 280');
+    await card.getByLabel(/Instagram · @himal/).uncheck();
     await expect(card.getByRole('button', { name: /^Schedule to/ })).toBeDisabled();
     await card.getByLabel(/Instagram · @himal/).check();
     await card.getByLabel(/Facebook · Himal Pashmina/).check();
@@ -190,6 +191,27 @@ test.describe('calendar', () => {
     await expect(card.getByRole('status')).toContainText('already has an active job on that channel');
     const posts = w.calls.filter((c: string) => c === 'POST /publish/jobs');
     expect(posts).toHaveLength(2);
+  });
+
+  test('defaults to the planned channel and day, and notes a different day or platform without blocking', async ({ page }) => {
+    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2099-12-01' }] } });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
+    await expect(card.getByLabel(/Instagram · @himal/)).toBeChecked();
+    await expect(card.getByLabel('Day')).toHaveValue('2099-12-01');
+    await expect(card).not.toContainText('differs from the plan');
+    await card.getByLabel('Day').fill('2099-12-02');
+    await expect(card).toContainText('differs from the plan in the day (the plan has 1 Dec)');
+    await card.getByLabel(/Facebook · Himal Pashmina/).check();
+    await expect(card).toContainText('the day (the plan has 1 Dec) and the platform (the plan has Instagram)');
+    await expect(card.getByRole('button', { name: /^Schedule to/ })).toBeEnabled();
+  });
+
+  test('a planned day that has passed defaults to today', async ({ page }) => {
+    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2020-01-01' }] } });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
+    await expect(card.getByLabel('Day')).not.toHaveValue('2020-01-01');
   });
 
   test('a week with no jobs and no drafts shows both empty states', async ({ page }) => {
