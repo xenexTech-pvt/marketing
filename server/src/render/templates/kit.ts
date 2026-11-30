@@ -50,6 +50,20 @@ export const contrast = (a: string, b: string) => {
   const [hi, lo] = [Math.max(lum(a), lum(b)), Math.min(lum(a), lum(b))];
   return (hi + 0.05) / (lo + 0.05);
 };
+/** Whether most of a logo's ink is too close to `bg` to see, as a white wordmark made for dark backgrounds is on a white card. */
+export async function fadesInto(png: Buffer, bg: string): Promise<boolean> {
+  const data = await sharp(png).ensureAlpha().raw().toBuffer();
+  let [ink, faint, clear] = [0, 0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3]! < 128) {
+      clear++;
+      continue;
+    }
+    ink++;
+    if (contrast(`#${[...data.subarray(i, i + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`, bg) < 1.5) faint++;
+  }
+  return clear > 0 && faint > ink / 2; // an opaque logo brings its own background
+}
 /** The most readable of the candidates on a fill. */
 export const readableOn = (fill: string, ...cands: string[]) =>
   [...cands, '#ffffff', '#000000'].reduce((best, c) => (contrast(c, fill) > contrast(best, fill) ? c : best));

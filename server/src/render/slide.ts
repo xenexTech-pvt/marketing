@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import { SIZES, type BrandKit, type Ratio, type Slide } from './index.ts';
 import { headline } from './templates/headline.ts';
-import { hex, loadFonts, rect, type Ctx, type Layer } from './templates/kit.ts';
+import { fadesInto, hex, loadFonts, rect, type Ctx, type Layer } from './templates/kit.ts';
 import { offer } from './templates/offer.ts';
 import { quote } from './templates/quote.ts';
 
@@ -29,9 +29,10 @@ export async function renderSlide(
     const fitted = await sharp(kit.logo).resize(bw, bh, { fit: 'inside' }).png().toBuffer({ resolveWithObject: true });
     const pad = Math.round(s * 0.015);
     const top = m + Math.round((bh - fitted.info.height) / 2);
-    if (slide.photo) {
+    const faint = await fadesInto(fitted.data, c.c.bg); // a logo made for the other kind of background goes on a text-coloured plate
+    if (slide.photo || faint) {
       const [pw, ph] = [fitted.info.width + 2 * pad, fitted.info.height + 2 * pad];
-      logoLayers.push({ input: rect(pw, ph, c.c.bg, 0.88, pad), left: m - pad, top: top - pad });
+      logoLayers.push({ input: faint ? rect(pw, ph, c.c.text, 1, pad) : rect(pw, ph, c.c.bg, 0.88, pad), left: m - pad, top: top - pad });
     }
     logoLayers.push({ input: fitted.data, left: m, top });
     c.top = m + bh + Math.round(s * 0.04);

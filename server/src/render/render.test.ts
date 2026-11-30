@@ -132,6 +132,22 @@ describe('renderSlide', () => {
     expect((await dark({ ...quote, subline: 'Maya Gurung, Lalitpur' })) - (await dark(quote))).toBeGreaterThan(2000);
   });
 
+  it('a logo made for dark backgrounds gets a plate on a light card; one that shows gets none', async () => {
+    // a white wordmark with a small green mark, on transparency (like a "logo-dark-bg.svg")
+    const svg = (fill: string) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="100"><rect width="80" height="100" fill="#1c9a68"/><rect x="120" y="10" width="480" height="80" fill="${fill}"/></svg>`);
+    const darkInBox = async (fill: string) => {
+      const { data, info } = await px((await renderSlide(slide('headline'), { colours: { ...colours, background: '#ffffff' }, logo: svg(fill) }, '1:1')).png);
+      let n = 0;
+      for (let y = 70; y < 200; y++) for (let x = 70; x < 430; x++) {
+        const i = (y * info.width + x) * 3;
+        if (data[i]! + data[i + 1]! + data[i + 2]! < 150) n++;
+      }
+      return n;
+    };
+    expect(await darkInBox('#ffffff')).toBeGreaterThan(10000); // the white wordmark sits on a plate of the text colour
+    expect(await darkInBox('#c00000')).toBe(0); // a red wordmark shows as it is
+  });
+
   it('a photo renders for every template', async () => {
     const photo = await solid(400, 300, '#336699');
     for (const t of templates) expect((await renderSlide({ ...slide(t), photo }, { colours }, '16:9')).width).toBe(1920);
