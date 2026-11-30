@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { RenderUnavailable, renderSlide, renderVideo, SIZES, type BrandKit, type Ratio, type Slide } from './index.ts';
 import { fitText } from './templates/kit.ts';
+import { renderDraftVideo } from '../domain/studio/rendering.ts';
 
 const colours = { primary: '#0f5257', text: '#141414', background: '#f4efe6', accent: '#c6a46a' };
 const solid = (w: number, h: number, c: string) =>
@@ -230,6 +231,25 @@ describe('renderVideo', () => {
     const rgb = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', 'scale=in_color_matrix=bt709:in_range=tv,format=rgb24', '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: 1e8 });
     const at = (960 * 1080 + 540) * 3;
     for (const [i, want] of [0x1c, 0x9a, 0x68].entries()) expect(Math.abs(rgb[at + i]! - want)).toBeLessThanOrEqual(3);
+  });
+
+  it.skipIf(!ffmpegHere)("a draft's video ends on a card with the logo and the call to action, held 2 seconds", async () => {
+    const kit: BrandKit = { colours, logo: await solid(300, 100, '#ff0000') };
+    const scene = [await sharp({ create: { width: 1080, height: 1920, channels: 4, background: '#0000ff' } }).png().toBuffer()]; // RGBA, as cards are
+    const video = (cta: string) => renderDraftVideo({ renderSlide, renderVideo }, { frames: scene, secondsEach: [1], cta, kit, ratio: '9:16' });
+    const v = await video('Order today at our Thamel store');
+    expect([v.seconds, v.overflow]).toEqual([3, false]);
+    const f = join(mkdtempSync(join(tmpdir(), 'probe-')), 'v.mp4');
+    writeFileSync(f, v.mp4);
+    expect(Math.abs(Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString()) - 3)).toBeLessThan(0.1);
+    const frame = (t: number) => execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', f, '-vf', 'scale=in_color_matrix=bt709:in_range=tv,format=rgb24', '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: 1e8 });
+    const rgb = (b: Buffer, x: number, y: number) => [...b.subarray((y * 1080 + x) * 3, (y * 1080 + x) * 3 + 3)];
+    expect(rgb(frame(0.5), 5, 5)).toEqual([expect.closeTo(0, -1), expect.closeTo(0, -1), expect.closeTo(255, -1)]); // the scene
+    const end = frame(2.5);
+    expect(rgb(end, 5, 5).map((v, i) => Math.abs(v - [0xf4, 0xef, 0xe6][i]!) <= 4)).toEqual([true, true, true]); // the card's background
+    expect(rgb(end, 86 + 150, 86 + 45)[0]).toBeGreaterThan(200); // the logo
+    expect((await video('  ')).seconds).toBe(1); // no call to action, no closing card
+    expect((await video('x'.repeat(80))).overflow).toBe(true);
   });
 
   it('throws RenderUnavailable when ffmpeg is not on the PATH', async () => {
