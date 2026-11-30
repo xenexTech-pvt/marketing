@@ -85,7 +85,7 @@ export function ItemDialog({ brandId, week, days, campaigns, editing, onClose, o
             <select id="it-campaign" className="input" value={v.campaignId} onChange={(e) => set('campaignId', e.target.value)}><option value="">None</option>{campaigns.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>
         </div>
         <div className="field"><label htmlFor="it-idea" className="label">Idea</label>
-          <textarea id="it-idea" rows={3} maxLength={2000} className="input h-auto py-2 leading-relaxed" value={v.idea} onChange={(e) => set('idea', e.target.value)} /></div>
+          <textarea id="it-idea" rows={3} maxLength={2000} className="input field-sizing-content h-auto min-h-24 py-2 leading-relaxed" value={v.idea} onChange={(e) => set('idea', e.target.value)} /></div>
         <div className="field"><label htmlFor="it-cta" className="label">Call to action</label>
           <input id="it-cta" maxLength={500} className="input" value={v.cta} onChange={(e) => set('cta', e.target.value)} /></div>
         {week.facts.length > 0 ? (
