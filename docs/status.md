@@ -4,13 +4,13 @@ Where the product stands, for the owner and for whoever deploys it. Everything h
 
 ## 1. What is built
 
-Everything runs against the mock model. The API and the screens exist for each module below; `web/src/nav.ts` lists them all.
+The tests run everything against the mock model. On 2026-11-30 Plan, Studio, Approve and Publish also ran end to end against a real model (`openrouter:nvidia/nemotron-3.5-super-vl:free`) on one brand, after Brand and Research had run live two days earlier; section 5 lists what that run found and could not fix. The API and the screens exist for each module below; `web/src/nav.ts` lists them all.
 
 | Module | Server (`server/src/domain/`) | Server tests (unit / integration files) | Web screens | Web e2e (`web/e2e/`) |
 |---|---|---|---|---|
 | Brands, sources, costs, audit (base) | `brands`, `sources`, `costs`, `audit` | 5 / 4 | brand list, new brand | `base.spec.ts` |
 | Search gateway (base) | `server/src/search/` (Serper, and a mock for tests) | 1 / 1 | none | none |
-| Brand | `knowledge` | 4 / 6 | `brand/` (facts, review, sources, visual identity, brand book with readiness answered in place and drafts of the hard fields) | `brand.spec.ts`, `brand.stub.spec.ts` |
+| Brand | `knowledge` | 5 / 6 | `brand/` (facts, review, sources, visual identity, brand book with readiness answered in place and drafts of the hard fields; a JSON template of every field to download, fill in and upload) | `brand.spec.ts`, `brand.stub.spec.ts` |
 | Research | `research` (with `discovery/`) | 8 / 7 | `research/` (competitors, find competitors, opportunities, battlecards) | `research.spec.ts`, `research.stub.spec.ts`, `discover.stub.spec.ts` |
 | Plan | `plan` | 2 / 5 | `plan/` (calendar, campaigns, settings) | `plan.spec.ts`, `plan.stub.spec.ts` |
 | Studio | `studio`, `render/` | 2 / 4, plus 1 render test | `studio/` (dashboard, draft editor) | `studio.spec.ts`, `studio.stub.spec.ts` |
@@ -19,6 +19,8 @@ Everything runs against the mock model. The API and the screens exist for each m
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
+
+A brand can be filled in from a file: a PDF goes through the import run and the model, and the JSON template (`GET /knowledge/template`, built from the catalogue) goes through the same run with a parser in the model's place, at no cost. Facts from either wait for the owner's review; colours arrive without a role. A video draft is its scene cards joined with a 0.4 second crossfade and a closing card that shows the logo and the call to action.
 
 Publish works with a manual channel (the owner posts by hand and confirms with the link) and with a mock connector that only tests can use. A connector for a real platform is one file under `domain/publish/connectors/` implementing `Connector`.
 
@@ -47,7 +49,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Plan | Drag and drop on the calendar | Items are moved by editing their day |
 | Studio | Voice, music, sound effects, subtitles from speech | They need Piper, whisper.cpp and a rights registry for audio; videos have no sound |
 | Studio | AI-generated images and video, actors, UGC, product-URL import | Paid providers and synthetic-media rights; templates come first |
-| Studio | A timeline editor, transitions, motion graphics | `docs/stack.md` says not to build an editor |
+| Studio | A timeline editor, a choice of transitions, motion graphics | `docs/stack.md` says not to build an editor; every cut is the same short crossfade |
 | Studio | Long-form formats (blog, email, landing page) as their own kinds | They get a `post` draft |
 | Studio | A separate media worker process | Renders run in the API process |
 | Approve | Separate approver logins, client approvers, two-person approval | There is no login |
@@ -69,7 +71,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Results module | No code, table, route or screen |
 | Real platform connectors | Only `manual` and `mock` exist in `domain/publish/connectors/`; no route creates a mock channel |
 | Inbox | No code |
-| A real model provider key and a live run | `ai/registry.ts` lists one real model (`anthropic:claude-opus-5-5`) and `ai/index.ts` can call it, but `vitest.config.ts` and the e2e server force `AI_MODEL=mock`, so no test makes a paid call and the real path has not been exercised by them |
+| A live run on the production model | `ai/registry.ts` lists `anthropic:claude-opus-5-5` and two models through OpenRouter's Anthropic-compatible endpoint. Only the free OpenRouter model has been run live (section 1); the Anthropic key path has never been called. `vitest.config.ts` and the e2e server force `AI_MODEL=mock`, so no test makes a paid call |
 | A Serper key and a live search | `search/serper.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `SEARCH_PROVIDER=mock`. No query has been sent to Serper, and the two prices in `ai/registry.ts` (`serper:web`, `serper:places`, each USD 1 per 1,000 queries) are placeholders until they are set from the account's rates |
 
 ## 4. Before the server is exposed to the internet or to a second tenant
@@ -100,6 +102,18 @@ Every comment of the form `shortcut:` in the code.
 | `server/scripts/e2e-control.ts` | The fetch guard checks addresses, not ports, so every port on 127.0.0.1 opens. Only the throwaway e2e process does this |
 | `server/src/domain/research/opportunities.ts` (`scanOpportunities`) | Two scans started at once each pay for a model call. The same title is stored once, the screen disables the button while a scan runs, and the monthly cap holds. Hold one scan per brand in a run table if it happens outside tests |
 
+Limits the live run of 2026-11-30 found, which no check enforces:
+
+| Where | Limit |
+|---|---|
+| Hashtags (`studio/generate.ts`, rule 11) | Only the prompt forbids a claim in a hashtag. The free model still wrote `#CollateralFree` with no fact behind it; numbers in hashtags are checked, words are not. The approver has to read them |
+| The brand's name and the quality of Nepali (`studio/generate.ts`, rules 7 and 10) | Prompt rules only. The free model wrote weak Nepali (non-words, mixed forms) and once spelt the name in Devanagari; neither is checked |
+| `prohibited_word` (`studio/checks.ts`) | It fires only when the copy repeats a prohibited claim word for word. The brand book now writes prohibited claims as whole sentences, so the check rarely fires; the claims still reach the model as voice rules |
+| An approval's life against the planned day | An approval lasts `maxAgeDays` (14 by default). A post planned for a later day cannot be scheduled until it is approved again; the scheduling form says so, and `/publish/schedulable` still lists the draft as fitting |
+| The free model's quota | OpenRouter allows a free model a fixed number of requests a day (50 without credits). A week's plan and its drafts use about 8; the run fails with a plain message when the quota is used up and can be retried after 00:00 UTC |
+| Estimates on a model that thinks | An estimate leaves out `thinkingTokens` (the `shortcut:` in `ai/index.ts`) and the live input was about 45% above the estimate. Both models that have a price have no thinking allowance, and the output cap is most of an estimate, so this matters only once a paid thinking model is added |
+| A draft made before 2026-11-30 | Its slides have no `factIds`. Saving it unchanged adds an empty list, which makes a new version and sets it back to draft once |
+
 Limits of Research that have no `shortcut:` comment:
 
 | Where | Limit |
@@ -129,6 +143,7 @@ Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=produ
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Storage credentials | Must set; `dev` is refused |
 | `AI_MODEL` | `mock`, or a model in `ai/registry.ts` (default `anthropic:claude-opus-5-5`) | `mock` is refused |
 | `ANTHROPIC_API_KEY` | The provider key | Must set while `AI_MODEL` starts with `anthropic:` |
+| `OPENROUTER_API_KEY` | The key for a model named `openrouter:…` | Must set while `AI_MODEL` starts with `openrouter:` |
 | `SEARCH_PROVIDER` | `serper` or `mock` (default `serper`) | `serper`; `mock` is refused |
 | `SERPER_API_KEY` | Serper.dev key for competitor search | Needed to find competitors; without it starting a search answers 503 (suggesting keywords still works). Before the first live run, set the price of each endpoint in `server/src/ai/registry.ts` (`serper:web`, `serper:places`) from the account's rate: a Maps query may cost more credits than a web query |
 | `AI_MONTHLY_CAP_NPR` | The tenant's AI spend cap per calendar month (UTC); default 5000 | Set deliberately |

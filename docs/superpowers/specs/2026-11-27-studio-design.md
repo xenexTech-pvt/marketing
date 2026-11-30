@@ -33,13 +33,13 @@ A draft's kind follows its plan item's format:
 
 - **Copy.** A caption, hashtags and a call to action, in each of the brand's languages.
 - **Designs.** Three brand templates (`headline`, `offer`, `quote`) drawn with the brand's palette roles and logo, in four sizes: 1:1 (1080×1080), 4:5 (1080×1350), 9:16 (1080×1920) and 16:9 (1920×1080).
-- **Video.** The script's scenes become cards in the same templates, joined into an H.264 MP4 with FFmpeg. There is no voice and no music.
+- **Video.** The script's scenes become cards in the same templates, joined into an H.264 MP4 with FFmpeg: a 0.4 second crossfade between cards and a closing card with the logo and the call to action. There is no voice and no music.
 - **Studio dashboard.** The week's approved plan items with each one's draft state, "Draft all" with the total estimate, and the month's Studio cost.
 - **Draft editor.** Copy by language, the facts each claim cites, the left-out list, the checks, the rendered previews, the slide and scene text, and "Mark ready".
 
 ## 3. Rules
 
-- **No invented claims.** The model returns the caption as sentences, each marked as a claim or not. A claim is kept only when it cites an approved fact that was supplied. The rest are left out and listed, as the landing page shows: "I left out 'lowest price in Kathmandu': no approved fact backs it."
+- **No invented claims.** The model returns the caption as sentences, and each slide and scene, marked as a claim or not. A claim is kept only when it cites an approved fact that was supplied. The rest are left out and listed, as the landing page shows: "I left out 'lowest price in Kathmandu': no approved fact backs it."
 - **Numbers must come from facts.** Every number, price, percentage and date in the final copy and on every slide must appear in a fact that the draft cites. This check does not depend on the model labelling its own claims honestly.
 - **Ready binds to a version.** Any edit after "ready" creates a new version and sets the draft back to `draft`. Approval of the exact version is module 5's job.
 - **Checks run against today's facts and rights**, so a draft that cites a fact which has since expired, or uses an asset whose licence is missing, stops being ready-able.

@@ -22,7 +22,7 @@ Node 24 or later, pnpm 12.11.2. Run `pnpm install` in `server/` and in `web/`.
 | Web | `pnpm dev -p 3000` in `web/`. It proxies `/api` to `API_PORT` (default 8000) |
 | Server tests | `pnpm test` in `server/`. Unit tests need nothing; `*.int.test.ts` need both containers and give every file its own database. `render.real.int.test.ts` and the video test also want `ffmpeg` on the PATH (the video test skips without it) |
 | Server checks | `pnpm typecheck`, `pnpm openapi:check` |
-| End to end | `pnpm e2e` in `web/`. It starts its own API (`server/scripts/e2e-server.ts`, database `mkt_e2e_<API_PORT>`, mock model) and `next dev` on `WEB_PORT` and `API_PORT` (3000 and 8000 by default), so stop your own dev servers or set other ports first. One worker. `pnpm exec playwright test e2e/*.stub.spec.ts` runs only the specs against a stubbed API, about a minute (`web/README.md`). The full suite's time has not been recorded |
+| End to end | `pnpm e2e` in `web/`. It starts its own API (`server/scripts/e2e-server.ts`, database `mkt_e2e_<API_PORT>`, mock model) and `next dev` on `WEB_PORT` and `API_PORT` (3000 and 8000 by default), so stop your own dev servers or set other ports first. One worker. `pnpm exec playwright test e2e/*.stub.spec.ts` runs only the specs against a stubbed API, about a minute (`web/README.md`). The full suite takes about 9 minutes (163 tests) |
 | Web checks | `pnpm exec tsc --noEmit`, `pnpm build` |
 
 Tests never call a paid model: `vitest.config.ts` forces `AI_MODEL=mock`.
