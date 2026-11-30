@@ -195,7 +195,7 @@ function LeftOut({ v }: { v: DraftView }) {
             {v.leftOut.map((l, i) => (
               <li key={i} className="rounded-md border border-dashed border-line-strong p-2.5 text-sm">
                 <p lang={l.language} className="break-words line-through decoration-1">{l.text}</p>
-                <p className="text-xs text-muted">{LANGUAGE_LABEL[l.language] ?? l.language}: {l.reason}</p>
+                <p className="text-xs text-muted">{l.where ? `On ${l.where} · ` : ''}{LANGUAGE_LABEL[l.language] ?? l.language}: {l.reason}</p>
               </li>
             ))}
           </ul>
