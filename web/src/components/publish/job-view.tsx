@@ -1,6 +1,7 @@
 'use client';
 
 import { Download, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { Async, BackLink, CopyButton, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
@@ -29,11 +30,12 @@ function Body({ brandId, d }: { brandId: string; d: Detail }) {
   const st = STATE[job.state];
   const ch = job.channel;
   const manual = job.actions.confirmManual;
+  const what = `${ch ? `${label(ch.platform)} ` : ''}${job.kind ? label(job.kind).toLowerCase() : 'post'}`;
   return (
     <>
       <BackLink href={`/app/b/${brandId}/publish`}>Back to Publish</BackLink>
       <PageHeader
-        title={manual ? `Post this on ${ch ? label(ch.platform) : 'the channel'}` : `${ch ? label(ch.platform) : 'Channel removed'} post`}
+        title={manual ? `Post this ${what}` : ch ? what[0]!.toUpperCase() + what.slice(1) : `Channel removed: ${what}`}
         description={
           <>
             {ch ? <>{ch.accountName} · </> : null}
@@ -51,7 +53,9 @@ function Body({ brandId, d }: { brandId: string; d: Detail }) {
             {job.state === 'unknown' ? <p className="text-muted">It will not be sent again until you say whether it went out. Nothing is retried on its own.</p> : null}
           </section>
           {job.state === 'unknown' ? <Unknown brandId={brandId} job={job} /> : null}
-          {manual ? <PackageView d={d} /> : job.externalUrl ? <Published job={job} /> : null}
+          {job.kind ? <Link href={`/app/b/${brandId}/studio/drafts/${job.draftId}`} className="font-medium text-brand underline">Open the draft in Studio</Link> : null}
+          {manual ? <PackageView d={d} /> : <PostView d={d} />}
+          {!manual && job.externalUrl ? <Published job={job} /> : null}
           <Actions brandId={brandId} job={job} tz={tz} />
         </div>
         <div className="grid min-w-0 content-start gap-6">
@@ -126,6 +130,38 @@ function PackageView({ d }: { d: Detail }) {
       ) : (
         <StateBlock state="empty" size="inline" title="This post has no image or video">Post the text on its own.</StateBlock>
       )}
+    </section>
+  );
+}
+
+/** The post as it was scheduled, to read: for every state but the one that is posted by hand. */
+function PostView({ d }: { d: Detail }) {
+  const pkg = d.package;
+  if (!pkg.available) return <StateBlock state="empty" size="inline" title="The post is not shown">{pkg.reason ?? 'The draft is gone.'}</StateBlock>;
+  return (
+    <section aria-labelledby="post-h" className="grid gap-4">
+      <h2 id="post-h" className="text-xl font-semibold">The post</h2>
+      {pkg.captions.map((c) => (
+        <div key={c.language} className="panel grid gap-2 p-4" role="group" aria-label={`Text in ${languageName(c.language)}`}>
+          {pkg.captions.length > 1 ? <h3 className="font-semibold">{languageName(c.language)}</h3> : null}
+          <p lang={c.language} className="break-words whitespace-pre-wrap">{c.caption}</p>
+          {c.cta ? <p lang={c.language} className="break-words whitespace-pre-wrap">{c.cta}</p> : null}
+          {c.hashtags.length ? <p lang={c.language} className="break-words text-muted">{c.hashtags.join(' ')}</p> : null}
+        </div>
+      ))}
+      {pkg.media.length ? (
+        <ul className="flex flex-wrap gap-3">
+          {pkg.media.map((m) => (
+            <li key={m.index} className="panel p-2">
+              {m.kind === 'video' ? (
+                <video src={m.url} controls preload="metadata" aria-label={`Video ${m.index + 1}, ${m.ratio}`} className="max-h-72 w-auto max-w-full" style={{ aspectRatio: `${m.width} / ${m.height}` }} />
+              ) : (
+                <img src={m.url} alt={`Image ${m.index + 1} of the post, ${m.ratio}`} width={m.width} height={m.height} className="max-h-72 w-auto max-w-full object-contain" />
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </section>
   );
 }

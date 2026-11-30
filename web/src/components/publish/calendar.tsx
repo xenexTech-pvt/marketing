@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { Async, MutationError, PageHeader, StateBlock, useBrandId, WeekNav } from '@/components/app';
 import { api, errorMessage, unwrap, type Schemas } from '@/lib/api/client';
 import { JobBadge, useAct, useJobs, useSchedulable } from './lib';
-import { addDays, dayKey, formatYmd, timeLabel, wallToIso } from '@/lib/time';
+import { addDays, dayKey, formatYmd, timeLabel, wallToIso, weekStartOf } from '@/lib/time';
+import { useSettings as usePlanSettings } from '@/components/plan/lib';
 import { label } from '@/lib/labels';
 
 type Schedulable = Schemas['PublishSchedulable'];
@@ -14,17 +15,20 @@ type Draft = Schedulable['drafts'][number];
 export function Calendar() {
   const brandId = useBrandId()!;
   const q = useSchedulable(brandId);
+  // The week starts on the brand's first weekday, which Plan owns.
+  const plan = usePlanSettings(brandId);
   return (
     <>
       <PageHeader title="Calendar" description="A week of posts in your brand’s timezone, and the approved drafts waiting for a time." />
-      <Async q={q} what="calendar">{(s) => <Week brandId={brandId} s={s} />}</Async>
+      <Async q={q} what="calendar">{(s) => <Async q={plan} what="calendar">{(ps) => <Week brandId={brandId} s={s} first={ps.weekStarts} />}</Async>}</Async>
     </>
   );
 }
 
-function Week({ brandId, s }: { brandId: string; s: Schedulable }) {
+function Week({ brandId, s, first }: { brandId: string; s: Schedulable; first: number }) {
   const tz = s.timezone;
-  const [start, setStart] = useState(() => dayKey(new Date(), tz));
+  const thisWeek = () => weekStartOf(dayKey(new Date(), tz), first);
+  const [start, setStart] = useState(thisWeek);
   const jobs = useJobs(brandId, wallToIso(start, '00:00', tz), wallToIso(addDays(start, 7), '00:00', tz), true);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const dayName = (d: string) => formatYmd(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
@@ -33,7 +37,7 @@ function Week({ brandId, s }: { brandId: string; s: Schedulable }) {
       <section aria-labelledby="wk-h" className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="wk-h" className="mr-auto text-xl font-semibold">{dayName(days[0]!)} to {dayName(days[6]!)} <span className="text-base font-normal text-muted">{tz}</span></h2>
-          <WeekNav prev={{ onClick: () => setStart(addDays(start, -7)) }} next={{ onClick: () => setStart(addDays(start, 7)) }} today={{ onClick: () => setStart(dayKey(new Date(), tz)) }} />
+          <WeekNav prev={{ onClick: () => setStart(addDays(start, -7)) }} next={{ onClick: () => setStart(addDays(start, 7)) }} today={{ onClick: () => setStart(thisWeek()) }} />
         </div>
         <Async q={jobs} what="week">
           {(l) => (
@@ -109,13 +113,13 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
   return (
     <li className="panel grid gap-4 p-4 md:grid-cols-[8rem_minmax(0,1fr)]">
       {d.thumbnailUrl ? (
-        <img src={d.thumbnailUrl} alt={`First image of the ${d.kind} draft`} className="max-h-40 w-auto max-w-32 rounded-md object-contain" />
+        <img src={d.thumbnailUrl} alt={`First image of the ${label(d.kind).toLowerCase()} draft`} className="max-h-40 w-auto max-w-32 rounded-md object-contain" />
       ) : (
         <div className="grid h-24 place-items-center rounded-md bg-[color-mix(in_oklab,var(--theme-ink)_6%,transparent)] text-sm text-muted">No image</div>
       )}
       <form className="grid min-w-0 gap-4" onSubmit={(e) => { e.preventDefault(); book.mutate(); }}>
         <div className="grid gap-1">
-          <p className="text-sm text-muted">{d.kind} · planned for {d.day} on {d.plannedChannel}</p>
+          <p className="text-sm text-muted">{label(d.kind)} · planned for {formatYmd(d.day)} on {label(d.plannedChannel)}</p>
           <p className="break-words">{d.excerpt}</p>
         </div>
         <fieldset className="grid gap-2">
