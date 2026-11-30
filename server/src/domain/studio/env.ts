@@ -7,7 +7,7 @@ import { getSource } from '../sources/index.ts';
 import type { BrandKit } from '../../render/index.ts';
 
 export type Env = {
-  languages: string[]; kit: BrandKit;
+  name: string; languages: string[]; kit: BrandKit;
   /** Assets that may be used now: not a font, a licence recorded, and not past the licence's expiry. */
   usable: Map<string, { kind: string; sourceId: string }>;
   /** Every asset id of the brand, usable or not. */
@@ -27,6 +27,7 @@ export async function loadEnv(tx: Tx, brandId: string, now = new Date()): Promis
     return a.licensed && a.kind !== 'font' && exp >= now.getTime();
   };
   return {
+    name: brand.name,
     languages: [...new Set(brand.languages.map(normLang))],
     kit: { colours: { primary: role('primary') ?? '#1f2937', text: role('text') ?? '#141414', background: role('background') ?? '#ffffff', ...(accent ? { accent } : {}) } },
     usable: new Map(assets.filter(live).map((a) => [a.id, { kind: a.kind, sourceId: a.sourceId }])),

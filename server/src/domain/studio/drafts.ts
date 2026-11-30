@@ -7,8 +7,8 @@ import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { getItem, getPlan } from '../plan/index.ts';
-import { checkDraft, prohibitedOf, type Finding } from './checks.ts';
-import { composeCopy, kindFor } from './compose.ts';
+import { checkDraft, citedIds, prohibitedOf, type Finding } from './checks.ts';
+import { composeCopy, composeScenes, composeSlides, kindFor } from './compose.ts';
 import { loadEnv, normLang, type Env } from './env.ts';
 
 export type Draft = typeof studioDrafts.$inferSelect;
@@ -49,7 +49,6 @@ const versionRow = async (tx: Tx, draftId: string, version: number) => {
   return v!;
 };
 
-const citedIds = (c: DraftContent) => [...new Set(c.copies.flatMap((x) => x.sentences.flatMap((s) => s.factIds)))];
 const assetIdsOf = (c: DraftContent) => [...new Set(c.slides.flatMap((s) => (s.photoAssetId ? [s.photoAssetId] : [])))];
 
 export async function buildView(tx: Tx, brandId: string, d: Draft, facts: ApprovedFact[], env: Env): Promise<DraftView> {
@@ -109,7 +108,7 @@ export async function invalidateReady(tx: Tx, brandId: string, d: Draft, reason:
 
 type Edit = Partial<Pick<DraftContent, 'copies' | 'slides' | 'scenes' | 'template' | 'ratios'>> & { baseVersion?: number };
 
-/** An owner edit: a new version with no renders. Copy goes through composeCopy, so an unknown fact id is stripped and an unbacked claim is left out. */
+/** An owner edit: a new version with no renders. Copy, slides and scenes go through the caption's rule, so an unknown fact id is stripped and an unbacked claim is left out. */
 export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: Edit, facts: ApprovedFact[]): Promise<Draft> {
   const d = await getDraftRow(tx, brandId, draftId, true);
   if (edit.baseVersion !== undefined && edit.baseVersion !== d.currentVersion) throw new ConflictError(`This draft is at version ${d.currentVersion}; reload before editing`);
@@ -117,12 +116,14 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
   const cur = await versionRow(tx, d.id, d.currentVersion);
   const next: DraftContent = structuredClone(cur.content);
   let leftOut = cur.leftOut;
+  // A draft has slides or scenes, never both, so new cards replace every left-out card. Cards are in the first language, as the editor shows them.
+  const cardsLeftOut = (l: { text: string; where?: string; reason: string }[]) => [...leftOut.filter((x) => !x.where), ...l.map((x) => ({ ...x, language: env.languages[0] ?? '' }))];
 
   if (edit.copies) {
     const langs = edit.copies.map((c) => normLang(c.language));
     for (const l of langs) if (!env.languages.includes(l)) throw new ValidationError(`${l} is not one of the brand languages (${env.languages.join(', ')})`);
     if (new Set(langs).size !== langs.length) throw new ValidationError('A language is listed twice');
-    leftOut = leftOut.filter((x) => !langs.includes(x.language));
+    leftOut = leftOut.filter((x) => x.where || !langs.includes(x.language));
     edit.copies.forEach((c, n) => {
       const language = langs[n]!;
       const r = composeCopy({ facts, sentences: c.sentences });
@@ -138,12 +139,16 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
     if (d.kind === 'static' && edit.slides.length > 1) throw new ValidationError('A static draft has one slide');
     if (d.kind === 'carousel' && edit.slides.length < 2) throw new ValidationError('A carousel has 2 to 10 slides');
     for (const s of edit.slides) if (s.photoAssetId && !env.assetIds.has(s.photoAssetId)) throw new NotFoundError('asset', s.photoAssetId);
-    next.slides = edit.slides;
+    const r = composeSlides(edit.slides, facts);
+    next.slides = r.kept;
+    leftOut = cardsLeftOut(r.leftOut);
   }
   if (edit.scenes) {
     if (d.kind !== 'video') throw new ValidationError(`A ${d.kind} draft has no scenes`);
     if (!edit.scenes.length) throw new ValidationError('A video needs at least one scene');
-    next.scenes = edit.scenes;
+    const r = composeScenes(edit.scenes, facts);
+    next.scenes = r.kept;
+    leftOut = cardsLeftOut(r.leftOut);
   }
   if (edit.template) next.template = edit.template;
   if (edit.ratios) next.ratios = [...new Set(edit.ratios)];

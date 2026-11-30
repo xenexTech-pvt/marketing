@@ -8576,6 +8576,9 @@ export interface components {
             badge?: string;
             /** @description An asset of this brand with a licence recorded; any other id is refused with 404. */
             photoAssetId?: string;
+            /** @description As on a sentence: a card marked claim is kept only while it cites at least one approved fact. */
+            claim?: boolean;
+            factIds?: string[];
         };
         /** @description Each scene becomes one card of the video. There is no voice: voiceover is script text only. */
         StudioScene: {
@@ -8583,12 +8586,17 @@ export interface components {
             voiceover: string;
             shot: string;
             seconds: number;
+            /** @description As on a sentence: a card marked claim is kept only while it cites at least one approved fact. */
+            claim?: boolean;
+            factIds?: string[];
         };
         StudioLeftOut: {
             language: string;
             text: string;
-            /** @description "no approved fact" for a claim that cited nothing usable. */
+            /** @description "no approved fact" for a claim that cited nothing; "the fact it cites is not one of the approved facts" for one whose every cited id is unknown. */
             reason: string;
+            /** @description The slide or scene it was, such as "slide 2"; absent for a caption sentence. */
+            where?: string;
         };
         /** @description An approved fact that the draft cites. A cited id missing from the list is not approved today. */
         StudioFactRef: {

@@ -29,18 +29,25 @@ export const Copy = z
     cta: z.string().trim().max(300).default(''),
   })
   .openapi('StudioCopy');
+// A slide or scene is judged as a whole by a sentence's rule. Absent on cards stored before they were recorded.
+const cardBacking = {
+  claim: z.boolean().optional().openapi({ description: 'As on a sentence: a card marked claim is kept only while it cites at least one approved fact.' }),
+  factIds: z.array(z.string()).max(20).optional(),
+};
 export const SlideText = z
   .object({
     headline: z.string().trim().min(1).max(600),
     subline: z.string().trim().max(600).optional(),
     badge: z.string().trim().max(100).optional(),
     photoAssetId: z.string().optional().openapi({ description: 'An asset of this brand with a licence recorded; any other id is refused with 404.' }),
+    ...cardBacking,
   })
   .openapi('StudioSlideText');
 export const Scene = z
   .object({
     onScreenText: z.string().trim().min(1).max(600), voiceover: z.string().trim().max(1000), shot: z.string().trim().max(500),
     seconds: z.number().min(1).max(15),
+    ...cardBacking,
   })
   .openapi('StudioScene', { description: 'Each scene becomes one card of the video. There is no voice: voiceover is script text only.' });
 export const Content = z
@@ -65,7 +72,11 @@ export const FactRef = z
   .object({ id: z.string(), section: z.string(), subjectName: z.string().nullable(), field: z.string(), value: z.unknown(), unit: z.string().nullable() })
   .openapi('StudioFactRef', { description: 'An approved fact that the draft cites. A cited id missing from the list is not approved today.' });
 export const LeftOut = z
-  .object({ language: z.string(), text: z.string(), reason: z.string().openapi({ description: '"no approved fact" for a claim that cited nothing usable.' }) })
+  .object({
+    language: z.string(), text: z.string(),
+    reason: z.string().openapi({ description: '"no approved fact" for a claim that cited nothing; "the fact it cites is not one of the approved facts" for one whose every cited id is unknown.' }),
+    where: z.string().optional().openapi({ description: 'The slide or scene it was, such as "slide 2"; absent for a caption sentence.' }),
+  })
   .openapi('StudioLeftOut');
 export const Check = z
   .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags'])
