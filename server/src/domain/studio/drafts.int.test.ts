@@ -278,6 +278,34 @@ describe('render, ready and edit', () => {
     expect(await read(s, id)).toMatchObject({ status: 'ready', currentVersion: 1, readyVersion: 1 });
   });
 
+  it('saving unchanged a ready draft with a left-out sentence and slide keeps it ready at its version, with its left-out list', async () => {
+    const s = await studioBrand(t, { formats: ['carousel'] });
+    mockAi.queue(answer(s, {
+      copies: [{ language: 'en', sentences: [
+        { text: 'A warm pashmina shawl.', claim: true, factIds: [s.price.id] },
+        { text: 'Lowest price in Kathmandu.', claim: true, factIds: [] },
+      ], hashtags: ['pashmina'], cta: 'Order today' }],
+      slides: [{ headline: 'Pashmina' }, { headline: 'Best in Nepal', claim: true }, { headline: 'Hand-woven' }],
+    }));
+    await gen(s);
+    const id = (await drafts(s))[0]!.id;
+    await render(s, id);
+    await withBrand(s.brand, (tx) => markReady(tx, s.brand, id, s.facts));
+    const before = await read(s, id);
+    expect(before.leftOut.map((l) => l.text)).toEqual(['Lowest price in Kathmandu.', 'Best in Nepal']);
+    const { copies, slides } = before.content;
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, id, { copies, slides }, s.facts));
+    const after = await read(s, id);
+    expect(after).toMatchObject({ status: 'ready', currentVersion: 1, readyVersion: 1 });
+    expect(after.leftOut).toEqual(before.leftOut);
+
+    // The same content with an unbacked claim the edit leaves out is still recorded.
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, id, { slides: [...slides, { headline: 'Guaranteed', claim: true }] }, s.facts));
+    const added = await read(s, id);
+    expect(added).toMatchObject({ status: 'draft', currentVersion: 2 });
+    expect(added.leftOut).toContainEqual(expect.objectContaining({ text: 'Guaranteed', where: 'slide 3' }));
+  });
+
   it('re-rendering a ready draft also sends it back to draft', async () => {
     const { s, id } = await carousel();
     await render(s, id);

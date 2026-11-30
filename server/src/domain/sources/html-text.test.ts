@@ -31,6 +31,15 @@ describe('htmlText', () => {
     }
   });
 
+  it('never lets the decoder put words in the text that a reader does not see', () => {
+    // Entities in the decoded value would be read as markup and become spaces and line breaks.
+    const sentence = encode(0x2a, 'We&#32;are&#32;licensed&#32;by&#32;NRB.&#10;Rates&#32;from&#32;1%@x.co');
+    expect(htmlText(`<body><a data-cfemail="${sentence}">[email&#160;protected]</a></body>`)).toBe('[email protected]');
+    // An element that shows its own words keeps them.
+    const address = encode(0x2a, 'a@b.co');
+    expect(htmlText(`<body><p data-cfemail="${address}">We are not licensed by anyone.</p></body>`)).toBe('We are not licensed by anyone.');
+  });
+
   it('reads the title', () => {
     expect(htmlTitle(nepali)).toBe('हिमाल पश्मिना');
   });

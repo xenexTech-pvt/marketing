@@ -43,6 +43,10 @@ describe('renderSlide', () => {
     }
   });
 
+  it('a headline of one word too long for the card reports overflow without throwing', { timeout: 120000 }, async () => {
+    for (const t of templates) expect([t, (await renderSlide({ template: t, headline: 'x'.repeat(600) }, { colours }, '1:1')).overflow]).toEqual([t, true]);
+  });
+
   it('wide, tall and absent logos stay inside the box and absence leaves no mark', async () => {
     for (const [w, h] of [[600, 100], [100, 600]] as const) {
       const kit: BrandKit = { colours, logo: await solid(w, h, '#ff0000') };

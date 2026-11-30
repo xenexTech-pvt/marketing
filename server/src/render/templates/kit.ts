@@ -120,7 +120,7 @@ export async function fitText(str: string, o: TextOpts): Promise<Item & { overfl
     if (h <= o.maxH) [fit, lo] = [h, mid + 1];
     else hi = mid - 1;
   }
-  const cropH = fit || o.maxH;
+  const cropH = fit || Math.max(1, Math.floor(o.maxH)); // maxH is a fraction of the card; sharp crops whole pixels only
   return { input: await sharp(t.input).extract({ left: 0, top: 0, width: t.w, height: cropH }).png().toBuffer(), w: t.w, h: cropH, overflow: true };
 }
 

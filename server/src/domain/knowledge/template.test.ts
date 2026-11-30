@@ -135,4 +135,10 @@ describe('templateFacts', () => {
     expect(() => templateFacts(SRC, { colours: 'red' })).toThrow(ValidationError);
     expect(() => templateFacts(SRC, { brand_book: { products: { items: Array.from({ length: 201 }, () => ({})) } } })).toThrow(ValidationError);
   });
+
+  it('caps how many values one field reads: each is a fact, and storing them takes time that grows with their square', () => {
+    const doc = (n: number) => ({ brand_book: { identity: { fields: { contacts: { value: Array.from({ length: n }, (_, i) => `Contact ${i}`) } } } } });
+    expect(templateFacts(SRC, doc(100)).facts).toHaveLength(100);
+    expect(() => templateFacts(SRC, doc(101))).toThrow(ValidationError);
+  });
 });

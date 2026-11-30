@@ -51,6 +51,14 @@ describe('checkDraft', () => {
     const scene = content({}, { scenes: [{ onScreenText: 'ok', voiceover: 'save 88', shot: 's', seconds: 2 }] });
     expect(only(run({ content: scene }), 'unverified_number')).toMatchObject([{ where: 'scene 1' }]);
   });
+  it('reads the parts of a slide, a scene and the hashtags apart: shown apart, "NPR 1" and "500 left" are not 1500', () => {
+    const facts = [fact(F1, 'price', 'NPR 1500')];
+    const slide = content({}, { slides: [{ headline: 'Only NPR 1', badge: '500 left' }] });
+    const scene = content({}, { scenes: [{ onScreenText: 'Only NPR 1', voiceover: '500 left', shot: 's', seconds: 2 }] });
+    const tags = content({ hashtags: ['Save1', '500Sold'] });
+    for (const c of [slide, scene, tags]) expect(only(run({ content: c, facts }), 'unverified_number').map((f) => f.message.split(' ')[0])).toEqual(['1', '500']);
+    expect(only(run({ content: content({}, { slides: [{ headline: 'Only NPR 1 500' }] }), facts }), 'unverified_number')).toEqual([]);
+  });
   it('a fact cited only by a slide or scene is cited: its numbers are allowed and its expiry blocks', () => {
     const noCaptionFact = { sentences: [{ text: 'Come and see.', claim: false, factIds: [] }] };
     const slide = content(noCaptionFact, { slides: [{ headline: 'Sanctioned in 4 days', claim: true, factIds: [F2] }] });

@@ -14,6 +14,8 @@ const ROLES = [['primary', '#0f5257'], ['secondary', '#5f93cc'], ['accent', '#c6
 const SEGMENT_NAME: FieldDef = { key: 'name', label: 'Segment name', type: 'text', multi: false, example: 'Tea lovers in Kathmandu' };
 const MAX_ITEMS = 200;
 const MAX_COLOURS = 50;
+/** As many as a list field holds (validValue). Each value of a several-valued field is a fact, stored in time that grows with their square. */
+const MAX_VALUES = 100;
 /** A value holding markup is refused, not stored: nothing in a brand book needs a tag. */
 const TAG = /<\/?[a-z][^>]*>/i;
 
@@ -45,7 +47,10 @@ export const TEMPLATE: BrandTemplateOut = {
 };
 
 // What an upload is read as: only the catalogue's sections and fields; zod drops every other key.
-const Entry = z.object({ value: z.unknown(), unit: z.unknown() }).partial().nullish();
+const Entry = z.object({
+  value: z.unknown().refine((v) => !Array.isArray(v) || v.length <= MAX_VALUES, `A field takes at most ${MAX_VALUES} values`),
+  unit: z.unknown(),
+}).partial().nullish();
 const Fields = (s: SectionDef) => z.object(Object.fromEntries(s.fields.map((f) => [f.key, Entry]))).nullish();
 const Filled = z.object({
   brand_book: z.object(Object.fromEntries(CATALOGUE.map((s) => [s.key, (s.subject === 'brand'
