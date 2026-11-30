@@ -6,6 +6,7 @@ import { join } from 'node:path';
 export class RenderUnavailable extends Error {}
 
 const FPS = 30;
+const FADE = 0.4;
 
 function run(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -19,7 +20,10 @@ function run(args: string[]): Promise<void> {
   });
 }
 
-/** Joins PNG frames into an H.264 yuv420p 30 fps MP4, each frame held for its seconds. */
+/**
+ * Joins PNG frames into an H.264 yuv420p 30 fps MP4, each frame held for its seconds. Each cut is a short crossfade
+ * centred on it, so every scene keeps its seconds and the length is their sum.
+ */
 export async function renderVideo(i: {
   frames: Uint8Array[];
   secondsEach: number[];
@@ -27,19 +31,23 @@ export async function renderVideo(i: {
   if (!i.frames.length || i.frames.length !== i.secondsEach.length) throw new Error('frames and secondsEach must match');
   const dir = await mkdtemp(join(tmpdir(), 'render-'));
   try {
-    const lines: string[] = [];
+    const seconds = i.secondsEach.reduce((a, b) => a + b, 0);
+    const fade = Math.min(FADE, ...i.secondsEach);
+    const inputs: string[] = [];
+    const graph: string[] = [];
+    let start = 0; // where this scene's cut falls
     for (const [n, f] of i.frames.entries()) {
       await writeFile(join(dir, `f${n}.png`), f);
-      lines.push(`file 'f${n}.png'`, `duration ${i.secondsEach[n]}`);
+      // each still runs a fade longer than its scene: half a fade goes to the crossfade on either side
+      inputs.push('-loop', '1', '-framerate', String(FPS), '-t', String(i.secondsEach[n]! + fade), '-i', join(dir, `f${n}.png`));
+      // Even dimensions are required by yuv420p. The default conversion is BT.601 and untagged, which players read as
+      // BT.709 for HD, shifting every brand colour (#1c9a68 shows as #118b68); convert to BT.709 and say so.
+      graph.push(`[${n}:v]scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[s${n}]`);
+      if (n) graph.push(`[${n === 1 ? 's0' : `x${n - 1}`}][s${n}]xfade=transition=fade:duration=${fade}:offset=${start - fade / 2}[x${n}]`);
+      start += i.secondsEach[n]!;
     }
-    lines.push(`file 'f${i.frames.length - 1}.png'`); // the concat demuxer ignores the last duration unless the file repeats; -t trims the extra hold
-    await writeFile(join(dir, 'list.txt'), lines.join('\n'));
-    const seconds = i.secondsEach.reduce((a, b) => a + b, 0);
-    // Even dimensions are required by yuv420p. The default conversion is BT.601 and untagged, which players read as
-    // BT.709 for HD, shifting every brand colour (#1c9a68 shows as #118b68); convert to BT.709 and say so.
     await run([
-      '-y', '-f', 'concat', '-safe', '0', '-i', join(dir, 'list.txt'),
-      '-vf', `fps=${FPS},scale=trunc(iw/2)*2:trunc(ih/2)*2:out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv`,
+      '-y', ...inputs, '-filter_complex', graph.join(';'), '-map', `[${i.frames.length > 1 ? `x${i.frames.length - 1}` : 's0'}]`,
       '-t', String(seconds), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-movflags', '+faststart',
       join(dir, 'out.mp4'),
     ]);

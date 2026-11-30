@@ -252,6 +252,21 @@ describe('renderVideo', () => {
     expect((await video('x'.repeat(80))).overflow).toBe(true);
   });
 
+  it.skipIf(!ffmpegHere)('crossfades between scenes at the cuts without changing the length, whatever the PNG format', async () => {
+    const red = await solid(320, 180, '#ff0000'); // RGB
+    const blue = await sharp({ create: { width: 320, height: 180, channels: 4, background: '#0000ff' } }).png().toBuffer(); // RGBA
+    const { mp4 } = await renderVideo({ frames: [red, blue, red], secondsEach: [1, 2, 1] });
+    const f = join(mkdtempSync(join(tmpdir(), 'probe-')), 'v.mp4');
+    writeFileSync(f, mp4);
+    expect(Math.abs(Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString()) - 4)).toBeLessThan(0.05);
+    const at = (t: number) => {
+      const b = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', f, '-vf', 'scale=in_color_matrix=bt709:in_range=tv,format=rgb24', '-frames:v', '1', '-f', 'rawvideo', '-']);
+      const [r, , bl] = b.subarray((90 * 320 + 160) * 3);
+      return r! > 200 && bl! < 60 ? 'red' : bl! > 200 && r! < 60 ? 'blue' : r! > 60 && bl! > 60 ? 'mix' : 'other';
+    };
+    expect([0.5, 1, 2, 3, 3.6].map(at)).toEqual(['red', 'mix', 'blue', 'mix', 'red']);
+  });
+
   it('throws RenderUnavailable when ffmpeg is not on the PATH', async () => {
     const saved = process.env.PATH;
     process.env.PATH = '';
