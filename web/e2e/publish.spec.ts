@@ -152,7 +152,7 @@ test.describe('publish, full flow against the real API and mock model', () => {
     // ---- the manual job: caption, media in Instagram's shape, then the link
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await now.getByRole('link', { name: 'Open and post' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Post this on Instagram' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Post this Instagram single image' })).toBeVisible();
     const en = page.getByRole('group', { name: 'Text in English' });
     await en.getByRole('button', { name: 'Copy Caption' }).click();
     await expect(en.getByRole('button', { name: 'Copy Caption' })).toContainText('Copied');
@@ -185,7 +185,7 @@ test.describe('publish, full flow against the real API and mock model', () => {
     await expect(blocked).toHaveCount(1, { timeout: 5 * 60_000 });
     await expect(blocked).toContainText(/changed|approval/i);
     await blocked.getByRole('link').first().click();
-    await expect(page.getByRole('heading', { level: 1, name: 'X post' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'X text post' })).toBeVisible();
     await expect(page.getByText(/changed|approval/i).first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Copy/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /^Download/ })).toHaveCount(0);

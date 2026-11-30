@@ -12,7 +12,7 @@ export function JobRow({ job, tz, brandId, cta, showNext = true }: { job: Job; t
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <JobBadge state={job.state} />
         <span className="font-semibold">{ch ? `${label(ch.platform)} · ${ch.accountName}` : 'Channel removed'}</span>
-        {job.kind ? <span className="text-sm text-muted">{job.kind}</span> : null}
+        {job.kind ? <span className="text-sm text-muted">{label(job.kind)}</span> : null}
         <span className="ml-auto text-sm"><Time iso={job.dueAt} tz={tz} /></span>
       </div>
       <p className="break-words">{job.excerpt ?? 'This draft is no longer in Studio.'}</p>

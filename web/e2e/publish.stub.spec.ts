@@ -80,6 +80,7 @@ async function stub(page: Page, init: Partial<World> = {}) {
       w.channels.push(c);
       return send(c, 201);
     }
+    if (path === '/plan/settings') return send({ weekStarts: w.weekStarts ?? 0 });
     if (path === '/publish/capabilities') return send(caps);
     if (path === '/publish/settings' && m === 'GET') return send(w.schedulable.settings);
     if (path === '/publish/settings' && m === 'PUT') {
@@ -222,6 +223,56 @@ test.describe('calendar', () => {
   });
 });
 
+test.describe('words and weeks', () => {
+  test('a draft and a job name their kind, platform and day in words', async ({ page }) => {
+    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, kind: 'static', day: '2026-12-06' }] } });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    await expect(page.getByText('Single image · planned for 6 Dec on Instagram')).toBeVisible();
+    await page.goto(`/app/b/${B}/publish`);
+    await expect(page.getByText('Text post').first()).toBeVisible();
+    await expect(page.getByText(/^post$/)).toHaveCount(0);
+  });
+
+  for (const [first, name] of [[0, 'Sun'], [3, 'Wed']] as const) {
+    test(`the week starts on the brand's first weekday (${name})`, async ({ page }) => {
+      await stub(page, { weekStarts: first });
+      await page.goto(`/app/b/${B}/publish/calendar`);
+      const days = page.getByRole('listitem', { name: /^\w{3} \d+ \w{3}$/ });
+      await expect(days).toHaveCount(7);
+      await expect(days.first()).toHaveAttribute('aria-label', new RegExp(`^${name} `));
+      await page.getByRole('button', { name: /next/i }).or(page.getByRole('link', { name: /next/i })).first().click();
+      await expect(days.first()).toHaveAttribute('aria-label', new RegExp(`^${name} `));
+    });
+  }
+
+  test('a draft shows when its approval ends and warns when the chosen time is after it', async ({ page }) => {
+    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2099-12-01', approvalExpiresAt: '2099-12-14T10:00:00.000Z' }] } });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
+    await expect(card).toContainText('Approval lasts until 14 Dec');
+    await expect(card.getByRole('alert')).toHaveCount(0);
+    await card.getByLabel('Day').fill('2099-12-20');
+    await expect(card.getByRole('alert')).toContainText('Approve the draft again first');
+  });
+
+  test('a scheduled carousel shows its caption, image and a link to the draft', async ({ page }) => {
+    await stub(page, { detail: withJob('scheduled', { job: { ...STATES.scheduled!, kind: 'carousel' } }) });
+    await page.goto(`/app/b/${B}/publish/jobs/job-scheduled`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Instagram carousel');
+    await expect(page.getByText('Fifteen years of craft.')).toBeVisible();
+    await expect(page.getByRole('img', { name: /Image 1 of the post/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the draft in Studio' })).toHaveAttribute('href', `/app/b/${B}/studio/drafts/dr-1`);
+  });
+
+  test('a published job shows the post as well as its link', async ({ page }) => {
+    await stub(page, { detail: withJob('published') });
+    await page.goto(`/app/b/${B}/publish/jobs/job-published`);
+    await expect(page.getByText('Fifteen years of craft.')).toBeVisible();
+    await expect(page.getByRole('link', { name: /Open the post/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the draft in Studio' })).toBeVisible();
+  });
+});
+
 test.describe('timezone', () => {
   test.use({ timezoneId: 'America/Los_Angeles' });
 
@@ -253,7 +304,7 @@ test.describe('a manual job', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const w = await stub(page, { detail: withJob('awaiting_manual') });
     await page.goto(`/app/b/${B}/publish/jobs/job-awaiting_manual`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Post this on Instagram' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Post this Instagram text post' })).toBeVisible();
     const en = page.getByRole('group', { name: 'Text in English' });
     await en.getByRole('button', { name: 'Copy Caption' }).click();
     await expect(en.getByRole('button', { name: 'Copy Caption' })).toContainText('Copied');
