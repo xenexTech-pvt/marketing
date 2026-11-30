@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
-  ApproveBatch, Asset, AssetCreate, AssetUpdate, BrandBook, ConflictResolve, Draft, DraftCreate, Fact, FactCreate, FactList, FactPatch,
+  ApproveBatch, Asset, AssetCreate, AssetUpdate, BrandBook, BrandTemplate, ConflictResolve, Draft, DraftCreate, Fact, FactCreate, FactList, FactPatch,
   FactQuery, FactReject, ImportCreate, ImportRun, Palette, PaletteUpdate, Readiness, SectionDef, Subject, SubjectCreate,
   SubjectQuery,
 } from '../../contracts/knowledge.ts';
@@ -18,6 +18,7 @@ import {
 } from './facts/index.ts';
 import { getPalette, setPalette } from './palette/index.ts';
 import { readiness } from './readiness.ts';
+import { TEMPLATE } from './template.ts';
 
 const P = '/brands/{brandId}/knowledge';
 // The model's draft instruction stays on the server; the web only learns that a field can be drafted.
@@ -38,6 +39,18 @@ export const routes = createRouter()
     async (c) => {
       const { brandId } = c.req.valid('param');
       return c.json(await withBrand(brandId, async () => SHOWN), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/template`, tags: ['knowledge'], request: { params: BrandParams },
+      description: 'The brand template to fill in and upload as a source, served as a download. Built from the catalogue.',
+      responses: { 200: json(BrandTemplate, 'prachaar-brand-template.json, as an attachment'), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      const body = await withBrand(brandId, async () => TEMPLATE);
+      return c.json(body, 200, { 'Content-Disposition': 'attachment; filename="prachaar-brand-template.json"' });
     },
   )
   .openapi(

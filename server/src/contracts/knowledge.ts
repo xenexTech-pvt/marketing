@@ -340,7 +340,40 @@ export const BrandBook = z
   })
   .openapi('BrandBook');
 
+// ── Brand template ─────────────────────────────────────────────────────────
+
+const TemplateField = z
+  .object({
+    label: z.string(),
+    type: FieldDef.shape.type,
+    several: z.boolean().optional().openapi({ description: 'The field takes several values, one per item of `value`.' }),
+    options: z.array(z.string()).optional(),
+    example: z.union([z.string(), z.array(z.string())]).optional().openapi({ description: 'Shows the format only; never imported.' }),
+    unit: z.string().optional().openapi({ description: 'The currency of a money value.' }),
+    value: z.union([z.null(), z.array(z.string())]).openapi({ description: "Where the owner writes the value: null, or [] for a list or a field that takes several." }),
+  })
+  .openapi('TemplateField');
+
+export const BrandTemplate = z
+  .object({
+    format: z.literal('prachaar-brand-template'),
+    version: z.literal(1),
+    about: z.string(),
+    brand_book: z
+      .record(z.string(), z.object({
+        label: z.string(),
+        fields: z.record(z.string(), TemplateField).optional(),
+        items: z.array(z.object({ name: TemplateField, fields: z.record(z.string(), TemplateField) })).optional(),
+      }))
+      .openapi({ description: 'Every catalogue section by its key: a brand section has `fields`, products and audience have `items`, one per product or segment.' }),
+    colours: z.array(z.object({ role: PaletteRole, example: hex, hex: z.null() })),
+  })
+  .openapi('BrandTemplate', {
+    description: 'The brand book and palette as a file to fill in and upload as a source. An import reads it without the model, and every value waits for review.',
+  });
+
 export type FactOut = z.infer<typeof Fact>;
+export type BrandTemplateOut = z.infer<typeof BrandTemplate>;
 export type FactSourceOut = z.infer<typeof FactSource>;
 export type ImportRunOut = z.infer<typeof ImportRun>;
 export type AssetOut = z.infer<typeof Asset>;

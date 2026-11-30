@@ -153,4 +153,16 @@ describe('knowledge API', () => {
     expect(book.body.sections).toHaveLength(9);
     expect((await call('GET', `${P}/imports`)).body).toEqual([]);
   });
+
+  it('serves the brand template as a JSON download, and 404 for a brand that is not there', async () => {
+    const brand = await t.makeBrand();
+    const res = await app.request(`/api/brands/${brand}/knowledge/template`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toMatch(/^application\/json/);
+    expect(res.headers.get('content-disposition')).toBe('attachment; filename="prachaar-brand-template.json"');
+    const body = (await res.json()) as any;
+    expect(body.format).toBe('prachaar-brand-template');
+    expect(body.brand_book.identity.fields.trading_name).toEqual({ label: 'Trading name', type: 'text', example: 'Ilam Leaf Co.', value: null });
+    expect((await call('GET', `/brands/${randomUUID()}/knowledge/template`)).status).toBe(404);
+  });
 });

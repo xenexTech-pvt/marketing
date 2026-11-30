@@ -6,7 +6,7 @@ import { ValidationError } from '../../../http/errors.ts';
 import { audit } from '../../audit/index.ts';
 import { contrast, suggestRoles, toCmyk, toRgb } from './colour.ts';
 
-export { contrast, cssColours, extractPalette, toCmyk, toRgb } from './colour.ts';
+export { contrast, cssColours, cssHex, extractPalette, toCmyk, toRgb } from './colour.ts';
 
 type Role = (typeof paletteRoles)[number];
 type Origin = (typeof paletteOrigins)[number];

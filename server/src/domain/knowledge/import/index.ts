@@ -11,10 +11,11 @@ import { logger } from '../../../log.ts';
 import { getObject } from '../../../storage/index.ts';
 import { audit } from '../../audit/index.ts';
 import { estimateCost, remainingMonthlyCap } from '../../costs/index.ts';
-import { fetchFailure, fetchText, getSource, pickPages, savePageSource, saveSiteImage } from '../../sources/index.ts';
+import { fetchFailure, fetchText, getSource, JSON_MIME, pickPages, readJson, savePageSource, saveSiteImage, type Source } from '../../sources/index.ts';
 import { logoKeys } from '../assets.ts';
 import { proposeFacts, type ProposedFact } from '../facts/index.ts';
-import { addColours, cssColours, extractPalette } from '../palette/index.ts';
+import { addColours, cssColours, cssHex, extractPalette } from '../palette/index.ts';
+import { templateFacts } from '../template.ts';
 import { EXTRACTION_SYSTEM, Extraction, isFile, sourceParts, toProposed } from './prompt.ts';
 import { fontFamilies, logoCandidates, stylesheetLinks } from './site.ts';
 
@@ -90,6 +91,13 @@ export async function createRun(
     const s = await getSource(tx, brandId, id);
     if (s.kind !== 'upload' || s.meta.status !== 'ready')
       throw new ValidationError(`${String(s.meta.filename ?? s.uri)} is not a completed upload`);
+    if (isJson(s)) {
+      try {
+        templateFacts(s.id, readJson(await getObject(s.objectKey)));
+      } catch (e) {
+        throw e instanceof ValidationError ? new ValidationError(e.message.replace(/^The file/, String(s.meta.filename ?? s.uri))) : e;
+      }
+    }
   }
   const [row] = await tx
     .insert(importRuns)
@@ -152,6 +160,8 @@ export async function setWorkflow(tx: Tx, brandId: string, runId: string, workfl
 }
 
 // ── Workflow steps ─────────────────────────────────────────────────────────
+
+const isJson = (s: Source) => s.kind === 'upload' && s.mime === JSON_MIME;
 
 // One query at a time: a transaction is one connection.
 async function sourcesOf(tx: Tx, brandId: string, ids: string[]) {
@@ -290,8 +300,10 @@ export async function planStage(brandId: string, runId: string): Promise<string[
   return (await planBatches(brandId, run.sourceIds)).map((b) => b.ids);
 }
 
+export type Extracted = { facts: ProposedFact[]; colours: string[] };
+
 /** One paid model call over one batch of sources. Its answer is the step's stored output. */
-export async function extractStage(brandId: string, runId: string, sourceIds: string[]): Promise<ProposedFact[]> {
+export async function extractStage(brandId: string, runId: string, sourceIds: string[]): Promise<Extracted> {
   await running(brandId, runId);
   const list = await withBrand(brandId, (tx) => sourcesOf(tx, brandId, sourceIds));
   const parts = [];
@@ -299,27 +311,48 @@ export async function extractStage(brandId: string, runId: string, sourceIds: st
   const { object } = await extract({
     brandId, runType: RUN_TYPE, runId, system: EXTRACTION_SYSTEM, parts, schema: Extraction, maxOutputTokens: MAX_OUTPUT_TOKENS,
   });
-  return toProposed(object);
+  return { facts: toProposed(object), colours: object.colours ?? [] };
 }
 
-/** Checks the quotes of one batch's facts against that batch's sources and stores them, finding conflicts. */
-export async function verifyStage(brandId: string, runId: string, sourceIds: string[], facts: ProposedFact[]): Promise<ProposeCounts> {
+/**
+ * Checks the quotes of one batch's facts against that batch's sources and stores them, finding conflicts.
+ * A colour joins the palette (origin guide, no role) only when its hex code is written in an uploaded file the batch read.
+ */
+export async function verifyStage(
+  brandId: string, runId: string, sourceIds: string[], answer: Extracted | ProposedFact[],
+): Promise<ProposeCounts & { colours: number }> {
   await updateRunning(brandId, runId, { stage: 'verify' });
-  return withBrand(brandId, (tx) => proposeFacts(tx, brandId, runId, facts, sourceIds));
+  // A run extracted before colours were read stored its facts alone.
+  const { facts, colours } = Array.isArray(answer) ? { facts: answer, colours: [] } : answer;
+  return withBrand(brandId, async (tx) => {
+    const texts = (await sourcesOf(tx, brandId, sourceIds)).filter((s) => s.kind === 'upload').map((s) => s.text ?? '');
+    const written = colours.filter((c) => /^#[0-9a-f]{3,8}$/i.test(c) && texts.some((t) => new RegExp(`${c}(?![0-9a-f])`, 'i').test(t)));
+    const hexes = written.map(cssHex).filter((h): h is string => h !== null).map((hex) => ({ hex, origin: 'guide' as const }));
+    return { ...(await proposeFacts(tx, brandId, runId, facts, sourceIds)), colours: await addColours(tx, brandId, hexes) };
+  });
 }
 
 /**
  * Reads the brand's look (free; a failed fetch is skipped, never fails the run). When the brand has no
  * logo yet, the first logo the homepage points to is stored as a file for the owner to confirm. The
  * logos' dominant colours and the colours of the homepage and its stylesheets go into the palette
- * without roles, and the fonts its CSS uses are proposed as inferred facts for review.
+ * without roles, and the fonts its CSS uses are proposed as inferred facts for review. A filled-in brand
+ * template (JSON) is read here instead of by the model: its facts are proposed for review like the model's,
+ * quote-checked against the file, and its colours join the palette without roles.
  */
 export async function paletteStage(brandId: string, runId: string): Promise<Partial<Counts>> {
   const run = await running(brandId, runId);
-  const { keys, home } = await withBrand(brandId, async (tx) => ({
-    keys: await logoKeys(tx, brandId),
-    home: (await sourcesOf(tx, brandId, run.sourceIds)).find((s) => s.kind === 'page'),
-  }));
+  const { keys, home, files } = await withBrand(brandId, async (tx) => {
+    const list = await sourcesOf(tx, brandId, run.sourceIds);
+    return { keys: await logoKeys(tx, brandId), home: list.find((s) => s.kind === 'page'), files: list.filter(isJson) };
+  });
+  const filled = { facts: [] as ProposedFact[], colours: [] as string[], dropped: 0 };
+  for (const s of files) {
+    const r = templateFacts(s.id, readJson(await getObject(s.objectKey)));
+    filled.facts.push(...r.facts);
+    filled.colours.push(...r.colours);
+    filled.dropped += r.dropped;
+  }
   const logos: Uint8Array[] = [];
   for (const key of keys) logos.push(await getObject(key).catch(() => new Uint8Array()));
   let html = '';
@@ -338,7 +371,7 @@ export async function paletteStage(brandId: string, runId: string): Promise<Part
       }
     }
   }
-  const colours: { hex: string; origin: 'logo' | 'site'; share?: number }[] = [];
+  const colours: { hex: string; origin: 'logo' | 'guide' | 'site'; share?: number }[] = [];
   for (const bytes of logos) {
     try {
       colours.push(...(await extractPalette(bytes)).map((c) => ({ ...c, origin: 'logo' as const })));
@@ -346,15 +379,17 @@ export async function paletteStage(brandId: string, runId: string): Promise<Part
       logger.warn({ err: e }, 'logo palette skipped');
     }
   }
+  colours.push(...filled.colours.map((hex) => ({ hex, origin: 'guide' as const })));
   colours.push(...cssColours(html, sheets).map((hex) => ({ hex, origin: 'site' as const })));
   const seen = new Set<string>();
-  const unique = colours.filter((c) => !seen.has(c.hex) && !!seen.add(c.hex)); // logo colours win over site ones
+  const unique = colours.filter((c) => !seen.has(c.hex) && !!seen.add(c.hex)); // logo colours win over the guide's, the guide's over site ones
   const fonts: ProposedFact[] = fontFamilies(html, sheets).map((value) => ({
     section: 'visual', field: 'fonts', value, language: 'und', origin: 'inferred', confidence: 0.6,
   }));
-  return withBrand(brandId, async (tx) => ({
-    colours: await addColours(tx, brandId, unique), logos: found, ...(await proposeFacts(tx, brandId, runId, fonts, [])),
-  }));
+  return withBrand(brandId, async (tx) => {
+    const counts = await proposeFacts(tx, brandId, runId, [...fonts, ...filled.facts], files.map((s) => s.id));
+    return { colours: await addColours(tx, brandId, unique), logos: found, ...counts, dropped: counts.dropped + filled.dropped };
+  });
 }
 
 export async function finishStage(brandId: string, runId: string, found: Partial<Counts>[]): Promise<void> {

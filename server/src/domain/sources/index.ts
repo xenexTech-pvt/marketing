@@ -14,6 +14,7 @@ export { pickPages } from './pick-pages.ts';
 export { htmlText } from './html-text.ts';
 export { verifyQuote, normalizeQuote } from './verify-quote.ts';
 export { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from './uploads.ts';
+export { JSON_MIME, jsonLine, readJson } from './extract-text.ts';
 
 export type Source = {
   id: string;
