@@ -132,11 +132,15 @@ export async function photoFrame(photo: Uint8Array, w: number, h: number, r: num
     .toBuffer();
 }
 
-/** A full-bleed photo with the background colour fading in over the text side, so the text keeps its contrast. */
-export async function bleed(c: Ctx): Promise<Layer[]> {
+/**
+ * A full-bleed photo with the background colour fading in over the text side, so the text keeps its contrast.
+ * Upright cards fade from the bottom, fully by `textTop` (a long headline reaches higher than a short one).
+ */
+export async function bleed(c: Ctx, textTop: number): Promise<Layer[]> {
   const { W, H, land } = c;
   const [x2, y2] = land ? [1, 0] : [0, 1];
-  const [a, b] = land ? [0.2, 0.62] : [0.2, 0.55];
+  const b = land ? 0.62 : Math.min(0.55, (textTop - c.m / 2) / H);
+  const a = land ? 0.2 : Math.max(0, b - 0.35);
   const fade = svg(W, H, `<defs><linearGradient id="g" x1="0" y1="0" x2="${x2}" y2="${y2}">
     <stop offset="${a}" stop-color="${c.c.bg}" stop-opacity="${land ? 0.96 : 0}"/>
     <stop offset="${b}" stop-color="${c.c.bg}" stop-opacity="${land ? 0.78 : 0.92}"/>

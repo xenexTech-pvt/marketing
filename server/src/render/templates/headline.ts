@@ -16,9 +16,7 @@ export async function headline(c: Ctx): Promise<Result> {
   });
   const barItem = { input: rect(Math.round(s * 0.13), bar, col.accent, 1, bar / 2), w: s * 0.13, h: bar };
   const items = [barItem, { ...head, gap: s * 0.05 }, ...(sub ? [{ ...sub, gap: s * 0.04 }] : [])];
-  const layers = [
-    ...(photo ? await bleed(c) : decor(c)),
-    ...stack(items, m, y0, y1, photo ? 'bottom' : 'center'),
-  ];
+  const placed = stack(items, m, y0, y1, photo ? 'bottom' : 'center');
+  const layers = [...(photo ? await bleed(c, placed[0]!.top) : decor(c)), ...placed];
   return { layers, overflow: head.overflow || !!sub?.overflow };
 }

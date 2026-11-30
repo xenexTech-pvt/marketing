@@ -107,6 +107,19 @@ describe('renderSlide', () => {
     expect(Math.abs(t.w - 578)).toBeLessThanOrEqual(4);
   });
 
+  it('a full-bleed photo is faded behind the top line of a long headline', async () => {
+    const photo = await solid(1600, 1000, '#000000');
+    const kit: BrandKit = { colours: { primary: '#0f5257', text: '#c00000', background: '#ffffff', accent: '#c00000' } };
+    const headline = 'Handwoven pashmina shawls from Bhaktapur, now in twelve new winter colours';
+    for (const r of ['1:1', '4:5', '9:16'] as const) {
+      const { data, info } = await px((await renderSlide({ template: 'headline', headline, subline: 'Handwoven in Bhaktapur', photo }, kit, r)).png);
+      const red = (i: number) => data[i]! > 150 && data[i + 1]! < 60 && data[i + 2]! < 60;
+      let top = 0;
+      while (![...Array(info.width).keys()].some((x) => red((top * info.width + x) * 3))) top++; // the accent bar above the headline
+      expect([r, data[(top * info.width + info.width - 5) * 3]! > 200]).toEqual([r, true]); // the faded photo beside it is near the white background
+    }
+  });
+
   it('a photo renders for every template', async () => {
     const photo = await solid(400, 300, '#336699');
     for (const t of templates) expect((await renderSlide({ ...slide(t), photo }, { colours }, '16:9')).width).toBe(1920);
