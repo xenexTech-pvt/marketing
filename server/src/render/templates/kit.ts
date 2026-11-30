@@ -19,6 +19,8 @@ export type Result = { layers: Layer[]; overflow: boolean };
 export type Item = { input: Buffer; w: number; h: number; gap?: number };
 
 const FONT_DIR = fileURLToPath(new URL('../../../assets/fonts/', import.meta.url));
+// On macOS Pango defaults to CoreText, which ignores the fonts registered below and draws a system face; fontconfig is what Linux uses.
+process.env.PANGOCAIRO_BACKEND ??= 'fc';
 let fontsReady: Promise<unknown> | undefined;
 /** Registers the bundled files with fontconfig (once per process) so Pango finds them by family and falls back to Devanagari. */
 export function loadFonts(): Promise<unknown> {

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 import { RenderUnavailable, renderSlide, renderVideo, SIZES, type BrandKit, type Ratio, type Slide } from './index.ts';
+import { fitText } from './templates/kit.ts';
 
 const colours = { primary: '#0f5257', text: '#141414', background: '#f4efe6', accent: '#c6a46a' };
 const solid = (w: number, h: number, c: string) =>
@@ -59,6 +60,12 @@ describe('renderSlide', () => {
       expect((x1 - x0 + 1) / (y1 - y0 + 1)).toBeCloseTo(w / h, 0); // not stretched
     }
     expect((await renderSlide(slide('quote'), { colours }, '4:5')).width).toBe(1080);
+  });
+
+  it('text is drawn in the bundled Noto Sans, not a system face', async () => {
+    // "Handwoven" in Noto Sans Bold at 100 px is 578 px of ink; Helvetica, the macOS fallback, is 549
+    const t = await fitText('Handwoven', { size: 100, min: 100, width: 3000, maxH: 1000, color: '#000000', bold: true });
+    expect(Math.abs(t.w - 578)).toBeLessThanOrEqual(4);
   });
 
   it('a photo renders for every template', async () => {
