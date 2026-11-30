@@ -68,6 +68,11 @@ describe('renderSlide', () => {
       for (const r of ['4:5', '9:16'] as const) expect([t, r, (await renderSlide(slide(t, long), { colours }, r)).overflow]).toEqual([t, r, false]);
   });
 
+  it('a web address breaks at its slashes without counting as overflow', async () => {
+    for (const t of templates)
+      expect([t, (await renderSlide(slide(t, 'Order online at https://himalpashmina.com.np/collections/winter-2026 today'), { colours }, '1:1')).overflow]).toEqual([t, false]);
+  });
+
   it('text that does not fit is cut between lines, never through one', async () => {
     const long = 'Our Bhaktapur weavers spent the whole monsoon preparing a new collection of handwoven pashmina shawls, scarves and blankets in twelve colours, and every piece is now ready in our Thamel store for winter';
     const o = { size: 65, min: 65, width: 908, color: '#000000', bold: true, leading: 0.02 };

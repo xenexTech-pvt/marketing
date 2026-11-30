@@ -58,7 +58,7 @@ const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 type TextOpts = { size: number; min: number; width: number; maxH: number; color: string; bold?: boolean; leading?: number; cap?: number };
 
-async function draw(str: string, size: number, o: TextOpts) {
+async function draw(str: string, size: number, o: TextOpts, wrap: 'word' | 'word-char' = 'word-char') {
   const { data, info } = await sharp({
     text: {
       text: `<span foreground="${o.color}">${esc(str.replace(/\s—\s/g, '\u00A0— ').replace(/ (\S+)$/, '\u00A0$1'))}</span>`,
@@ -66,7 +66,7 @@ async function draw(str: string, size: number, o: TextOpts) {
       ...(o.width ? { width: Math.round(o.width) } : {}),
       dpi: 72,
       rgba: true,
-      wrap: 'word-char',
+      wrap,
       spacing: Math.round(size * (o.leading ?? 0)),
     },
   })
@@ -81,10 +81,10 @@ async function draw(str: string, size: number, o: TextOpts) {
  */
 export async function fitText(str: string, o: TextOpts): Promise<Item & { overflow: boolean }> {
   await loadFonts();
-  const word = str.split(/\s+/).reduce((a, w) => (w.length > a.length ? w : a), '');
-  // a single word wider than the box would be broken mid-word, which counts as not fitting
+  // A word wider than the box would be broken mid-word, which counts as not fitting. Wrapping at word boundaries only
+  // shows it: such a word sticks out past the width, while a web address still breaks at its slashes.
   const fits = async (size: number, t: Item, maxH = Math.min(o.maxH, o.cap ?? Infinity)) =>
-    t.h <= maxH && (await draw(word, size, { ...o, width: 0 })).w <= o.width;
+    t.h <= maxH && (await draw(str, size, o, 'word')).w <= o.width;
   let size = Math.round(o.size);
   let t = await draw(str, size, o);
   while (!(await fits(size, t)) && size > Math.round(o.min)) {
