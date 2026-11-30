@@ -117,6 +117,7 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
   const cur = await versionRow(tx, d.id, d.currentVersion);
   const next: DraftContent = structuredClone(cur.content);
   let leftOut = cur.leftOut;
+  let leftNow = 0; // what this edit itself left out
   // A draft has slides or scenes, never both, so new cards replace every left-out card. Cards are in the first language, as the editor shows them.
   const cardsLeftOut = (l: { text: string; where?: string; reason: string }[]) => [...leftOut.filter((x) => !x.where), ...l.map((x) => ({ ...x, language: env.languages[0] ?? '' }))];
 
@@ -128,6 +129,7 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
     edit.copies.forEach((c, n) => {
       const language = langs[n]!;
       const r = composeCopy({ facts, sentences: c.sentences });
+      leftNow += r.leftOut.length;
       leftOut.push(...r.leftOut.map((x) => ({ ...x, language })));
       const copy = { language, sentences: r.sentences, hashtags: [...new Set(c.hashtags.map((h) => h.replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean))], cta: c.cta };
       const at = next.copies.findIndex((x) => x.language === language);
@@ -142,6 +144,7 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
     for (const s of edit.slides) if (s.photoAssetId && !env.assetIds.has(s.photoAssetId)) throw new NotFoundError('asset', s.photoAssetId);
     const r = composeSlides(edit.slides, facts);
     next.slides = r.kept;
+    leftNow += r.leftOut.length;
     leftOut = cardsLeftOut(r.leftOut);
   }
   if (edit.scenes) {
@@ -149,6 +152,7 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
     if (!edit.scenes.length) throw new ValidationError('A video needs at least one scene');
     const r = composeScenes(edit.scenes, facts);
     next.scenes = r.kept;
+    leftNow += r.leftOut.length;
     leftOut = cardsLeftOut(r.leftOut);
   }
   if (edit.template) next.template = edit.template;
@@ -156,7 +160,8 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
 
   // Compared as values, not as JSON text: Postgres returns jsonb keys in its own order, so the text of an unchanged draft differs.
   const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
-  if (isDeepStrictEqual(plain({ c: next, l: leftOut }), plain({ c: cur.content, l: cur.leftOut }))) return d;
+  // Sending back the kept text leaves nothing out, which would empty the stored list: such a save changes nothing.
+  if (isDeepStrictEqual(plain(next), plain(cur.content)) && (!leftNow || isDeepStrictEqual(plain(leftOut), plain(cur.leftOut)))) return d;
   const version = d.currentVersion + 1;
   await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, origin: 'owner', content: next, leftOut, renders: [] });
   await tx.update(studioDrafts).set({ currentVersion: version }).where(eq(studioDrafts.id, d.id));
