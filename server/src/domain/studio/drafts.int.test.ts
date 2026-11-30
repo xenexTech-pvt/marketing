@@ -269,6 +269,15 @@ describe('render, ready and edit', () => {
     expect((await t.adminQuery(`select 1 from audit_events where action = 'approval_invalidated' and object_id = $1`, [id])).length).toBe(1);
   });
 
+  it('saving a ready draft unchanged keeps its version and leaves it ready', async () => {
+    const { s, id } = await carousel();
+    await render(s, id);
+    await withBrand(s.brand, (tx) => markReady(tx, s.brand, id, s.facts));
+    const { copies, slides } = (await read(s, id)).content;
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, id, { copies, slides }, s.facts));
+    expect(await read(s, id)).toMatchObject({ status: 'ready', currentVersion: 1, readyVersion: 1 });
+  });
+
   it('re-rendering a ready draft also sends it back to draft', async () => {
     const { s, id } = await carousel();
     await render(s, id);

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { and, asc, desc, eq } from 'drizzle-orm';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import {
@@ -153,7 +154,9 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
   if (edit.template) next.template = edit.template;
   if (edit.ratios) next.ratios = [...new Set(edit.ratios)];
 
-  if (JSON.stringify({ c: next, l: leftOut }) === JSON.stringify({ c: cur.content, l: cur.leftOut })) return d;
+  // Compared as values, not as JSON text: Postgres returns jsonb keys in its own order, so the text of an unchanged draft differs.
+  const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+  if (isDeepStrictEqual(plain({ c: next, l: leftOut }), plain({ c: cur.content, l: cur.leftOut }))) return d;
   const version = d.currentVersion + 1;
   await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, origin: 'owner', content: next, leftOut, renders: [] });
   await tx.update(studioDrafts).set({ currentVersion: version }).where(eq(studioDrafts.id, d.id));
