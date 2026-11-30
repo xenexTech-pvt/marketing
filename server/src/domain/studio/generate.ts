@@ -44,7 +44,7 @@ Rules:
 8. Write each call to action in its copy's language, and never copy the plan item's cta into a copy of another language.
 9. Do not repeat the call to action in the caption: it is posted right after the caption.
 10. Write the brand's name exactly as given in brand.name, in every language and in hashtags, unless an approved fact gives its spelling in that language.
-11. A hashtag names a topic or the brand; it never states a claim, an offer, a guarantee or a regulator.
+11. A hashtag names a topic, a place or the brand; it never states a claim, an offer, a guarantee or a regulator (never NoCollateral, LowestPrice or GovernmentApproved).
 12. For a static post give one slide, for a carousel two to ten slides, and for a video two to six scenes; each with short on-screen text taken from the facts. Mark each slide and scene claim and cite its factIds by the same rule as a sentence. Give no slides or scenes for a text post.
 13. If the data is not enough, write less instead of guessing.`;
 
