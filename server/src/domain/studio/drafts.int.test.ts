@@ -73,6 +73,36 @@ describe('generate', () => {
     expect((await t.adminQuery(`select left_out from studio_versions where draft_id = $1`, [d!.id]))[0]!.left_out).toHaveLength(2);
   });
 
+  it('gives the model the brand name and its rules, keeps a CTA to its own language, drops a closing CTA and leaves out an unbacked slide', async () => {
+    const s = await studioBrand(t, { formats: ['carousel'], languages: ['en', 'ne'] });
+    mockAi.queue(answer(s, {
+      copies: [
+        { language: 'en', sentences: [{ text: 'A warm shawl.', claim: true, factIds: [s.price.id] }, { text: 'Visit us.', claim: false }], hashtags: [] },
+        { language: 'ne', sentences: [{ text: 'न्यानो सल।', claim: true, factIds: [s.price.id] }], hashtags: [], cta: 'Visit us.' }, // copied from the plan item
+      ],
+      slides: [
+        { headline: 'Hand-woven, 15% off', claim: true, factIds: [s.proof.id] },
+        { headline: 'No collateral', claim: true, factIds: ['0196f3c2-0000-7000-8000-00000000dead'] },
+        { headline: 'Shop now', claim: false },
+      ],
+    }));
+    await gen(s);
+    const [{ name }] = await t.adminQuery(`select name from brands where id = $1`, [s.brand]);
+    expect((mockAi.calls[0]!.parts[0] as { text: string }).text).toContain(`<brand>\n${JSON.stringify({ name })}\n</brand>`);
+    for (const rule of ['brand.name', 'never copy the plan item', 'posted right after the caption', 'one digit system', 'never states a claim', 'factIds by the same rule'])
+      expect(mockAi.calls[0]!.system).toContain(rule);
+    const [d] = await drafts(s);
+    expect(d!.content.copies.map((c) => [c.language, c.cta])).toEqual([['en', 'Visit us'], ['ne', '']]); // the plan item's CTA is English
+    expect(d!.findings).toContainEqual(expect.objectContaining({ check: 'missing_cta', where: 'cta ne', blocking: true }));
+    expect(d!.content.copies[0]!.sentences.map((x) => x.text)).toEqual(['A warm shawl.']);
+    expect(d!.content.slides.map((x) => x.headline)).toEqual(['Hand-woven, 15% off', 'Shop now']);
+    expect(d!.leftOut).toEqual([{ language: 'en', text: 'No collateral', where: 'slide 2', reason: 'the fact it cites is not one of the approved facts' }]);
+    expect(d!.factIds.sort()).toEqual([s.price.id, s.proof.id].sort());
+    expect(d!.findings.filter((f) => f.check === 'unverified_number')).toEqual([]); // 15 is in the fact only the slide cites
+    const withoutProof = s.facts.filter((f) => f.id !== s.proof.id);
+    expect((await withBrand(s.brand, (tx) => getDraft(tx, s.brand, d!.id, withoutProof))).findings).toContainEqual(expect.objectContaining({ check: 'expired_fact', where: `fact ${s.proof.id}` }));
+  });
+
   it('records the missing language on the run and still stores the draft (review focus 4)', async () => {
     const s = await studioBrand(t, { formats: ['text'], languages: ['en', 'ne'] });
     mockAi.queue(answer(s));
@@ -255,7 +285,24 @@ describe('render, ready and edit', () => {
     const { s, id } = await carousel();
     await expect(withBrand(s.brand, (tx) => markReady(tx, s.brand, id, s.facts))).rejects.toMatchObject({ status: 409 });
     await withBrand(s.brand, (tx) => editDraft(tx, s.brand, id, { copies: [{ language: 'en', sentences: [{ text: 'Best ever', claim: true, factIds: ['0196f3c2-0000-7000-8000-00000000dead'] }], hashtags: [], cta: 'Go' }] }, s.facts));
-    expect((await read(s, id)).leftOut).toEqual([{ language: 'en', text: 'Best ever', reason: 'no approved fact' }]);
+    expect((await read(s, id)).leftOut).toEqual([{ language: 'en', text: 'Best ever', reason: 'the fact it cites is not one of the approved facts' }]);
+  });
+
+  it("an owner's slide edit follows the caption rule, and its left-out entry is replaced, not repeated or lost to a copy edit", async () => {
+    const { s, id } = await carousel();
+    const edit = (e: Parameters<typeof editDraft>[3]) => withBrand(s.brand, (tx) => editDraft(tx, s.brand, id, e, s.facts));
+    const slides = [
+      { headline: 'Hand-woven', claim: true, factIds: [s.proof.id, '0196f3c2-0000-7000-8000-00000000dead'] },
+      { headline: 'Best in Nepal', claim: true, factIds: [] },
+      { headline: 'Shop now' },
+    ];
+    await edit({ slides });
+    await edit({ slides: [...slides.slice(0, 2), { headline: 'Shop today' }] });
+    await edit({ copies: [{ language: 'en', sentences: [{ text: 'New words.', claim: false, factIds: [] }], hashtags: [], cta: 'Go' }] });
+    const v = await read(s, id);
+    expect(v.content.slides).toEqual([{ headline: 'Hand-woven', claim: true, factIds: [s.proof.id] }, { headline: 'Shop today', factIds: [] }]);
+    expect(v.leftOut).toEqual([{ language: 'en', text: 'Best in Nepal', where: 'slide 2', reason: 'no approved fact' }]);
+    expect(v.factIds).toContain(s.proof.id);
   });
 
   it('edit validation: a stale base version is 409, a photo that is not this brand\'s is 404, an unknown language is 400', async () => {

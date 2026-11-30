@@ -98,6 +98,18 @@ describe('studio API', () => {
     expect((await call('PATCH', `${base}/drafts/${id}`, { template: 'offer', baseVersion: 1 })).status).toBe(409);
   });
 
+  it('keeps the facts a slide cites through a PATCH, and lists an unbacked slide with where it was', async () => {
+    const s = await studioBrand(t, { formats: ['carousel'] });
+    mockAi.queue(answer(s.price.id));
+    await settle(s.brand, (await startGenerate(s.brand, s.itemIds, s.facts)).runId);
+    const id = (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [s.brand]))[0]!.id;
+    const r = await call('PATCH', `/brands/${s.brand}/studio/drafts/${id}`, { slides: [{ headline: 'Hand-woven', claim: true, factIds: [s.proof.id] }, { headline: 'Best in Nepal', claim: true }] });
+    expect(r.status).toBe(200);
+    expect(r.body.content.slides).toEqual([{ headline: 'Hand-woven', claim: true, factIds: [s.proof.id] }]);
+    expect(r.body.leftOut).toEqual([{ language: 'en', text: 'Best in Nepal', where: 'slide 2', reason: 'no approved fact' }]);
+    expect(r.body.facts.map((f: { id: string }) => f.id)).toContain(s.proof.id);
+  });
+
   it('answers 404, not a database error, for a run id that only looks like a UUID', async () => {
     const s = await studioBrand(t);
     expect((await call('GET', `/brands/${s.brand}/studio/runs/${'-'.repeat(36)}`)).status).toBe(404);

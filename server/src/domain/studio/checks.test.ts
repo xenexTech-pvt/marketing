@@ -51,6 +51,24 @@ describe('checkDraft', () => {
     const scene = content({}, { scenes: [{ onScreenText: 'ok', voiceover: 'save 88', shot: 's', seconds: 2 }] });
     expect(only(run({ content: scene }), 'unverified_number')).toMatchObject([{ where: 'scene 1' }]);
   });
+  it('a fact cited only by a slide or scene is cited: its numbers are allowed and its expiry blocks', () => {
+    const noCaptionFact = { sentences: [{ text: 'Come and see.', claim: false, factIds: [] }] };
+    const slide = content(noCaptionFact, { slides: [{ headline: 'Sanctioned in 4 days', claim: true, factIds: [F2] }] });
+    const scene = content(noCaptionFact, { scenes: [{ onScreenText: 'Sanctioned in 4 days', voiceover: '', shot: '', seconds: 2, claim: true, factIds: [F2] }] });
+    const days = fact(F2, 'value_proposition', 'Sanctioned within 4 days');
+    for (const c of [slide, scene]) {
+      expect(only(run({ content: c, facts: [days] }), 'unverified_number')).toEqual([]);
+      expect(only(run({ content: c, facts: [{ ...days, expiresAt: '2020-01-01T00:00:00Z' }] }), 'expired_fact')).toMatchObject([{ blocking: true, where: `fact ${F2}` }]);
+    }
+  });
+  it('prohibited_word with a claim written as a whole sentence fires only on that sentence word for word, not on a paraphrase', () => {
+    const claim = 'Unnati is a lender or a financial institution.';
+    const hits = (text: string) => only(run({ content: sent(text), prohibited: [claim] }), 'prohibited_word').length;
+    expect(hits('Unnati is a lender or a financial institution.')).toBe(1);
+    expect(hits('Unnati is a lender.')).toBe(0);
+    expect(hits('Unnati is a financial institution you can trust.')).toBe(0);
+    expect(hits('Unnati is not a lender or a financial institution.')).toBe(0); // the required disclaimer says the opposite with the same words
+  });
   it('prohibited_word (blocking): whole words, any case, not hidden by zero-width or width tricks', () => {
     expect(only(run({ content: sent('We GUARANTEE it'), prohibited: ['guarantee'] }), 'prohibited_word')).toMatchObject([{ blocking: true }]);
     expect(only(run({ content: sent('gua​rantee it'), prohibited: ['guarantee'] }), 'prohibited_word')).toHaveLength(1);

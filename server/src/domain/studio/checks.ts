@@ -51,6 +51,9 @@ export function cardsOf(kind: DraftKind, c: DraftContent): { headline: string; s
   return [];
 }
 
+/** Every fact id the content cites: its sentences', slides' and scenes'. */
+export const citedIds = (c: DraftContent) => [...new Set([...c.copies.flatMap((x) => x.sentences), ...c.slides, ...c.scenes].flatMap((s) => s.factIds ?? []))];
+
 const len = (s: string) => Array.from(s.normalize('NFC')).length;
 const captionOf = (c: DraftContent['copies'][number]) => c.sentences.map((s) => s.text).join(' ');
 
@@ -64,7 +67,7 @@ export function checkDraft(i: {
   const c = i.content;
   const now = i.now ?? new Date();
   const byId = new Map(i.facts.map((f) => [f.id, f]));
-  const cited = [...new Set(c.copies.flatMap((x) => x.sentences.flatMap((s) => s.factIds)))];
+  const cited = citedIds(c);
 
   // expired_fact: a cited fact that today's approved list lacks (expired, changed, retracted) or whose expiry has passed.
   for (const id of cited) {

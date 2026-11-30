@@ -14,14 +14,16 @@ export type TemplateName = (typeof templates)[number];
 
 export type StoredSentence = { text: string; claim: boolean; factIds: string[] };
 export type StoredCopy = { language: string; sentences: StoredSentence[]; hashtags: string[]; cta: string };
-export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string };
-export type StoredScene = { onScreenText: string; voiceover: string; shot: string; seconds: number };
+// claim and factIds work as on a sentence; a slide or scene stored before they were recorded has neither.
+export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string; claim?: boolean; factIds?: string[] };
+export type StoredScene = { onScreenText: string; voiceover: string; shot: string; seconds: number; claim?: boolean; factIds?: string[] };
 export type DraftContent = {
   copies: StoredCopy[]; slides: StoredSlide[]; scenes: StoredScene[]; template: TemplateName; ratios: Ratio[];
   /** The plan item's channel when the draft was made, used if the item is later deleted. */
   channel: string;
 };
-export type LeftOut = { language: string; text: string; reason: string };
+/** `where` is the slide or scene a left-out card was ("slide 2"); a caption sentence has none. */
+export type LeftOut = { language: string; text: string; reason: string; where?: string };
 /** One rendered file. `index` is the slide or scene number; a video is index 0 with type 'video'. `logoAssetId` is the logo drawn into it. */
 export type RenderRecord = { ratio: Ratio; key: string; sha256: string; width: number; height: number; overflow: boolean; index: number; type: 'image' | 'video'; logoAssetId?: string };
 export type StudioCounts = {
