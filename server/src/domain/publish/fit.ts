@@ -34,12 +34,16 @@ export function mediaFor(d: DraftForPublish, platform: string): { ratio: string 
   return { ratio, items: all.some(isVideo) ? all.filter(isVideo) : all };
 }
 
+/** Platforms that take no post without an image or a video. */
+const MEDIA_ONLY = ['instagram', 'tiktok'];
+
 export function fits(i: { draft: DraftForPublish; captionLength: number; platform: string }): { ok: true } | { ok: false; reason: string } {
   const { draft, platform } = i;
   if (!isPlatform(platform)) return { ok: false, reason: `Unknown platform ${platform}` };
   const cap = CAPABILITIES[platform];
   if (cap.textLimit !== null && i.captionLength > cap.textLimit)
     return { ok: false, reason: `The post is ${i.captionLength} characters; ${platform} takes at most ${cap.textLimit}` };
+  if (draft.renders.length === 0 && MEDIA_ONLY.includes(platform)) return { ok: false, reason: `${platform} needs an image or a video; add one to the draft in Studio` };
   if (draft.renders.length === 0) return draft.kind === 'post' ? { ok: true } : { ok: false, reason: 'The draft has no rendered image' };
   const m = mediaFor(draft, platform);
   if (!m.ratio) return { ok: false, reason: `No image in a shape ${platform} accepts (${cap.ratios.join(', ')})` };

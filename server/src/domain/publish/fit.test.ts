@@ -31,6 +31,12 @@ describe('fits', () => {
     expect(fit(draft({ kind: 'static', renders: [r('16:9'), r('4:5')] }), 'instagram')).toEqual({ ok: true });
   });
 
+  it('refuses a text-only post on instagram and tiktok, saying what they need, and still takes it on x', () => {
+    expect(fit(draft(), 'instagram')).toEqual({ ok: false, reason: expect.stringMatching(/instagram needs an image or a video/) });
+    expect(fit(draft(), 'tiktok')).toEqual({ ok: false, reason: expect.stringMatching(/tiktok needs an image or a video/) });
+    expect(fit(draft(), 'facebook')).toEqual({ ok: true });
+  });
+
   it('refuses five images on x and accepts four', () => {
     const five = [0, 1, 2, 3, 4].map((i) => r('1:1', i));
     expect(fit(draft({ kind: 'carousel', renders: five }), 'x')).toEqual({ ok: false, reason: '5 images; x takes at most 4' });
@@ -45,7 +51,8 @@ describe('fits', () => {
 
   it('posts the first accepted shape in order, and a video alone', () => {
     const d = draft({ kind: 'carousel', renders: [r('1:1', 1), r('4:5', 0), r('1:1', 0)] });
-    expect(mediaFor(d, 'instagram')).toMatchObject({ ratio: '1:1', items: [{ index: 0 }, { index: 1 }] });
+    expect(mediaFor(d, 'instagram')).toMatchObject({ ratio: '4:5', items: [{ index: 0 }] });
+    expect(mediaFor(draft({ kind: 'carousel', renders: [r('1:1', 1), r('1:1', 0)] }), 'instagram')).toMatchObject({ ratio: '1:1', items: [{ index: 0 }, { index: 1 }] });
     const v = draft({ kind: 'video', renders: [r('9:16', 0), r('9:16', 1), r('9:16', 0, 'video')] });
     expect(mediaFor(v, 'tiktok').items).toEqual([r('9:16', 0, 'video')]);
     expect(fit(v, 'tiktok')).toEqual({ ok: true });
