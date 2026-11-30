@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Async, CostConfirm, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrand, useBrandId } from '@/components/app';
 import { api, errorMessage, type Schemas, unwrap } from '@/lib/api/client';
 import { importKey, refreshAll, uploadFile, useAssets, useImports, useSources } from './data';
+import { TemplateLink } from './from-file';
 
 type Source = Schemas['Source'];
 type Asset = Schemas['Asset'];
@@ -83,6 +84,8 @@ export function SourcesScreen() {
             <div className="grid gap-1">
               <h2 id="src-files" className="flex items-center gap-2 text-lg font-semibold"><FileUp className="size-[1.125rem]" strokeWidth={1.75} aria-hidden /> Files</h2>
               <p className="max-w-[60ch] text-sm text-muted">Logos, the brand guide, the price list, any other document. Say what each is, and for images and fonts, who owns the rights. Example: logo.svg, brand-guide.pdf, price-list.pdf. PDF, Word, PNG, JPEG, WebP, SVG, text or CSV, up to 25 MB each.</p>
+              <p className="max-w-[60ch] text-sm text-muted">Or fill in the JSON template with your brand book, colours and fonts, and add it here, up to 1 MB. Importing it costs nothing.</p>
+              <div><TemplateLink brandId={brandId} /></div>
             </div>
             <input
               ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-label="Choose files to upload"
@@ -190,7 +193,7 @@ function Run({ brandId, runId }: { brandId: string; runId: string }) {
         <>
           {r.blocked ? <StateBlock state="rate_limited" size="inline" title="Over this month’s budget">{r.blocked}</StateBlock> : null}
           <CostConfirm estimate={r.estimate} remaining={r.remaining} pending={confirm.isPending} onConfirm={() => confirm.mutate()} onCancel={() => cancel.mutate()}>
-            Reading {r.counts.pages} page{s(r.counts.pages)} and {r.counts.files} file{s(r.counts.files)} in {r.counts.batches} model call{s(r.counts.batches)}.
+            Reading {r.counts.pages} page{s(r.counts.pages)} and {r.counts.files} file{s(r.counts.files)}{r.counts.batches ? ` in ${r.counts.batches} model call${s(r.counts.batches)}` : ' with no model call'}.
           </CostConfirm>
           <MutationError error={confirm.error} />
         </>

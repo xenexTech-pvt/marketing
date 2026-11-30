@@ -7,6 +7,7 @@ import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
 import type { Schemas } from '@/lib/api/client';
 import { AskCard } from './ask';
 import { useBook, Value, type Fact } from './data';
+import { FromFile } from './from-file';
 
 type Readiness = Schemas['Readiness'];
 
@@ -25,6 +26,9 @@ export function BookScreen() {
           return (
             <div className="grid gap-8">
               <ReadinessCard r={b.readiness} brandId={brandId} />
+              <FromFile brandId={brandId}>
+                Already have your brand written down? Upload your brand guide (PDF) or the filled-in JSON template on Sources and import it, instead of answering field by field. Nothing counts until you approve it.
+              </FromFile>
               {empty ? (
                 <StateBlock
                   state="empty" title="Nothing approved yet"

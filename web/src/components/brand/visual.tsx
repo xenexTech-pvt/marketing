@@ -7,6 +7,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrand, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { type Fact, refreshAll, uploadFile, useBook, useFacts, usePalette, useSources } from './data';
+import { FromFile } from './from-file';
 
 type Colour = Schemas['PaletteColour'];
 type Asset = Schemas['Asset'];
@@ -29,6 +30,9 @@ export function VisualScreen() {
         description={<>Prachaar needs three things to keep every post on brand: your logo, your colours and your fonts. <Link href={`/app/b/${brandId}/brand/sources`} className="text-action underline">Import your website</Link> to fill them in, or add each one below.</>}
       />
       <div className="grid gap-8">
+        <FromFile brandId={brandId}>
+          Have a brand guide? Upload it (PDF) or the filled-in JSON template on Sources and import it. The fonts and hex colours it gives wait here for you to confirm.
+        </FromFile>
         <Async q={book} what="logos and fonts" rows={2}>
           {(b) => {
             const logos = b.assets.filter((a) => a.kind === 'logo');
@@ -175,7 +179,7 @@ function FontSection({ brandId, approved, files, waiting }: { brandId: string; a
       <div className="panel grid gap-4 p-4">
         {waiting.length ? (
           <div className="grid gap-2">
-            <p className="font-medium">Found on your website. Are these your fonts?</p>
+            <p className="font-medium">Found on your website or in your files. Are these your fonts?</p>
             <ul className="grid gap-2">
               {waiting.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line px-3 py-2">
@@ -238,7 +242,7 @@ function PaletteEditor({ brandId, palette }: { brandId: string; palette: Schemas
       <MutationError error={save.error} />
       <LiveStatus message={save.isSuccess && !draft ? 'Palette saved.' : ''} />
       {colours.some(suggested) ? (
-        <p className="text-sm">Prachaar suggested the roles marked below from your logo and website. Change any that are wrong, then save the palette.</p>
+        <p className="text-sm">Prachaar suggested the roles marked below from your logo, website and files. Change any that are wrong, then save the palette.</p>
       ) : null}
 
       {colours.length ? (

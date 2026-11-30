@@ -82,6 +82,8 @@ function seed() {
     n: 0,
     calls: [] as { method: string; path: string; body: unknown }[],
     failApi: false,
+    /** The last file registered for upload; a JSON one makes the run free (no model call). */
+    upload: { filename: 'price-list.pdf', mime: 'application/pdf' },
   };
 }
 type State = ReturnType<typeof seed>;
@@ -149,6 +151,12 @@ async function stubApi(page: Page, st: State) {
     };
 
     if (rel === '/knowledge/catalogue') return ok(catalogue);
+    if (rel === '/knowledge/template') {
+      return route.fulfill({
+        status: 200, contentType: 'application/json', headers: { 'content-disposition': 'attachment; filename="prachaar-brand-template.json"' },
+        body: JSON.stringify({ format: 'prachaar-brand-template', version: 1, about: 'Fill in "value".', brand_book: {}, colours: [] }),
+      });
+    }
     if (rel === '/knowledge/drafts') return ok({ values: ['Exchange within 7 days if the shawl is unused.'], cost: money('0.0031', '0.42') });
     if (rel === '/knowledge/facts' && method === 'GET') {
       // Pages like the server: at most `limit` (500) facts, and a cursor (the offset) for the next page.
@@ -209,17 +217,22 @@ async function stubApi(page: Page, st: State) {
 
     if (rel === '/sources' && method === 'GET') return ok(st.sources);
     if (rel === '/sources/uploads') {
-      if (body!.mime !== 'application/pdf') return err(400, 'unsupported_type', `Files of type ${body!.mime} are not accepted. Upload a PDF, an image, a Word file or a text file.`);
+      if (body!.mime !== 'application/pdf' && body!.mime !== 'application/json') return err(400, 'unsupported_type', `Files of type ${body!.mime} are not accepted. Upload a PDF, an image, a Word file or a text file.`);
+      st.upload = { filename: String(body!.filename), mime: String(body!.mime) };
       const s = { id: 's-file', brandId: B, kind: 'upload', uri: body!.filename, mime: body!.mime, checksum: 'abc', capturedAt: '2026-11-27T09:00:00Z', trust: 'owner', meta: { filename: body!.filename }, hasText: false, downloadUrl: '/stub-storage/price-list.pdf' };
       return ok({ source: s, uploadUrl: '/stub-storage/up-1' }, 201);
     }
     if (rel === '/sources/s-file/complete') {
-      const s = { id: 's-file', brandId: B, kind: 'upload', uri: 'price-list.pdf', mime: 'application/pdf', checksum: 'abc', capturedAt: '2026-11-27T09:00:00Z', trust: 'owner', meta: { filename: 'price-list.pdf' }, hasText: true, downloadUrl: '/stub-storage/price-list.pdf' };
+      const s = { id: 's-file', brandId: B, kind: 'upload', uri: st.upload.filename, mime: st.upload.mime, checksum: 'abc', capturedAt: '2026-11-27T09:00:00Z', trust: 'owner', meta: { filename: st.upload.filename }, hasText: true, downloadUrl: '/stub-storage/price-list.pdf' };
       st.sources = [s];
       return ok(s);
     }
 
-    const run = (state: string, stage: string, extra: J = {}) => ({ id: 'run-1', websiteUrl: 'https://himalpashmina.example', sourceIds: ['s-page', 's-file'], stage, state, error: null, blocked: null, estimate: null, actual: null, remaining: money('12.0000', '1860.00'), counts: { ...counts, unverified: 0, inferred: 0, conflicts: 0, colours: 0 }, startedAt: '2026-11-27T09:00:00Z', finishedAt: null, createdAt: '2026-11-27T09:00:00Z', ...extra });
+    // A run of the JSON template alone reads no page and plans no model call, so it is estimated at NPR 0.
+    const free = st.upload.mime === 'application/json';
+    const runCounts = free ? { ...counts, pages: 0, batches: 0, unverified: 4, inferred: 0, conflicts: 0, colours: 2 } : counts;
+    const est = free ? money('0.0000', '0.00') : money('0.0950', '12.40');
+    const run = (state: string, stage: string, extra: J = {}) => ({ id: 'run-1', websiteUrl: free ? null : 'https://himalpashmina.example', sourceIds: free ? ['s-file'] : ['s-page', 's-file'], stage, state, error: null, blocked: null, estimate: null, actual: null, remaining: money('12.0000', '1860.00'), counts: { ...runCounts, unverified: 0, inferred: 0, conflicts: 0, colours: 0 }, startedAt: '2026-11-27T09:00:00Z', finishedAt: null, createdAt: '2026-11-27T09:00:00Z', ...extra });
     if (rel === '/knowledge/imports' && method === 'GET') return ok(st.run ? [st.run] : []);
     if (rel === '/knowledge/imports' && method === 'POST') {
       st.phase = 'fetching';
@@ -229,14 +242,14 @@ async function stubApi(page: Page, st: State) {
     if (rel === '/knowledge/imports/run-1' && method === 'GET') {
       // The first poll still sees the fetch; the next sees the estimate; after confirm, extraction then done.
       if (st.phase === 'fetching') { st.phase = 'awaiting'; st.run = run('running', 'fetch'); }
-      else if (st.phase === 'awaiting') st.run = run('awaiting_approval', 'estimate', { estimate: money('0.0950', '12.40') });
-      else if (st.phase === 'extracting') { st.phase = 'done'; st.run = run('running', 'extract', { estimate: money('0.0950', '12.40') }); }
-      else st.run = run('completed', 'done', { estimate: money('0.0950', '12.40'), actual: money('0.0632', '9.80'), counts, finishedAt: '2026-11-27T09:02:00Z' });
+      else if (st.phase === 'awaiting') st.run = run('awaiting_approval', 'estimate', { estimate: est });
+      else if (st.phase === 'extracting') { st.phase = 'done'; st.run = run('running', 'extract', { estimate: est }); }
+      else st.run = run('completed', 'done', { estimate: est, actual: free ? est : money('0.0632', '9.80'), counts: runCounts, finishedAt: '2026-11-27T09:02:00Z' });
       return ok(st.run);
     }
     if (rel === '/knowledge/imports/run-1/confirm') {
       st.phase = 'extracting';
-      st.run = run('running', 'extract', { estimate: money('0.0950', '12.40') });
+      st.run = run('running', 'extract', { estimate: est });
       return ok(st.run);
     }
     return err(501, 'not_implemented', `No stub for ${method} ${rel}`);
@@ -289,6 +302,47 @@ test.describe('sources and import', () => {
     await expect(result).toContainText('NPR 9.80');
     await expect(result.getByRole('link', { name: /Review the facts/ })).toHaveAttribute('href', `/app/b/${B}/brand/review`);
   });
+});
+
+test.describe('brand template and brand guide', () => {
+  test('downloads the JSON template on Sources, and imports a filled-in one with no model call at NPR 0', async ({ page }) => {
+    test.setTimeout(90_000);
+    const st = await open(page, '/sources');
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download the JSON template' }).click();
+    expect((await download).suggestedFilename()).toBe('prachaar-brand-template.json');
+
+    await page.getByLabel('Website address').fill('');
+    await page.getByLabel('Choose files to upload').setInputFiles({ name: 'brand.json', mimeType: 'application/json', buffer: Buffer.from('{"format":"prachaar-brand-template","brand_book":{}}') });
+    const files = page.getByRole('list', { name: 'Uploaded files' });
+    await expect(files.getByRole('checkbox', { name: /brand\.json/ })).toBeChecked();
+    expect(st.calls.find((c) => c.path === '/sources/uploads')?.body).toMatchObject({ filename: 'brand.json', mime: 'application/json' });
+
+    await page.getByRole('button', { name: 'Start import' }).click();
+    expect(st.calls.find((c) => c.path === '/knowledge/imports')?.body).toEqual({ websiteUrl: null, sourceIds: ['s-file'] });
+    const confirm = page.getByRole('region', { name: 'Confirm the cost' });
+    await expect(confirm).toBeVisible({ timeout: 15_000 });
+    await expect(confirm).toContainText('NPR 0.00');
+    await expect(confirm).toContainText('Reading 0 pages and 1 file with no model call.');
+    await confirm.getByRole('button', { name: 'Confirm and start' }).click();
+    const result = page.getByRole('region', { name: 'Import result' });
+    await expect(result).toBeVisible({ timeout: 15_000 });
+    await expect(result.getByRole('link', { name: /Review the facts/ })).toBeVisible();
+  });
+
+  for (const [screen, path, text] of [['brand book', '', 'brand guide (PDF) or the filled-in JSON template'], ['Visual identity', '/visual', 'The fonts and hex colours it gives wait here']] as const) {
+    test(`offers a brand guide or the JSON template on the ${screen}`, async ({ page }) => {
+      await open(page, path);
+      const offer = page.getByRole('region', { name: 'Fill in from a file' });
+      await expect(offer).toContainText(text);
+      await expect(offer.getByRole('link', { name: 'Upload on Sources' })).toHaveAttribute('href', `/app/b/${B}/brand/sources`);
+      const link = offer.getByRole('link', { name: 'Download the JSON template' });
+      await expect(link).toHaveAttribute('href', `${API}/knowledge/template`);
+      const download = page.waitForEvent('download');
+      await link.click();
+      expect((await download).suggestedFilename()).toBe('prachaar-brand-template.json');
+    });
+  }
 });
 
 test.describe('review', () => {

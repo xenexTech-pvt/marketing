@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { aiCalls, clearPages, fixtureUrl, queueAi, resetAi, setPage } from './helpers';
 
@@ -140,5 +141,41 @@ test.describe('brand onboarding, real API and mock model', () => {
     await nav(page, 'Brand book').click();
     await expect.poll(() => score(page)).toBeGreaterThan(before);
     await expect(page.getByRole('heading', { name: /Himalayan Pashmina Shawl \(classic, 2\)|Pashmina/ }).first()).toBeVisible();
+  });
+
+  test('downloads the JSON template, fills it in and imports it with no model call: facts wait for review, colours and fonts reach Visual identity', async ({ page }) => {
+    test.setTimeout(120_000);
+    const brand = await (await page.request.post('/api/brands', { data: { name: `Template ${Date.now()}`, defaultLanguage: 'en', languages: ['en'] } })).json();
+    await page.goto(`/app/b/${brand.id}/brand/sources`);
+    const download = page.waitForEvent('download');
+    await page.getByRole('link', { name: 'Download the JSON template' }).click();
+    const doc = JSON.parse(readFileSync((await (await download).path())!, 'utf8'));
+    expect(doc.brand_book.identity.fields.trading_name).toMatchObject({ example: 'Ilam Leaf Co.', value: null });
+    doc.brand_book.identity.fields.trading_name.value = 'Himal Pashmina';
+    doc.brand_book.visual.fields.fonts.value = ['Mukta'];
+    doc.colours[0].hex = '#0F5257';
+
+    await page.getByLabel('Choose files to upload').setInputFiles({ name: 'brand.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc, null, 2)) });
+    await expect(page.getByRole('list', { name: 'Uploaded files' }).getByRole('checkbox', { name: /brand\.json/ })).toBeChecked();
+    await page.getByRole('button', { name: 'Start import' }).click();
+    const confirm = page.getByRole('region', { name: 'Confirm the cost' });
+    await expect(confirm).toBeVisible({ timeout: 60_000 });
+    await expect(confirm).toContainText('NPR 0.00');
+    await expect(confirm).toContainText('with no model call');
+    await confirm.getByRole('button', { name: 'Confirm and start' }).click();
+    const result = page.getByRole('region', { name: 'Import result' });
+    await expect(result).toBeVisible({ timeout: 60_000 });
+    expect(await aiCalls()).toBe(0);
+
+    await result.getByRole('link', { name: /Review the facts/ }).click();
+    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: /^Identity/ }).click();
+    const trading = row(page, 'Trading name');
+    await expect(trading).toContainText('Himal Pashmina');
+    await expect(trading).toContainText('brand_book.identity.fields.trading_name.value: Himal Pashmina');
+
+    await nav(page, 'Visual identity').click();
+    await expect(page.getByText('Found on your website or in your files. Are these your fonts?')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Yes, ours' })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Swatch #0f5257' })).toBeVisible();
   });
 });
