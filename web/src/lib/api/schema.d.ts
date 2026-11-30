@@ -739,6 +739,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/knowledge/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The brand template to fill in and upload as a source, served as a download. Built from the catalogue. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description prachaar-brand-template.json, as an attachment */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BrandTemplate"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/knowledge/drafts": {
         parameters: {
             query?: never;
@@ -7298,6 +7345,51 @@ export interface components {
             /** @description POST knowledge/drafts can write a first draft of this field. */
             draftable?: boolean;
         };
+        /** @description The brand book and palette as a file to fill in and upload as a source. An import reads it without the model, and every value waits for review. */
+        BrandTemplate: {
+            /** @enum {string} */
+            format: "prachaar-brand-template";
+            /** @enum {number} */
+            version: 1;
+            about: string;
+            /** @description Every catalogue section by its key: a brand section has `fields`, products and audience have `items`, one per product or segment. */
+            brand_book: {
+                [key: string]: {
+                    label: string;
+                    fields?: {
+                        [key: string]: components["schemas"]["TemplateField"];
+                    };
+                    items?: {
+                        name: components["schemas"]["TemplateField"];
+                        fields: {
+                            [key: string]: components["schemas"]["TemplateField"];
+                        };
+                    }[];
+                };
+            };
+            colours: {
+                role: components["schemas"]["PaletteRole"];
+                /** @example #0f5257 */
+                example: string;
+                hex: null;
+            }[];
+        };
+        TemplateField: {
+            label: string;
+            /** @enum {string} */
+            type: "text" | "longtext" | "number" | "money" | "enum" | "list" | "url" | "date";
+            /** @description The field takes several values, one per item of `value`. */
+            several?: boolean;
+            options?: string[];
+            /** @description Shows the format only; never imported. */
+            example?: string | string[];
+            /** @description The currency of a money value. */
+            unit?: string;
+            /** @description Where the owner writes the value: null, or [] for a list or a field that takes several. */
+            value: null | string[];
+        };
+        /** @enum {string} */
+        PaletteRole: "primary" | "secondary" | "accent" | "text" | "background";
         /** @description A suggestion only: nothing is saved until the owner adds it as a fact. */
         Draft: {
             /** @description One item for a single text field; one per value or list item otherwise. Empty when the material holds nothing to draft from. */
@@ -7555,8 +7647,6 @@ export interface components {
                 k: number;
             };
         };
-        /** @enum {string} */
-        PaletteRole: "primary" | "secondary" | "accent" | "text" | "background";
         Contrast: {
             text: string;
             background: string;

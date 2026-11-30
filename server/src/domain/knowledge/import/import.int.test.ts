@@ -15,9 +15,32 @@ import { completeUpload, createUpload, listSources, verifyQuote, type Source } f
 import { createAsset } from '../assets.ts';
 import { listFacts } from '../facts/index.ts';
 import { getPalette } from '../palette/index.ts';
+import { TEMPLATE } from '../template.ts';
 import { batching, EXTRACTION_SYSTEM } from './index.ts';
 
 const fixture = (path: string) => readFileSync(new URL(`../../../../test/fixtures/brand/${path}`, import.meta.url));
+
+/** A one-page PDF whose text layer holds these lines. */
+function pdf(lines: string[]): Uint8Array {
+  const stream = `BT /F1 12 Tf 72 720 Td ${lines.map((l) => `(${l}) Tj 0 -20 Td`).join(' ')} ET`;
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const at: number[] = [];
+  objects.forEach((o, i) => {
+    at.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(out);
+}
 const PAGES: Record<string, string> = {
   '/': 'home.html', '/about': 'about.html', '/products/green-tea': 'green-tea.html', '/notice': 'notice.html',
   '/refund-policy': 'refund-policy.html', '/look/': 'look.html',
@@ -309,6 +332,94 @@ describe('brand import', () => {
     mockAi.queue({ facts: [] });
     await confirmImport(brand, second.runId);
     expect((await settle(brand, second.runId)).state).toBe('completed');
+  });
+
+  it('imports a filled-in JSON template without the model: NPR 0, facts waiting for review with quotes that verify, colours in the palette', async () => {
+    const brand = await t.makeBrand();
+    const doc = structuredClone(TEMPLATE) as any;
+    const bb = doc.brand_book;
+    bb.identity.fields.trading_name.value = 'Ilam Leaf Co.';
+    bb.identity.fields.country.value = 'Nepal';
+    bb.identity.fields.website.value = 42; // the wrong type: dropped and counted
+    bb.identity.fields.company_stage.value = 'unicorn'; // not an option: dropped and counted
+    bb.positioning.fields.differentiators.value = ['No middlemen', 'Hand-rolled in Ilam'];
+    bb.voice.fields.traits.value = ['Warm', 'Plain'];
+    bb.visual.fields.fonts.value = ['Mukta'];
+    bb.products.items[0].name.value = 'Ilam Green Tea 250 g';
+    bb.products.items[0].fields.price.value = 1200;
+    doc.colours[0].hex = '#0F5257';
+    doc.colours[4].hex = '#f5efe5';
+    doc.colours[1].hex = 'not a colour'; // dropped and counted
+    const file = await upload(brand, 'brand.json', 'application/json', new TextEncoder().encode(JSON.stringify(doc, null, 2)));
+    expect(file.text).toContain('brand_book.identity.fields.trading_name.value: Ilam Leaf Co.');
+
+    const { runId } = await startImport(brand, { sourceIds: [file.id] });
+    const waiting = await settle(brand, runId);
+    expect(waiting).toMatchObject({ state: 'awaiting_approval', blocked: null, estimate: { npr: '0.00' }, counts: { files: 1, batches: 0 } });
+    await confirmImport(brand, runId);
+    const done = await settle(brand, runId);
+    expect(done).toMatchObject({ state: 'completed', error: null, actual: { npr: '0.00' }, counts: { unverified: 8, inferred: 0, conflicts: 0, dropped: 3, colours: 2 } });
+
+    expect(mockAi.calls).toHaveLength(0);
+    expect(await t.adminQuery(`select 1 from cost_events where run_id = $1`, [runId])).toHaveLength(0);
+
+    const stored = await facts(brand);
+    expect(stored.map((f) => [f.section, f.subjectName, f.field, f.value]).sort()).toEqual([
+      ['identity', null, 'country', 'Nepal'],
+      ['identity', null, 'trading_name', 'Ilam Leaf Co.'],
+      ['positioning', null, 'differentiators', 'Hand-rolled in Ilam'],
+      ['positioning', null, 'differentiators', 'No middlemen'],
+      ['products', 'Ilam Green Tea 250 g', 'name', 'Ilam Green Tea 250 g'],
+      ['products', 'Ilam Green Tea 250 g', 'price', 1200],
+      ['visual', null, 'fonts', 'Mukta'],
+      ['voice', null, 'traits', ['Warm', 'Plain']],
+    ]);
+    for (const f of stored) {
+      expect(f).toMatchObject({ status: 'unverified', origin: 'stated', source: { id: file.id }, warning: null, importRunId: runId });
+      expect(verifyQuote(file.text!, f.quote!), f.quote!).toBe(true);
+    }
+    expect(stored.find((f) => f.field === 'price')!.unit).toBe('NPR');
+
+    const palette = await withBrand(brand, (tx) => getPalette(tx, brand));
+    expect(palette.colours.map((c) => [c.hex, c.origin, c.role])).toEqual(expect.arrayContaining([['#0f5257', 'guide', null], ['#f5efe5', 'guide', null]]));
+    expect(palette.colours).toHaveLength(2);
+  });
+
+  it('imports an untouched template as nothing, and refuses to start on a JSON file that is not the template', async () => {
+    const brand = await t.makeBrand();
+    const blank = await upload(brand, 'template.json', 'application/json', new TextEncoder().encode(JSON.stringify(TEMPLATE)));
+    const { runId } = await startImport(brand, { sourceIds: [blank.id] });
+    expect(await settle(brand, runId)).toMatchObject({ state: 'awaiting_approval', estimate: { npr: '0.00' } });
+    await confirmImport(brand, runId);
+    expect(await settle(brand, runId)).toMatchObject({ state: 'completed', counts: { unverified: 0, inferred: 0, dropped: 0, colours: 0 } });
+    expect(await facts(brand)).toEqual([]);
+
+    const wrong = await upload(brand, 'other.json', 'application/json', new TextEncoder().encode('{"brand_book":{"identity":{"fields":{"owner":"Sunita"}}}}'));
+    await expect(startImport(brand, { sourceIds: [wrong.id] })).rejects.toThrow(/other\.json does not follow the brand template/);
+    expect(mockAi.calls).toHaveLength(0);
+  });
+
+  it('refuses a JSON upload that is an array or over 1 MB', async () => {
+    const brand = await t.makeBrand();
+    await expect(upload(brand, 'list.json', 'application/json', new TextEncoder().encode('[1,2]'))).rejects.toThrow(/one object/);
+    await expect(upload(brand, 'big.json', 'application/json', new TextEncoder().encode(`{"a":"${'x'.repeat(1024 * 1024)}"}`))).rejects.toThrow(/1 MB/);
+  });
+
+  it('adds the hex colours a PDF brand guide writes to the palette, never one the model made up, and proposes its fonts', async () => {
+    const brand = await t.makeBrand();
+    const guide = await upload(brand, 'brand-guide.pdf', 'application/pdf', pdf(['Primary colour: #0F5257', 'Headings use the Mukta typeface.']));
+    expect(guide.text).toContain('#0F5257');
+    const { runId } = await startImport(brand, { sourceIds: [guide.id] });
+    expect(await settle(brand, runId)).toMatchObject({ state: 'awaiting_approval', counts: { batches: 1 } });
+    mockAi.queue({
+      facts: [{ section: 'visual', field: 'fonts', value: 'Mukta', language: 'en', origin: 'stated', sourceId: guide.id, quote: 'Headings use the Mukta typeface.', page: 1, confidence: 0.9 }],
+      colours: ['#0F5257', '#0F525', '#123456'],
+    });
+    await confirmImport(brand, runId);
+    expect(await settle(brand, runId)).toMatchObject({ state: 'completed', counts: { unverified: 1, colours: 1 } });
+    const palette = await withBrand(brand, (tx) => getPalette(tx, brand));
+    expect(palette.colours.map((c) => [c.hex, c.origin, c.role])).toEqual([['#0f5257', 'guide', null]]);
+    expect(await facts(brand)).toEqual([expect.objectContaining({ field: 'fonts', value: 'Mukta', status: 'unverified', source: expect.objectContaining({ id: guide.id }) })]);
   });
 
   it('review focus 5: a price written रु ४,५०० is stored as that text with its quote', async () => {

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { AiPart } from '../../../ai/index.ts';
-import type { Source } from '../../sources/index.ts';
+import { JSON_MIME, type Source } from '../../sources/index.ts';
 import { CATALOGUE } from '../catalogue.ts';
 import type { ProposedFact } from '../facts/index.ts';
 
@@ -21,6 +21,7 @@ export const Extraction = z.object({
       confidence: z.number(),
     }),
   ),
+  colours: z.array(z.string()).nullish(),
 });
 
 export function toProposed(answer: z.infer<typeof Extraction>): ProposedFact[] {
@@ -60,6 +61,7 @@ Rules:
 7. For products and audience segments, set subjectName to the product's or segment's name, spelled the same way each time.
 8. A field marked "several" takes one fact per item. Every other field takes one fact per subject. A list field takes a JSON array of strings.
 9. confidence is 0 to 1: how sure you are that the value is right.
+10. In colours, list each brand colour a source writes as a hex code (such as #0F5257), copied exactly as written. Leave out colours given only as names, RGB or CMYK values.
 
 Fields by section (key: label; type):
 ${catalogueText}`;
@@ -72,9 +74,10 @@ const MAX_SOURCE_CHARS = 400_000;
 /**
  * A source as delimited model input: text in one block, a PDF or raster image as a file between its
  * markers. The end marker names the source ID, which no page can know in advance, so a page cannot
- * close its own block. SVGs and files without text give nothing.
+ * close its own block. SVGs, files without text and JSON files (read by templateFacts, never the model) give nothing.
  */
 export function sourceParts(s: Source, bytes?: Uint8Array): AiPart[] {
+  if (s.mime === JSON_MIME) return [];
   const end = `<<<END SOURCE ${s.id}>>>`;
   if (s.kind === 'page' || (s.text && !isFile(s))) {
     const label = s.kind === 'page' ? `page ${s.uri}` : `file ${s.mime}`;

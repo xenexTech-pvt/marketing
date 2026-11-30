@@ -1,4 +1,4 @@
-import { DOCX } from './extract-text.ts';
+import { DOCX, JSON_MIME } from './extract-text.ts';
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 
@@ -13,9 +13,10 @@ export const UPLOAD_TYPES: Record<string, string> = {
   'text/plain': 'txt',
   'text/markdown': 'md',
   'text/csv': 'csv',
+  [JSON_MIME]: 'json',
 };
 
-const TEXT_TYPES = new Set(['text/plain', 'text/markdown', 'text/csv']);
+const TEXT_TYPES = new Set(['text/plain', 'text/markdown', 'text/csv', JSON_MIME]);
 const SVG = /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!doctype svg[^>]*>\s*)?<svg[\s>]/i;
 
 const startsWith = (b: Uint8Array, sig: number[], at = 0) => sig.every((v, i) => b[at + i] === v);
@@ -41,7 +42,7 @@ export function sniff(b: Uint8Array): string | null {
   return SVG.test(text) ? 'image/svg+xml' : 'text';
 }
 
-/** True when the bytes are the declared type. TXT, MD and CSV share one byte signature: valid UTF-8 text. */
+/** True when the bytes are the declared type. TXT, MD, CSV and JSON share one byte signature: valid UTF-8 text. */
 export function bytesMatch(declared: string, bytes: Uint8Array): boolean {
   const actual = sniff(bytes);
   if (TEXT_TYPES.has(declared)) return actual === 'text' || actual === 'image/svg+xml';

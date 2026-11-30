@@ -734,6 +734,178 @@
           "multi"
         ]
       },
+      "BrandTemplate": {
+        "type": "object",
+        "properties": {
+          "format": {
+            "type": "string",
+            "enum": [
+              "prachaar-brand-template"
+            ]
+          },
+          "version": {
+            "type": "number",
+            "enum": [
+              1
+            ]
+          },
+          "about": {
+            "type": "string"
+          },
+          "brand_book": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "fields": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/TemplateField"
+                  }
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "$ref": "#/components/schemas/TemplateField"
+                      },
+                      "fields": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "$ref": "#/components/schemas/TemplateField"
+                        }
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "fields"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "label"
+              ]
+            },
+            "description": "Every catalogue section by its key: a brand section has `fields`, products and audience have `items`, one per product or segment."
+          },
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "$ref": "#/components/schemas/PaletteRole"
+                },
+                "example": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "example": "#0f5257"
+                },
+                "hex": {
+                  "type": "null"
+                }
+              },
+              "required": [
+                "role",
+                "example",
+                "hex"
+              ]
+            }
+          }
+        },
+        "required": [
+          "format",
+          "version",
+          "about",
+          "brand_book",
+          "colours"
+        ],
+        "description": "The brand book and palette as a file to fill in and upload as a source. An import reads it without the model, and every value waits for review."
+      },
+      "TemplateField": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "longtext",
+              "number",
+              "money",
+              "enum",
+              "list",
+              "url",
+              "date"
+            ]
+          },
+          "several": {
+            "type": "boolean",
+            "description": "The field takes several values, one per item of `value`."
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "example": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Shows the format only; never imported."
+          },
+          "unit": {
+            "type": "string",
+            "description": "The currency of a money value."
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Where the owner writes the value: null, or [] for a list or a field that takes several."
+          }
+        },
+        "required": [
+          "label",
+          "type",
+          "value"
+        ]
+      },
+      "PaletteRole": {
+        "type": "string",
+        "enum": [
+          "primary",
+          "secondary",
+          "accent",
+          "text",
+          "background"
+        ]
+      },
       "Draft": {
         "type": "object",
         "properties": {
@@ -1744,16 +1916,6 @@
           "share",
           "rgb",
           "cmyk"
-        ]
-      },
-      "PaletteRole": {
-        "type": "string",
-        "enum": [
-          "primary",
-          "secondary",
-          "accent",
-          "text",
-          "background"
         ]
       },
       "Contrast": {
@@ -8534,6 +8696,47 @@
                   "items": {
                     "$ref": "#/components/schemas/SectionDef"
                   }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/template": {
+      "get": {
+        "tags": [
+          "knowledge"
+        ],
+        "description": "The brand template to fill in and upload as a source, served as a download. Built from the catalogue.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "prachaar-brand-template.json, as an attachment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrandTemplate"
                 }
               }
             }
