@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { and, asc, eq, isNotNull, lte, sql } from 'drizzle-orm';
 import { publishJobs } from '../../db/schema/publish.ts';
-import { withBrand, withTenant, type Tx } from '../../db/tenant.ts';
+import { tenantOf, withBrand, withTenant, type Tx } from '../../db/tenant.ts';
 import { logger } from '../../log.ts';
+import { brandPrefix, underPrefix } from '../../storage/index.ts';
 import { getBrand, listBrands } from '../brands/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { openChannelSecret } from './channel-secrets.ts';
@@ -172,7 +173,7 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
     sending = true;
     const outcome = await step('send', async (): Promise<Outcome | null> => {
       if (!claimedHere) return null;
-      let gated: Outcome | (Extract<Gated, { ok: true }> & { connector: Connector }) | null;
+      let gated: Outcome | { req: PublishRequest; connector: Connector } | null;
       try {
         const r = deps.reads ?? (await reads());
         gated = await withBrand(brandId, async (tx): Promise<typeof gated> => {
@@ -181,7 +182,11 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
           if ((await findChannel(tx, brandId, job.channelId))?.status !== 'connected') return { type: 'channel_unavailable', reason: 'The channel is no longer connected' };
           const g = await gate(tx, brandId, job, r);
           if (!g.ok) return { type: 'gate_refused', reason: g.reason };
-          return { ...g, connector: connectorFor(channel, await openChannelSecret(tx, brandId, job.channelId), deps.connector) };
+          // The connector signs links to these keys and writes copies beside them: never another brand's.
+          const req = requestFor(g.draft, channel);
+          const prefix = brandPrefix(await tenantOf(tx), brandId);
+          if (req.media.some((m) => !underPrefix(prefix, m.key))) return { type: 'gate_refused', reason: 'A media file of this draft is not stored for this brand' };
+          return { req, connector: connectorFor(channel, await openChannelSecret(tx, brandId, job.channelId), deps.connector) };
         });
       } catch (e) {
         if (e instanceof ConnectorError) return { type: 'error', kind: e.kind }; // the channel has no login; nothing was sent
@@ -190,7 +195,7 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
       }
       if (!gated || 'type' in gated) return gated;
       try {
-        const res = await gated.connector.publish(requestFor(gated.draft, channel), channel.key);
+        const res = await gated.connector.publish(gated.req, channel.key);
         return res.status === 'manual' ? { type: 'manual' } : { type: 'sent', externalId: res.externalId, url: res.url };
       } catch (e) {
         // Anything but a typed answer may have reached the platform: treat it as a timeout and reconcile.

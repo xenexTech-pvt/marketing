@@ -56,6 +56,8 @@ async function setup(o: { brand?: string; platform?: string; connector?: 'manual
 const send = (brand: string, id: string, minutes = 1) =>
   sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(minutes), sleep: async (s) => void slept.push(s) });
 const read = (brand: string, id: string) => withBrand(brand, (tx) => getJob(tx, brand, id));
+/** A key under the brand's storage prefix. */
+const stored = (brand: string, path: string) => `tenant/${t.tenantId}/brand/${brand}/${path}`;
 /** The same send inside a workflow of its own, so DBOS stores every step's output. */
 const sendInWorkflow = DBOS.registerWorkflow(
   async (brand: string, id: string) => void (await sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(1), sleep: async () => {} })),
@@ -70,20 +72,32 @@ describe('sending a job', () => {
   });
 
   it('publishes through the connector with the caption, hashtags and the media in the platform\'s shape', async () => {
-    const draft = fake.add(await t.makeBrand(), { kind: 'carousel', renders: [
-      { ratio: '16:9', key: 'a/0.png', width: 1, height: 1, sha256: 's', index: 0 },
-      { ratio: '1:1', key: 'b/1.png', width: 1, height: 1, sha256: 's', index: 1 },
-      { ratio: '1:1', key: 'b/0.png', width: 1, height: 1, sha256: 's', index: 0 },
+    const owner = await t.makeBrand();
+    const draft = fake.add(owner, { kind: 'carousel', renders: [
+      { ratio: '16:9', key: stored(owner, 'a/0.png'), width: 1, height: 1, sha256: 's', index: 0 },
+      { ratio: '1:1', key: stored(owner, 'b/1.png'), width: 1, height: 1, sha256: 's', index: 1 },
+      { ratio: '1:1', key: stored(owner, 'b/0.png'), width: 1, height: 1, sha256: 's', index: 0 },
     ] });
     const { brand, job, key } = await setup({ brand: draft.brandId, platform: 'instagram', draft });
     const done = await send(brand, job.id);
     expect(done).toMatchObject({ state: 'published', externalId: 'mock-1', externalUrl: 'https://mock.example/post/1', manual: false, error: null });
     expect(mock.calls).toEqual([{ idempotencyKey: key, req: {
       platform: 'instagram', accountName: '@instagram', caption: 'Warm pashmina shawls, woven in Kathmandu.\n\nVisit the shop', hashtags: ['#shawl'],
-      media: [{ key: 'b/0.png', ratio: '1:1', kind: 'image' }, { key: 'b/1.png', ratio: '1:1', kind: 'image' }],
+      media: [{ key: stored(owner, 'b/0.png'), ratio: '1:1', kind: 'image' }, { key: stored(owner, 'b/1.png'), ratio: '1:1', kind: 'image' }],
     } }]);
     const actions = (await t.adminQuery(`select action from audit_events where object_id = $1 order by seq`, [job.id])).map((r) => r.action);
     expect(actions).toEqual(['publish.job.schedule', 'publish.job.claim', 'publish.job.sent']);
+  });
+
+  it("blocks a job whose media is stored under another brand, or climbs out of its own with .., and never calls the connector", async () => {
+    const other = await t.makeBrand();
+    for (const k of [() => stored(other, 'snapshot/x.png'), (b: string) => `${stored(b, '..')}/${other}/snapshot/x.png`]) {
+      const owner = await t.makeBrand();
+      const draft = fake.add(owner, { kind: 'static', renders: [{ ratio: '1:1', key: k(owner), width: 1, height: 1, sha256: 's', index: 0 }] });
+      const { brand, job } = await setup({ brand: owner, draft });
+      expect(await send(brand, job.id)).toMatchObject({ state: 'blocked', error: 'A media file of this draft is not stored for this brand' });
+    }
+    expect(mock.calls).toEqual([]);
   });
 
   it('blocks a job whose approval now carries a different hash, or none, and sends nothing (AT-013)', async () => {
