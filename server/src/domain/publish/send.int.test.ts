@@ -457,6 +457,19 @@ describe('a Meta channel', () => {
     expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
   });
 
+  it('with a login that no longer opens (SECRETS_KEY changed) blocks the job, marks the channel for reconnecting and sends nothing', async () => {
+    const { brand, channel, job } = await meta();
+    const key = config.SECRETS_KEY;
+    config.SECRETS_KEY = randomBytes(32).toString('base64');
+    try {
+      expect(await send(brand, job.id)).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect/) });
+    } finally {
+      config.SECRETS_KEY = key;
+    }
+    expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
+    expect(mock.calls).toEqual([]);
+  });
+
   it('a reconcile whose lookup fails answers unknown, logs why each time and never asks the connector', async () => {
     const { brand, channel, job } = await meta();
     await t.adminQuery(`update channel_secrets set sealed = 'v1.AAAA.AAAA.AAAA' where channel_id = $1`, [channel.id]); // no longer opens

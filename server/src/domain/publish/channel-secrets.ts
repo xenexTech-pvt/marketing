@@ -4,6 +4,7 @@ import { channelSecrets } from '../../db/schema/publish.ts';
 import type { Tx } from '../../db/tenant.ts';
 import { open, seal } from '../../secrets.ts';
 import { getChannel } from './channels.ts';
+import { ConnectorError } from './connectors/types.ts';
 
 export type ChannelSecret = { token: string };
 
@@ -17,9 +18,17 @@ export async function saveChannelSecret(tx: Tx, brandId: string, channelId: stri
     .onConflictDoUpdate({ target: channelSecrets.channelId, set: { sealed, updatedAt: new Date() } });
 }
 
-/** The channel's secret, or null when it has none. Throws when the sealed value does not open. */
+/**
+ * The channel's secret, or null when it has none. A sealed value that does not open (SECRETS_KEY changed) is
+ * ConnectorError('auth'), so the job blocks and the channel asks to be reconnected.
+ */
 export async function openChannelSecret(tx: Tx, brandId: string, channelId: string): Promise<ChannelSecret | null> {
   const [row] = await tx.select({ sealed: channelSecrets.sealed }).from(channelSecrets)
     .where(and(eq(channelSecrets.channelId, channelId), eq(channelSecrets.brandId, brandId)));
-  return row ? { token: open(row.sealed, aad(channelId)) } : null;
+  if (!row) return null;
+  try {
+    return { token: open(row.sealed, aad(channelId)) };
+  } catch {
+    throw new ConnectorError('auth', 'The channel’s login cannot be read: reconnect it');
+  }
 }
