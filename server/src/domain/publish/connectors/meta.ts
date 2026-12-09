@@ -1,6 +1,7 @@
 // The Meta connector: a Facebook Page or an Instagram business account, through the Graph API with the Page's token.
 // Built per send from the channel and its opened secret.
-import { presignDownload } from '../../../storage/index.ts';
+import sharp from 'sharp';
+import { getObject, presignDownload, putObject } from '../../../storage/index.ts';
 import { foldText } from '../../../text/normalise.ts';
 import { CAPABILITIES, type Platform } from '../capabilities.ts';
 import { graph, redactToken } from './graph.ts';
@@ -13,6 +14,17 @@ export const postText = (req: PublishRequest): string => (req.hashtags.length ? 
 export const sameText = (a: string, b: string): boolean => foldText(a) === foldText(b);
 
 const facebookLink = (idOrPath: string) => new URL(idOrPath, 'https://www.facebook.com/').href;
+const instagramLink = (permalink: unknown) => (typeof permalink === 'string' ? permalink : 'https://www.instagram.com/');
+
+/** Tests set sleep so Reel polling runs at once. */
+export const testMeta: { sleep?: (ms: number) => Promise<void> } = {};
+
+/** Instagram takes only JPEG: the render as a JPEG (quality 90, transparency on white), stored next to it as <key>.ig.jpg, overwritten on a retry. Answers that key. */
+export async function jpegFor(key: string): Promise<string> {
+  const jpg = `${key}.ig.jpg`;
+  await putObject(jpg, await sharp(await getObject(key)).flatten({ background: '#ffffff' }).jpeg({ quality: 90 }).toBuffer(), 'image/jpeg');
+  return jpg;
+}
 
 export class MetaConnector implements Connector {
   readonly id = 'meta' as const;
@@ -26,7 +38,7 @@ export class MetaConnector implements Connector {
 
   // The Graph API has no idempotency key: a send whose outcome is unknown is reconciled by send.ts, never resent.
   async publish(req: PublishRequest, _idempotencyKey: string): Promise<PublishResult> {
-    if (this.o.platform !== 'facebook') throw new ConnectorError('unsupported', 'Instagram publishing is not built yet');
+    if (this.o.platform === 'instagram') return this.publishInstagram(req);
     const { accountId: page, token } = this.o;
     const message = postText(req);
     if (req.media.length > 1 && req.media.some((m) => m.kind === 'video')) throw new ConnectorError('unsupported', 'Facebook takes a video only on its own, not with other images or videos');
@@ -53,14 +65,60 @@ export class MetaConnector implements Connector {
     return { status: 'published', externalId: id, url: facebookLink(typeof link?.permalink_url === 'string' ? link.permalink_url : id) };
   }
 
+  // Only media_publish makes the post: every call before it, conversion included, has posted nothing and maps by the table.
+  private async publishInstagram(req: PublishRequest): Promise<PublishResult> {
+    const { accountId: ig, token } = this.o;
+    if (!req.media.length) throw new ConnectorError('unsupported', 'Instagram takes no post without an image or a video');
+    const caption = postText(req);
+    const urls = await Promise.all(req.media.map(async (m) => presignDownload(m.kind === 'image' ? await jpegFor(m.key) : m.key))).catch(() => {
+      throw new ConnectorError('server', 'Could not prepare the media links for Instagram');
+    });
+    const container = async (params: Record<string, string>): Promise<string> => (await graph(`${ig}/media`, { token, method: 'POST', params })).id;
+
+    let creation: string;
+    if (urls.length === 1 && req.media[0]!.kind === 'image') creation = await container({ image_url: urls[0]!, caption });
+    else if (urls.length === 1) creation = await this.processed(await container({ media_type: 'REELS', video_url: urls[0]!, caption }));
+    else {
+      const children: string[] = [];
+      for (const [i, m] of req.media.entries())
+        children.push(await container(m.kind === 'image' ? { image_url: urls[i]!, is_carousel_item: 'true' } : { media_type: 'VIDEO', video_url: urls[i]!, is_carousel_item: 'true' }));
+      // Every child is made first, so Meta fetches each link long before it expires; then the videos must finish.
+      for (const [i, m] of req.media.entries()) if (m.kind === 'video') await this.processed(children[i]!);
+      creation = await container({ media_type: 'CAROUSEL', children: children.join(','), caption });
+    }
+    const { id } = await graph(`${ig}/media_publish`, { token, method: 'POST', params: { creation_id: creation }, final: true });
+    if (typeof id !== 'string') throw new ConnectorError('timeout', 'Meta answered without the post id (POST media_publish)');
+    // The post is made: a failed link lookup must not fail the send, or it would be sent again.
+    const link = await graph(id, { token, params: { fields: 'permalink' } }).catch(() => null);
+    return { status: 'published', externalId: id, url: instagramLink(link?.permalink) };
+  }
+
+  /** Waits for a video container to finish processing, every 5 s for up to 5 minutes, and answers its id. Nothing is posted yet, so giving up is server. */
+  private async processed(container: string): Promise<string> {
+    const sleep = testMeta.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    for (let waited = 0; ; waited += 5_000) {
+      const { status_code: code, status } = await graph(container, { token: this.o.token, params: { fields: 'status_code,status' } });
+      if (code === 'FINISHED') return container;
+      if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the video: ${typeof status === 'string' ? status : code}`);
+      if (waited >= 5 * 60_000) throw new ConnectorError('server', 'Instagram was still processing the video after 5 minutes');
+      await sleep(5_000);
+    }
+  }
+
   /** Looks for the text sent among the 25 latest posts. Never "not found": a video shows up only once Meta has processed it. */
   async reconcile(_idempotencyKey: string, req: PublishRequest): Promise<Reconciled> {
-    if (this.o.platform !== 'facebook') return { found: 'unknown' };
+    const ig = this.o.platform === 'instagram';
     try {
-      const { data } = await graph(`${this.o.accountId}/published_posts`, { token: this.o.token, params: { fields: 'id,message,permalink_url', limit: '25' } });
+      const { data } = await graph(`${this.o.accountId}/${ig ? 'media' : 'published_posts'}`, {
+        token: this.o.token, params: { fields: ig ? 'id,caption,permalink' : 'id,message,permalink_url', limit: '25' },
+      });
       const sent = postText(req);
-      const p = data.find((x: { message?: unknown }) => typeof x.message === 'string' && sameText(x.message, sent));
-      return p ? { found: true, externalId: p.id, url: facebookLink(p.permalink_url ?? p.id) } : { found: 'unknown' };
+      const p = data.find((x: { message?: unknown; caption?: unknown }) => {
+        const text = ig ? x.caption : x.message;
+        return typeof text === 'string' && sameText(text, sent);
+      });
+      if (!p) return { found: 'unknown' };
+      return { found: true, externalId: p.id, url: ig ? instagramLink(p.permalink) : facebookLink(p.permalink_url ?? p.id) };
     } catch {
       return { found: 'unknown' };
     }

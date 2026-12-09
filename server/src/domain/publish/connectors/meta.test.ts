@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../storage/index.ts', () => ({
   presignDownload: vi.fn(async (key: string) => `https://files.example/${key}?sig=1`),
+  getObject: vi.fn(),
+  putObject: vi.fn(async () => {}),
 }));
 
+import sharp from 'sharp';
+import { getObject, putObject } from '../../../storage/index.ts';
 import { GRAPH_VERSION, testGraph } from './graph.ts';
 import { connectorFor } from './index.ts';
-import { MetaConnector, postText } from './meta.ts';
+import { MetaConnector, postText, testMeta } from './meta.ts';
 import { ConnectorError, type PublishRequest } from './types.ts';
 
 const TOKEN = 'EAAtoken-secret-123';
@@ -16,15 +20,21 @@ type Answer = { status: number; body: unknown } | Error;
 type Call = { host: string; path: string; method: string; params: Record<string, string>; signal: unknown };
 let calls: Call[];
 let answers: Answer[];
+let slept: number[];
 
 const ok = (body: unknown): Answer => ({ status: 200, body });
 const fail = (error: Record<string, unknown>, status = 400): Answer => ({ status, body: { error } });
 const answer = (...a: Answer[]) => answers.push(...a);
 const timeout = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError');
 
-beforeEach(() => {
+beforeEach(async () => {
   calls = [];
   answers = [];
+  slept = [];
+  testMeta.sleep = async (ms) => void slept.push(ms);
+  vi.clearAllMocks();
+  // A render with a transparent corner, as a PNG.
+  vi.mocked(getObject).mockResolvedValue(await sharp({ create: { width: 4, height: 4, channels: 4, background: { r: 200, g: 10, b: 10, alpha: 0.5 } } }).png().toBuffer());
   testGraph.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(String(input));
     const params = Object.fromEntries(new URLSearchParams(init?.body ? String(init.body) : url.search));
@@ -36,6 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   testGraph.fetch = undefined;
+  testMeta.sleep = undefined;
 });
 
 const img = (key: string) => ({ key, ratio: '1:1', kind: 'image' as const });
@@ -199,6 +210,139 @@ describe('MetaConnector: Facebook reconcile', () => {
     expect(await fb().reconcile('k1', req())).toEqual({ found: 'unknown' });
     answer(ok({}));
     expect(await fb().reconcile('k1', req())).toEqual({ found: 'unknown' });
+  });
+});
+
+const ig = () => new MetaConnector({ platform: 'instagram', accountId: 'ig1', token: TOKEN });
+const igReq = (media: PublishRequest['media'] = []) => req(media, { platform: 'instagram' });
+const signed = (key: string) => `https://files.example/${key}?sig=1`;
+
+describe('MetaConnector: Instagram publish', () => {
+  it('posts one image as a container then publishes it', async () => {
+    answer(ok({ id: 'c1' }), ok({ id: 'm1' }), ok({ id: 'm1', permalink: 'https://www.instagram.com/p/AbC1/' }));
+    expect(await ig().publish(igReq([img('r/1.png')]), 'k1')).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/p/AbC1/' });
+    expect(calls).toHaveLength(3);
+    expect(calls[0]).toMatchObject({ host: 'graph.facebook.com', path: `${V}/ig1/media`, method: 'POST', params: { image_url: signed('r/1.png.ig.jpg'), caption: postText(req()), access_token: TOKEN } });
+    expect(calls[0]!.params.media_type).toBeUndefined();
+    expect(calls[1]).toMatchObject({ path: `${V}/ig1/media_publish`, method: 'POST', params: { creation_id: 'c1' } });
+    expect(calls[2]).toMatchObject({ path: `${V}/m1`, method: 'GET', params: { fields: 'permalink' } });
+    // A failed link lookup after posting still answers published.
+    answer(ok({ id: 'c1' }), ok({ id: 'm1' }), fail({ code: 2, message: 'Service' }, 500));
+    expect(await ig().publish(igReq([img('r/1.png')]), 'k1')).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/' });
+  });
+
+  it('converts the PNG render to JPEG', async () => {
+    answer(ok({ id: 'c1' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/p/AbC1/' }));
+    await ig().publish(igReq([img('tenant/t/brand/b/snapshot/r1.png')]), 'k1');
+    expect(getObject).toHaveBeenCalledWith('tenant/t/brand/b/snapshot/r1.png');
+    expect(putObject).toHaveBeenCalledTimes(1);
+    const [key, bytes, type] = vi.mocked(putObject).mock.calls[0]!;
+    expect([key, type]).toEqual(['tenant/t/brand/b/snapshot/r1.png.ig.jpg', 'image/jpeg']);
+    expect(await sharp(bytes).metadata()).toMatchObject({ format: 'jpeg', width: 4, height: 4, hasAlpha: false });
+    expect(calls[0]!.params.image_url).toBe(signed('tenant/t/brand/b/snapshot/r1.png.ig.jpg'));
+  });
+
+  it('posts a carousel', async () => {
+    answer(ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ id: 'c3' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c4' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/p/AbC1/' }));
+    const res = await ig().publish(igReq([img('r/1.png'), vid('r/2.mp4'), img('r/3.png')]), 'k1');
+    expect(res).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/p/AbC1/' });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `POST ${V}/ig1/media`, `POST ${V}/ig1/media`, `POST ${V}/ig1/media`, `GET ${V}/c2`, `POST ${V}/ig1/media`, `POST ${V}/ig1/media_publish`, `GET ${V}/m1`,
+    ]);
+    expect(calls[0]!.params).toEqual({ image_url: signed('r/1.png.ig.jpg'), is_carousel_item: 'true', access_token: TOKEN });
+    expect(calls[1]!.params).toEqual({ media_type: 'VIDEO', video_url: signed('r/2.mp4'), is_carousel_item: 'true', access_token: TOKEN });
+    expect(calls[2]!.params).toEqual({ image_url: signed('r/3.png.ig.jpg'), is_carousel_item: 'true', access_token: TOKEN });
+    expect(calls[3]!.params.fields).toBe('status_code,status'); // the video child must finish processing before the carousel is made
+    expect(calls[4]!.params).toEqual({ media_type: 'CAROUSEL', children: 'c1,c2,c3', caption: postText(req()), access_token: TOKEN });
+    expect(calls[5]!.params).toMatchObject({ creation_id: 'c4' });
+    expect(vi.mocked(putObject).mock.calls.map((c) => c[0]).sort()).toEqual(['r/1.png.ig.jpg', 'r/3.png.ig.jpg']); // converted in parallel
+  });
+
+  it('posts one video as a Reel after it finishes processing', async () => {
+    answer(ok({ id: 'c1' }), ok({ status_code: 'IN_PROGRESS' }), ok({ status_code: 'IN_PROGRESS' }), ok({ status_code: 'FINISHED' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/reel/AbC1/' }));
+    expect(await ig().publish(igReq([vid('r/1.mp4')]), 'k1')).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/reel/AbC1/' });
+    expect(calls[0]).toMatchObject({ path: `${V}/ig1/media`, method: 'POST', params: { media_type: 'REELS', video_url: signed('r/1.mp4'), caption: postText(req()) } });
+    for (const i of [1, 2, 3]) expect(calls[i]).toMatchObject({ path: `${V}/c1`, method: 'GET', params: { fields: 'status_code,status' } });
+    expect(slept).toEqual([5000, 5000]);
+    expect(calls[4]).toMatchObject({ path: `${V}/ig1/media_publish`, method: 'POST', params: { creation_id: 'c1' } });
+    expect(putObject).not.toHaveBeenCalled();
+  });
+
+  it('a Reel that ends in ERROR is unsupported, and one still processing after 5 minutes is server', async () => {
+    answer(ok({ id: 'c1' }), ok({ status_code: 'IN_PROGRESS' }), ok({ status_code: 'ERROR', status: 'Error: Unsupported video format (2207026)' }));
+    const e = await ig().publish(igReq([vid('r/1.mp4')]), 'k1').catch((x) => x);
+    expect(e).toBeInstanceOf(ConnectorError);
+    expect(e.kind).toBe('unsupported');
+    expect(e.message).toContain('Unsupported video format (2207026)');
+    answers = [ok({ id: 'c1' }), ok({ status_code: 'EXPIRED' })];
+    expect(await kindOf(ig().publish(igReq([vid('r/1.mp4')]), 'k1'))).toBe('unsupported');
+
+    calls = [];
+    slept = [];
+    answers = [ok({ id: 'c1' }), ...Array.from({ length: 61 }, () => ok({ status_code: 'IN_PROGRESS' })), ok({ id: 'm1' })];
+    expect(await kindOf(ig().publish(igReq([vid('r/1.mp4')]), 'k1'))).toBe('server');
+    expect(slept.reduce((a, b) => a + b, 0)).toBe(5 * 60_000);
+    expect(calls).toHaveLength(62);
+    expect(calls.some((c) => c.path.endsWith('/media_publish'))).toBe(false);
+  });
+
+  it('refuses text only', async () => {
+    await expect(ig().publish(igReq(), 'k1')).rejects.toMatchObject({ kind: 'unsupported' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('only media_publish is the final call', async () => {
+    const transient = [fail({ code: 2, message: 'Service' }, 500), new TypeError('fetch failed'), timeout(), fail({ code: 1, message: 'Unknown' }), fail({ code: 100, message: 'x', is_transient: true })];
+    const carousel = igReq([img('r/1.png'), vid('r/2.mp4')]);
+    for (const a of transient) {
+      // Before media_publish: a container, a child, the child's status, the carousel container, the Reel's status.
+      for (const [media, before] of [
+        [[img('r/1.png')], []], [[vid('r/1.mp4')], []], [[vid('r/1.mp4')], [ok({ id: 'c1' })]],
+      ] as [PublishRequest['media'], Answer[]][]) {
+        answers = [...before, a];
+        expect(await kindOf(ig().publish(igReq(media), 'k1'))).toBe('server');
+      }
+      for (const n of [0, 1, 2, 3]) {
+        answers = [...[ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' })].slice(0, n), a];
+        expect(await kindOf(ig().publish(carousel, 'k1'))).toBe('server');
+      }
+      // media_publish itself, in every shape.
+      answers = [ok({ id: 'c1' }), a];
+      expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('timeout');
+      answers = [ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), a];
+      expect(await kindOf(ig().publish(igReq([vid('r/1.mp4')]), 'k1'))).toBe('timeout');
+      answers = [ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c3' }), a];
+      expect(await kindOf(ig().publish(carousel, 'k1'))).toBe('timeout');
+    }
+    // A 2xx from media_publish without an id may have posted: reconcile it, never record an undefined id.
+    answers = [ok({ id: 'c1' }), ok({})];
+    expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('timeout');
+    // A plain refusal there keeps its kind.
+    answers = [ok({ id: 'c1' }), fail({ code: 9007, message: 'Media ID is not available' })];
+    expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('unsupported');
+  });
+
+  it('a storage failure before any call is server', async () => {
+    vi.mocked(getObject).mockRejectedValueOnce(new Error('NoSuchKey'));
+    expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('server');
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('MetaConnector: Instagram reconcile', () => {
+  it('reconcile reads /<ig>/media captions', async () => {
+    answer(ok({ data: [
+      { id: 'm4', caption: 'Something else', permalink: 'https://www.instagram.com/p/4/' },
+      { id: 'm3', permalink: 'https://www.instagram.com/p/3/' }, // a post without a caption
+      { id: 'm5', caption: `${postText(req())} ​`, permalink: 'https://www.instagram.com/p/5/' },
+    ] }));
+    expect(await ig().reconcile('k1', igReq([img('r/1.png')]))).toEqual({ found: true, externalId: 'm5', url: 'https://www.instagram.com/p/5/' });
+    expect(calls[0]).toMatchObject({ path: `${V}/ig1/media`, method: 'GET', params: { fields: 'id,caption,permalink', limit: '25', access_token: TOKEN } });
+
+    answer(ok({ data: [{ id: 'm4', caption: 'Something else' }] }));
+    expect(await ig().reconcile('k1', igReq([img('r/1.png')]))).toEqual({ found: 'unknown' });
+    answer(fail({ code: 2, message: 'Service' }, 500));
+    expect(await ig().reconcile('k1', igReq([img('r/1.png')]))).toEqual({ found: 'unknown' });
   });
 });
 
