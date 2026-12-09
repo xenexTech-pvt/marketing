@@ -170,6 +170,16 @@ describe('publish API', () => {
     expect((await call('POST', `${p}/channels`, { platform: 'instagram', accountName: '@shop' })).status).toBe(409);
   });
 
+  it('a Meta channel that needs reconnecting is not marked connected by a PATCH: its login is dead', async () => {
+    const { p, channel } = await brandWithJob();
+    await t.adminQuery(`update channels set connector = 'meta', mode = 'api', external_id = 'page1', status = 'needs_reconnect' where id = $1`, [channel.id]);
+    const r = await call('PATCH', `${p}/channels/${channel.id}`, { status: 'connected' });
+    expect(r).toMatchObject({ status: 409, body: { error: { message: expect.stringMatching(/Facebook Login/) } } });
+    expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
+    expect((await call('PATCH', `${p}/channels/${channel.id}`, { status: 'disabled' })).body.status).toBe('disabled');
+    expect((await call('PATCH', `${p}/channels/${channel.id}`, { status: 'connected' })).body.status).toBe('connected'); // a disabled one may come back
+  });
+
   it('a summary survives a brand with an invalid timezone', async () => {
     const brand = await t.makeBrand();
     await t.adminQuery(`update brands set timezone = 'Mars/Olympus' where id = $1`, [brand]);

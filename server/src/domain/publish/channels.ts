@@ -93,6 +93,8 @@ export async function updateChannel(
   if (p.accountUrl !== undefined) v.accountUrl = p.accountUrl ? httpUrl(p.accountUrl, 'The account link') : null;
   if (p.status !== undefined) {
     if (p.status !== 'connected' && p.status !== 'disabled') throw new ValidationError('status is connected or disabled');
+    // Its login was refused: only a new one from Facebook Login makes it connected again.
+    if (p.status === 'connected' && c.connector === 'meta' && c.status === 'needs_reconnect') throw new ConflictError('This channel needs reconnecting: reconnect it through Facebook Login');
     v.status = p.status;
     if (p.status === 'connected') v.lastVerifiedAt = new Date();
   }
