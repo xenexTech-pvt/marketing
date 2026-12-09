@@ -38,7 +38,7 @@ export const routes = createRouter()
   .openapi(createRoute({
     method: 'post', path: `${P}/logins/{id}/channels`, tags,
     request: { params: BrandItemParams, body: { required: true, content: { 'application/json': { schema: C.MetaPick } } } },
-    responses: { 200: json(z.array(C.Channel), 'The channels made or reconnected'), 400: E, 404: E },
+    responses: { 200: json(z.array(C.Channel), 'The channels made or reconnected'), 400: E, 404: E, 409: E },
   }), async (c) => {
     const { brandId, id } = c.req.valid('param');
     return c.json((await withBrand(brandId, (tx) => addMetaChannels(tx, brandId, id, c.req.valid('json')))).map(toChannel), 200);
