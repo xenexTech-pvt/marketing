@@ -70,6 +70,7 @@ async function stub(page: Page, init: Partial<World> = {}) {
     w.calls.push(key);
     w.bodies[key] = req.postDataJSON?.() ?? null;
     const send = (data: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+    let r: RegExpMatchArray | null;
     const err = (status: number, code: string, message: string) => send({ error: { code, message } }, status);
     if (path === '/api/brands') return send([brand]);
     if (path === '/') return send(brand);
@@ -79,6 +80,14 @@ async function stub(page: Page, init: Partial<World> = {}) {
       const c = { id: 'ch-new', platform: w.bodies[key].platform, mode: 'manual', connector: 'manual', accountName: w.bodies[key].accountName, accountUrl: w.bodies[key].accountUrl ?? null, status: 'connected', lastVerifiedAt: null, createdAt: NOW };
       w.channels.push(c);
       return send(c, 201);
+    }
+    if (path === '/publish/meta/connect') return w.metaOff ? err(503, 'meta_unavailable', 'Meta is not set up') : send({ url: 'https://www.facebook.com/x' });
+    if ((r = path.match(/^\/publish\/meta\/logins\/([\w-]+)$/))) return w.login && !w.loginUsed ? send(w.login) : err(404, 'not_found', 'That login has ended');
+    if ((r = path.match(/^\/publish\/meta\/logins\/([\w-]+)\/channels$/))) {
+      if (w.pickError) return err(409, 'conflict', w.pickError);
+      w.loginUsed = true;
+      w.channels.push({ ...ig, id: 'ch-meta', accountName: 'Himal Shop', connector: 'meta', mode: 'api', accountUrl: null, lastVerifiedAt: null, createdAt: NOW });
+      return send(w.channels);
     }
     if (path === '/plan/settings') return send({ weekStarts: w.weekStarts ?? 0 });
     if (path === '/publish/capabilities') return send(caps);
@@ -94,7 +103,6 @@ async function stub(page: Page, init: Partial<World> = {}) {
     if (path === '/publish/jobs' && m === 'POST') {
       return w.bodies[key].channelId === 'ch-fb' ? err(409, 'conflict', 'The draft already has an active job on that channel.') : send(job('scheduled'), 201);
     }
-    let r: RegExpMatchArray | null;
     if ((r = path.match(/^\/publish\/jobs\/([\w-]+)$/))) return send({ timezone: TZ, job: w.detail.job, history: w.detail.history ?? [], package: w.detail.package ?? pkg() });
     if ((r = path.match(/^\/publish\/jobs\/([\w-]+)\/(confirm-manual|resolve-unknown|retry|cancel|reschedule)$/))) {
       const b = w.bodies[key];
@@ -405,6 +413,80 @@ test.describe('channels', () => {
     await stub(page, { channels: [] });
     await page.goto(`/app/b/${B}/publish/channels`);
     await expect(page.locator('[data-state="empty"]')).toContainText('No channels yet');
+  });
+});
+
+const LOGIN = {
+  pages: [
+    { pageId: 'p1', name: 'Himal Shop', link: null, facebook: { connected: false, replaces: null }, instagram: { id: 'i1', username: 'himalshop', connected: false, replaces: null } },
+    { pageId: 'p2', name: 'Himal Cafe', link: null, facebook: { connected: true, replaces: null }, instagram: null },
+    { pageId: 'p3', name: 'Acme Page', link: null, facebook: { connected: false, replaces: 'Acme Nepal' }, instagram: null },
+  ],
+};
+
+test.describe('meta channels', () => {
+  test('Connect Facebook and Instagram sends the browser to Meta', async ({ page }) => {
+    await stub(page);
+    await page.route('https://www.facebook.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Meta</h1>' }));
+    await page.goto(`/app/b/${B}/publish/channels`);
+    await page.getByRole('button', { name: 'Connect Facebook and Instagram' }).click();
+    await expect(page).toHaveURL('https://www.facebook.com/x');
+  });
+
+  test('a server without Meta says so', async ({ page }) => {
+    await stub(page, { metaOff: true });
+    await page.goto(`/app/b/${B}/publish/channels`);
+    await page.getByRole('button', { name: 'Connect Facebook and Instagram' }).click();
+    await expect(page.getByText('Meta is not set up on this server yet')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Connect Facebook and Instagram' })).toBeDisabled();
+  });
+
+  test('the picker adds the ticked accounts', async ({ page }) => {
+    const w = await stub(page, { login: LOGIN });
+    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
+    await expect(page.getByText('Replaces your hand-posted channel Acme Nepal: its scheduled posts will go out automatically.')).toBeVisible();
+    const add = page.getByRole('button', { name: 'Add channels' });
+    await expect(add).toBeDisabled();
+    await expect(page.getByRole('group', { name: 'Himal Cafe' }).getByLabel('Facebook Page')).toBeDisabled();
+    await page.getByRole('group', { name: 'Himal Shop' }).getByLabel('Facebook Page').check();
+    await page.getByRole('group', { name: 'Himal Shop' }).getByLabel('Instagram @himalshop').check();
+    await page.getByRole('group', { name: 'Acme Page' }).getByLabel('Facebook Page').check();
+    await add.click();
+    expect(w.bodies['POST /publish/meta/logins/L1/channels']).toEqual({ facebook: ['p1', 'p3'], instagram: ['i1'] });
+    await expect(page).toHaveURL(`/app/b/${B}/publish/channels`);
+    await expect(page.getByRole('list').filter({ hasText: 'Himal Shop' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add channels' })).toHaveCount(0);
+  });
+
+  test('a name clash on adding shows its message', async ({ page }) => {
+    await stub(page, { login: LOGIN, pickError: 'A channel named Himal Shop already exists.' });
+    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
+    await page.getByRole('group', { name: 'Himal Shop' }).getByLabel('Facebook Page').check();
+    await page.getByRole('button', { name: 'Add channels' }).click();
+    await expect(page.getByText('A channel named Himal Shop already exists.')).toBeVisible();
+  });
+
+  test('the picker says when Facebook gave no Pages', async ({ page }) => {
+    await stub(page, { login: { pages: [] } });
+    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
+    await expect(page.locator('[data-state="empty"]')).toContainText('Facebook shared no Pages');
+    await expect(page.getByRole('button', { name: 'Add channels' })).toHaveCount(0);
+  });
+
+  test('meta_error shows its reason', async ({ page }) => {
+    await stub(page);
+    await page.goto(`/app/b/${B}/publish/channels?meta_error=${encodeURIComponent('You cancelled the login')}`);
+    await expect(page.locator('[data-state="error"]')).toContainText('You cancelled the login');
+  });
+
+  test('a Meta channel that needs reconnecting starts the login', async ({ page }) => {
+    const w = await stub(page, { channels: [{ ...ig, connector: 'meta', mode: 'api', status: 'needs_reconnect', accountUrl: null, lastVerifiedAt: null, createdAt: NOW }] });
+    await page.route('https://www.facebook.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Meta</h1>' }));
+    await page.goto(`/app/b/${B}/publish/channels`);
+    await page.getByRole('button', { name: 'Reconnect' }).click();
+    await expect(page).toHaveURL('https://www.facebook.com/x');
+    expect(w.calls).toContain('POST /publish/meta/connect');
+    expect(w.calls).not.toContain('PATCH /publish/channels/ch-ig');
   });
 });
 

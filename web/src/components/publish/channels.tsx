@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
-import { api, unwrap, type Schemas } from '@/lib/api/client';
-import { PLATFORMS, useAct, useCapabilities, useChannels, type Platform } from './lib';
+import { ApiError, api, unwrap, type Schemas } from '@/lib/api/client';
+import { PLATFORMS, useAct, useCapabilities, useChannels, useMetaLogin, type Platform } from './lib';
 import { label } from '@/lib/labels';
 import { formatDateOnly } from '@/lib/time';
 
@@ -18,9 +19,12 @@ export function Channels() {
   const brandId = useBrandId()!;
   const channels = useChannels(brandId);
   const caps = useCapabilities(brandId);
+  const params = useSearchParams();
+  const login = params.get('meta');
+  const failure = params.get('meta_error');
   return (
     <>
-      <PageHeader title="Channels" description="The accounts you post to. Every channel is posted by hand for now: at the scheduled time you get the finished post and confirm it with its link." />
+      <PageHeader title="Channels" description="The accounts you post to. Facebook and Instagram can post automatically once connected; every other channel is posted by hand: at the scheduled time you get the finished post and confirm it with its link." />
       <div className="grid gap-10">
         <section aria-labelledby="ch-h" className="grid gap-3">
           <h2 id="ch-h" className="text-xl font-semibold">Your channels</h2>
@@ -31,6 +35,9 @@ export function Channels() {
               <StateBlock state="empty" title="No channels yet">Add the first account you post to, such as your Facebook page.</StateBlock>
             )}
           </Async>
+          {failure ? <StateBlock state="error" title="Facebook and Instagram were not connected">{failure}</StateBlock> : null}
+          {login ? <MetaPicker brandId={brandId} id={login} /> : null}
+          <MetaConnect brandId={brandId} />
           <AddForm brandId={brandId} />
         </section>
         <section aria-labelledby="cap-h" className="grid gap-3">
@@ -62,9 +69,84 @@ export function Channels() {
   );
 }
 
+/** Starts the Meta login: the server answers with Meta's dialog and the browser goes there. */
+function useMetaConnect(brandId: string) {
+  return useAct(brandId, () =>
+    unwrap(api.POST('/api/brands/{brandId}/publish/meta/connect', { params: { path: { brandId } } })).then(({ url }) => { window.location.assign(url); }),
+  );
+}
+
+const notSetUp = (e: Error | null) => e instanceof ApiError && e.code === 'meta_unavailable';
+
+function MetaConnect({ brandId }: { brandId: string }) {
+  const connect = useMetaConnect(brandId);
+  const off = notSetUp(connect.error);
+  return (
+    <div className="panel flex flex-wrap items-center gap-3 p-4">
+      <div className="grid min-w-0 gap-0.5">
+        <h3 className="font-semibold">Post automatically</h3>
+        <p className="text-sm text-muted">Connect your Facebook Pages and linked Instagram accounts so scheduled posts go out without you.</p>
+      </div>
+      <div className="ml-auto flex items-center gap-3">
+        {off ? <p role="alert" className="text-sm text-danger">Meta is not set up on this server yet.</p> : <MutationError error={connect.error} />}
+        <button type="button" className="btn btn-primary" disabled={connect.isPending || off} onClick={() => connect.mutate()}>{connect.isPending ? 'Opening Facebook…' : 'Connect Facebook and Instagram'}</button>
+      </div>
+    </div>
+  );
+}
+
+function MetaPicker({ brandId, id }: { brandId: string; id: string }) {
+  const login = useMetaLogin(brandId, id);
+  return (
+    <Async q={login} what="Facebook login">
+      {({ pages }) => pages.length ? <PickForm brandId={brandId} id={id} pages={pages} /> : (
+        <StateBlock state="empty" title="Facebook shared no Pages">Connect again and tick the Pages and Instagram accounts you want to post to.</StateBlock>
+      )}
+    </Async>
+  );
+}
+
+function PickForm({ brandId, id, pages }: { brandId: string; id: string; pages: Schemas['PublishMetaLogin']['pages'] }) {
+  const router = useRouter();
+  const path = usePathname();
+  const [fb, setFb] = useState<string[]>([]);
+  const [ig, setIg] = useState<string[]>([]);
+  const toggle = (set: typeof setFb, v: string) => set((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]));
+  const add = useAct(brandId, () =>
+    unwrap(api.POST('/api/brands/{brandId}/publish/meta/logins/{id}/channels', { params: { path: { brandId, id } }, body: { facebook: fb, instagram: ig } })).then(() => router.replace(path)),
+  );
+  const note = (replaces: string | null, connected: boolean) => connected ? 'Already connected.' : replaces ? `Replaces your hand-posted channel ${replaces}: its scheduled posts will go out automatically.` : null;
+  return (
+    <form className="panel grid gap-4 p-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }} aria-labelledby="pick-h">
+      <h3 id="pick-h" className="font-semibold">Choose what to post to</h3>
+      {pages.map((pg) => (
+        <fieldset key={pg.pageId} className="grid gap-2">
+          <legend className="font-medium">{pg.name}</legend>
+          <label className="flex items-center gap-2"><input type="checkbox" disabled={pg.facebook.connected} checked={fb.includes(pg.pageId)} onChange={() => toggle(setFb, pg.pageId)} />Facebook Page</label>
+          {note(pg.facebook.replaces, pg.facebook.connected) ? <p className="text-sm text-muted">{note(pg.facebook.replaces, pg.facebook.connected)}</p> : null}
+          {pg.instagram ? (
+            <>
+              <label className="flex items-center gap-2"><input type="checkbox" disabled={pg.instagram.connected} checked={ig.includes(pg.instagram.id)} onChange={() => toggle(setIg, pg.instagram!.id)} />Instagram @{pg.instagram.username}</label>
+              {note(pg.instagram.replaces, pg.instagram.connected) ? <p className="text-sm text-muted">{note(pg.instagram.replaces, pg.instagram.connected)}</p> : null}
+            </>
+          ) : null}
+        </fieldset>
+      ))}
+      <div className="flex items-center gap-3">
+        <button type="submit" className="btn btn-primary" disabled={add.isPending || !fb.length && !ig.length}>{add.isPending ? 'Adding…' : 'Add channels'}</button>
+        <MutationError error={add.error} />
+        <LiveStatus message={add.isSuccess ? 'Channels added.' : ''} />
+      </div>
+    </form>
+  );
+}
+
 function Row({ brandId, c }: { brandId: string; c: Channel }) {
   const set = useAct(brandId, (status: 'connected' | 'disabled') => unwrap(api.PATCH('/api/brands/{brandId}/publish/channels/{id}', { params: { path: { brandId, id: c.id } }, body: { status } })));
+  const connect = useMetaConnect(brandId);
   const s = CHANNEL_STATUS[c.status];
+  const reconnect = c.connector === 'meta' && c.status === 'needs_reconnect';
+  const pending = set.isPending || connect.isPending;
   return (
     <li className="panel flex flex-wrap items-center gap-x-4 gap-y-2 p-4">
       <div className="grid min-w-0 gap-0.5">
@@ -75,12 +157,12 @@ function Row({ brandId, c }: { brandId: string; c: Channel }) {
       <div className="ml-auto flex items-center gap-3">
         <StatusBadge status={s.badge} label={s.label} />
         {c.status === 'connected' ? (
-          <button type="button" className="btn btn-secondary" disabled={set.isPending} onClick={() => set.mutate('disabled')}>Disable</button>
+          <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => set.mutate('disabled')}>Disable</button>
         ) : (
-          <button type="button" className="btn btn-secondary" disabled={set.isPending} onClick={() => set.mutate('connected')}>{c.status === 'disabled' ? 'Enable' : 'Reconnect'}</button>
+          <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => (reconnect ? connect.mutate() : set.mutate('connected'))}>{c.status === 'disabled' ? 'Enable' : 'Reconnect'}</button>
         )}
       </div>
-      <MutationError error={set.error} />
+      <MutationError error={set.error ?? connect.error} />
       <LiveStatus message={set.isSuccess ? 'Channel updated.' : ''} />
     </li>
   );
