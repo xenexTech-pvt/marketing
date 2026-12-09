@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
-import { ApiError, api, unwrap, type Schemas } from '@/lib/api/client';
+import { ApiError, api, hasStatus, unwrap, type Schemas } from '@/lib/api/client';
 import { PLATFORMS, useAct, useCapabilities, useChannels, useMetaLogin, type Platform } from './lib';
 import { label } from '@/lib/labels';
 import { formatDateOnly } from '@/lib/time';
@@ -22,6 +22,7 @@ export function Channels() {
   const params = useSearchParams();
   const login = params.get('meta');
   const failure = params.get('meta_error');
+  const [added, setAdded] = useState(false); // announced here: the picker is gone once the URL is cleared
   return (
     <>
       <PageHeader title="Channels" description="The accounts you post to. Facebook and Instagram can post automatically once connected; every other channel is posted by hand: at the scheduled time you get the finished post and confirm it with its link." />
@@ -36,7 +37,8 @@ export function Channels() {
             )}
           </Async>
           {failure ? <StateBlock state="error" title="Facebook and Instagram were not connected">{failure}</StateBlock> : null}
-          {login ? <MetaPicker brandId={brandId} id={login} /> : null}
+          {login ? <MetaPicker brandId={brandId} id={login} onAdded={() => setAdded(true)} /> : null}
+          <LiveStatus message={added ? 'Channels added.' : ''} />
           <MetaConnect brandId={brandId} />
           <AddForm brandId={brandId} />
         </section>
@@ -95,13 +97,15 @@ function MetaConnect({ brandId }: { brandId: string }) {
   );
 }
 
-function MetaPicker({ brandId, id }: { brandId: string; id: string }) {
+function MetaPicker({ brandId, id, onAdded }: { brandId: string; id: string; onAdded: () => void }) {
   // Once added the login is used up: stop the query so the refresh after the write cannot refetch it into a 404.
   const [used, setUsed] = useState(false);
   const login = useMetaLogin(brandId, id, !used);
+  if (login.data === undefined && hasStatus(login.error, 404))
+    return <StateBlock state="empty" title="This Facebook login has ended">It was already used, or 15 minutes passed. Connect again to add your Pages.</StateBlock>;
   return (
     <Async q={login} what="Facebook login">
-      {({ pages }) => pages.length ? <PickForm brandId={brandId} id={id} pages={pages} onDone={() => setUsed(true)} /> : (
+      {({ pages }) => pages.length ? <PickForm brandId={brandId} id={id} pages={pages} onDone={() => { setUsed(true); onAdded(); }} /> : (
         <StateBlock state="empty" title="Facebook shared no Pages">Connect again and tick the Pages and Instagram accounts you want to post to.</StateBlock>
       )}
     </Async>
@@ -113,6 +117,8 @@ function PickForm({ brandId, id, pages, onDone }: { brandId: string; id: string;
   const path = usePathname();
   const [fb, setFb] = useState<string[]>([]);
   const [ig, setIg] = useState<string[]>([]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []); // the picker opens on the way back from Facebook: take the reader to it
   const toggle = (set: typeof setFb, v: string) => set((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]));
   const add = useAct(brandId, () =>
     unwrap(api.POST('/api/brands/{brandId}/publish/meta/logins/{id}/channels', { params: { path: { brandId, id } }, body: { facebook: fb, instagram: ig } })).then(() => {
@@ -123,7 +129,7 @@ function PickForm({ brandId, id, pages, onDone }: { brandId: string; id: string;
   const note = (replaces: string | null, connected: boolean) => connected ? 'Already connected.' : replaces ? `Replaces your hand-posted channel ${replaces}: its scheduled posts will go out automatically.` : null;
   return (
     <form className="panel grid gap-4 p-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }} aria-labelledby="pick-h">
-      <h3 id="pick-h" className="font-semibold">Choose what to post to</h3>
+      <h3 id="pick-h" ref={heading} tabIndex={-1} className="font-semibold">Choose what to post to</h3>
       {pages.map((pg) => (
         <fieldset key={pg.pageId} className="grid gap-2">
           <legend className="font-medium">{pg.name}</legend>
@@ -140,7 +146,6 @@ function PickForm({ brandId, id, pages, onDone }: { brandId: string; id: string;
       <div className="flex items-center gap-3">
         <button type="submit" className="btn btn-primary" disabled={add.isPending || !fb.length && !ig.length}>{add.isPending ? 'Adding…' : 'Add channels'}</button>
         <MutationError error={add.error} />
-        <LiveStatus message={add.isSuccess ? 'Channels added.' : ''} />
       </div>
     </form>
   );

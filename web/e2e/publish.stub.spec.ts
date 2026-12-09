@@ -444,6 +444,7 @@ test.describe('meta channels', () => {
   test('the picker adds the ticked accounts', async ({ page }) => {
     const w = await stub(page, { login: LOGIN });
     await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
+    await expect(page.getByRole('heading', { name: 'Choose what to post to' })).toBeFocused();
     await expect(page.getByText('Replaces your hand-posted channel Acme Nepal: its scheduled posts will go out automatically.')).toBeVisible();
     const add = page.getByRole('button', { name: 'Add channels' });
     await expect(add).toBeDisabled();
@@ -452,12 +453,20 @@ test.describe('meta channels', () => {
     await page.getByRole('group', { name: 'Himal Shop' }).getByLabel('Instagram @himalshop').check();
     await page.getByRole('group', { name: 'Acme Page' }).getByLabel('Facebook Page').check();
     await add.click();
-    expect(w.bodies['POST /publish/meta/logins/L1/channels']).toEqual({ facebook: ['p1', 'p3'], instagram: ['i1'] });
     await expect(page).toHaveURL(`/app/b/${B}/publish/channels`);
+    expect(w.bodies['POST /publish/meta/logins/L1/channels']).toEqual({ facebook: ['p1', 'p3'], instagram: ['i1'] });
+    await expect(page.getByRole('status').filter({ hasText: 'Channels added.' })).toHaveCount(1); // still there once the picker is gone
     await expect(page.getByRole('list').filter({ hasText: 'Himal Shop' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add channels' })).toHaveCount(0);
     await expect(page.getByText('could not be found')).toHaveCount(0);
     expect(w.calls.filter((c) => c === 'GET /publish/meta/logins/L1')).toHaveLength(1);
+  });
+
+  test('a login that was used or has expired says to connect again', async ({ page }) => {
+    await stub(page, { login: LOGIN, loginUsed: true });
+    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
+    await expect(page.getByText('This Facebook login has ended')).toBeVisible();
+    await expect(page.getByText('could not be found')).toHaveCount(0);
   });
 
   test('a name clash on adding shows its message', async ({ page }) => {
