@@ -27,6 +27,12 @@ export async function jpegFor(key: string): Promise<string> {
   return jpg;
 }
 
+/** The id Meta answered. A 2xx without one: timeout on the call that makes the post (it may have posted), server before it. */
+function idIn(body: { id?: unknown }, call: string, final = false): string {
+  if (typeof body?.id === 'string') return body.id;
+  throw new ConnectorError(final ? 'timeout' : 'server', `Meta answered without an id (POST ${call})`);
+}
+
 /** A storage or conversion failure before any Graph call: logged with its cause (no token is in play), then server. */
 function storageFailed(e: unknown, why: string): ConnectorError {
   logger.warn({ cause: e instanceof Error ? e.message : String(e) }, `meta: ${why}`);
@@ -57,15 +63,15 @@ export class MetaConnector implements Connector {
       graph(`${page}/${path}`, { token, method: 'POST', params, final, host });
 
     let id: string;
-    if (!urls.length) id = (await post('feed', { message }, true)).id;
-    else if (req.media[0]!.kind === 'video') id = (await post('videos', { file_url: urls[0]!, description: message }, true, 'graph-video')).id;
+    if (!urls.length) id = idIn(await post('feed', { message }, true), 'feed', true);
+    else if (req.media[0]!.kind === 'video') id = idIn(await post('videos', { file_url: urls[0]!, description: message }, true, 'graph-video'), 'videos', true);
     else if (urls.length === 1) {
       const photo = await post('photos', { url: urls[0]!, caption: message }, true);
-      id = photo.post_id ?? photo.id;
+      id = typeof photo.post_id === 'string' ? photo.post_id : idIn(photo, 'photos', true);
     } else {
       const params: Record<string, string> = { message };
-      for (const [i, url] of urls.entries()) params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: (await post('photos', { url, published: 'false' })).id });
-      id = (await post('feed', params, true)).id;
+      for (const [i, url] of urls.entries()) params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: idIn(await post('photos', { url, published: 'false' }), 'photos') });
+      id = idIn(await post('feed', params, true), 'feed', true);
     }
     // The post is made: a failed link lookup must not fail the send, or it would be sent again.
     const link = await graph(id, { token, params: { fields: 'permalink_url' } }).catch(() => null);
@@ -80,7 +86,7 @@ export class MetaConnector implements Connector {
     const urls = await Promise.all(req.media.map(async (m) => presignDownload(m.kind === 'image' ? await jpegFor(m.key) : m.key))).catch((e) => {
       throw storageFailed(e, 'Could not prepare the media links for Instagram');
     });
-    const container = async (params: Record<string, string>): Promise<string> => (await graph(`${ig}/media`, { token, method: 'POST', params })).id;
+    const container = async (params: Record<string, string>): Promise<string> => idIn(await graph(`${ig}/media`, { token, method: 'POST', params }), 'media');
 
     const deadline = Date.now() + 5 * 60_000; // one processing budget for the whole send, however many videos
     let creation: string;
@@ -94,8 +100,7 @@ export class MetaConnector implements Connector {
       for (const [i, m] of req.media.entries()) if (m.kind === 'video') await this.processed(children[i]!, deadline);
       creation = await container({ media_type: 'CAROUSEL', children: children.join(','), caption });
     }
-    const { id } = await graph(`${ig}/media_publish`, { token, method: 'POST', params: { creation_id: creation }, final: true });
-    if (typeof id !== 'string') throw new ConnectorError('timeout', 'Meta answered without the post id (POST media_publish)');
+    const id = idIn(await graph(`${ig}/media_publish`, { token, method: 'POST', params: { creation_id: creation }, final: true }), 'media_publish', true);
     // The post is made: a failed link lookup must not fail the send, or it would be sent again.
     const link = await graph(id, { token, params: { fields: 'permalink' } }).catch(() => null);
     return { status: 'published', externalId: id, url: instagramLink(link?.permalink) };

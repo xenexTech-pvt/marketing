@@ -165,6 +165,18 @@ describe('MetaConnector: Facebook errors', () => {
     }
   });
 
+  it('a 2xx without an id is a timeout on the call that makes the post, and server on an unpublished photo', async () => {
+    for (const media of [[], [img('r/1.png')], [vid('r/1.mp4')]]) {
+      answers = [ok({})];
+      expect(await kindOf(fb().publish(req(media), 'k1')), JSON.stringify(media)).toBe('timeout');
+    }
+    answers = [ok({ id: 'm1' }), ok({ id: 'm2' }), ok({ id: 'm3' }), ok({})];
+    expect(await kindOf(fb().publish(three(), 'k1'))).toBe('timeout');
+    answers = [ok({ id: 'm1' }), ok({})];
+    expect(await kindOf(fb().publish(three(), 'k1'))).toBe('server');
+    expect(calls.some((c) => c.path.endsWith('/undefined') || c.path.endsWith('/feed') && c.params['attached_media[1]'] === '{}')).toBe(false);
+  });
+
   it('a plain refusal on the last call stays unsupported', async () => {
     answer(ok({ id: 'm1' }), ok({ id: 'm2' }), ok({ id: 'm3' }), fail({ code: 100, message: 'Invalid parameter' }));
     const e = await fb().publish(three(), 'k1').catch((x) => x);
@@ -339,6 +351,18 @@ describe('MetaConnector: Instagram publish', () => {
     // A plain refusal there keeps its kind.
     answers = [ok({ id: 'c1' }), fail({ code: 9007, message: 'Media ID is not available' })];
     expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('unsupported');
+  });
+
+  it('a container answer without an id is server, and nothing is published', async () => {
+    const carousel = igReq([img('r/1.png'), vid('r/2.mp4')]);
+    for (const [r, a] of [
+      [igReq([img('r/1.png')]), [ok({})]], [igReq([vid('r/1.mp4')]), [ok({})]], [carousel, [ok({ id: 'c1' }), ok({ id: 7 })]],
+      [carousel, [ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' }), ok({})]],
+    ] as [PublishRequest, Answer[]][]) {
+      answers = a;
+      expect(await kindOf(ig().publish(r, 'k1'))).toBe('server');
+    }
+    expect(calls.some((c) => c.path.endsWith('/media_publish'))).toBe(false);
   });
 
   it('a storage failure before any call is server, and its cause is logged', async () => {
