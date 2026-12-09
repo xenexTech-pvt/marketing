@@ -9283,7 +9283,7 @@ export interface components {
             id: string;
             platform: components["schemas"]["PublishPlatform"];
             /**
-             * @description manual: the owner posts by hand at the scheduled time. Every channel is manual this sprint.
+             * @description manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account).
              * @enum {string}
              */
             mode: "manual" | "api";

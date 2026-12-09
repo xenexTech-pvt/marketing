@@ -23,7 +23,7 @@ export const ChannelStatus = z.enum(channelStatuses).openapi('PublishChannelStat
 export const Channel = z
   .object({
     id: z.string(), platform: Platform,
-    mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. Every channel is manual this sprint.' }),
+    mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account).' }),
     connector: z.enum(['manual', 'mock', 'meta']),
     accountName: z.string(), accountUrl: z.string().nullable(), status: ChannelStatus,
     lastVerifiedAt: iso.nullable(), createdAt: iso,

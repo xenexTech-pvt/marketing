@@ -94,7 +94,7 @@ export const channelSecrets = pgTable(
   () => [...brandPolicies('channel_secrets')],
 );
 
-/** One Facebook Login attempt: the nonce rides in the OAuth state, sealed holds the user token once authorized. */
+/** One Facebook Login attempt: the nonce rides in the OAuth state, sealed holds the granted Pages and their tokens once authorized. */
 export const metaLogins = pgTable(
   'meta_logins',
   {
