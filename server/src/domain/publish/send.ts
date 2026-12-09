@@ -227,14 +227,20 @@ async function reconcileLoop(brandId: string, jobId: string, token: string, key:
  * opened here and goes no further than the connector. A removed channel or draft: unknown.
  */
 async function lookFor(brandId: string, jobId: string, key: string, deps: SendDeps): Promise<Reconciled> {
-  const r = deps.reads ?? (await reads());
-  const ask = await withBrand(brandId, async (tx) => {
-    const job = await getJob(tx, brandId, jobId);
-    const channel = await findChannel(tx, brandId, job.channelId);
-    const draft = await draftOf(r, tx, brandId, job.draftId, await approvedFacts(tx, brandId));
-    if (!channel || !draft) return null;
-    return { connector: connectorFor(channel, await openChannelSecret(tx, brandId, channel.id), deps.connector), req: requestFor(draft, channel) };
-  });
+  let ask: { connector: Connector; req: PublishRequest } | null;
+  try {
+    const r = deps.reads ?? (await reads());
+    ask = await withBrand(brandId, async (tx) => {
+      const job = await getJob(tx, brandId, jobId);
+      const channel = await findChannel(tx, brandId, job.channelId);
+      const draft = await draftOf(r, tx, brandId, job.draftId, await approvedFacts(tx, brandId));
+      if (!channel || !draft) return null;
+      return { connector: connectorFor(channel, await openChannelSecret(tx, brandId, channel.id), deps.connector), req: requestFor(draft, channel) };
+    });
+  } catch (err) {
+    logger.warn({ err, brandId, jobId }, 'publish: the reconcile lookup failed; the job stays unknown');
+    return { found: 'unknown' };
+  }
   return ask ? ask.connector.reconcile(key, ask.req) : { found: 'unknown' };
 }
 

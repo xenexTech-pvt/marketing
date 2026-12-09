@@ -6,6 +6,7 @@ import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.
 import { config } from '../../config.ts';
 import { publishChannels } from '../../db/schema/publish.ts';
 import { withBrand } from '../../db/tenant.ts';
+import { logger } from '../../log.ts';
 import { publishTick, startSend } from '../../workflows/publish-run.ts';
 import { saveChannelSecret } from './channel-secrets.ts';
 import { createChannel, updateChannel } from './channels.ts';
@@ -454,6 +455,22 @@ describe('a Meta channel', () => {
     const { brand, channel, job } = await meta(false);
     expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect/) });
     expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
+  });
+
+  it('a reconcile whose lookup fails answers unknown, logs why each time and never asks the connector', async () => {
+    const { brand, channel, job } = await meta();
+    await t.adminQuery(`update channel_secrets set sealed = 'v1.AAAA.AAAA.AAAA' where channel_id = $1`, [channel.id]); // no longer opens
+    await t.adminQuery(`update publish_jobs set state = 'unknown', attempts = 1, workflow_id = 'dead' where id = $1`, [job.id]);
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      const done = await reconcileJob(brand, job.id, { reads: fake.reads, connector: mock, now: () => min(20), sleep: async (s) => void slept.push(s) });
+      expect(done).toMatchObject({ state: 'unknown' });
+      expect(slept).toEqual([60, 300, 900]);
+      expect(mock.reconciles).toEqual([]);
+      expect(warn.mock.calls.filter(([o]) => (o as { jobId?: string }).jobId === job.id)).toHaveLength(3); // once per lookup
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('no step output carries the token', async () => {
