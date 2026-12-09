@@ -24,7 +24,7 @@ export const Channel = z
   .object({
     id: z.string(), platform: Platform,
     mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. Every channel is manual this sprint.' }),
-    connector: z.enum(['manual', 'mock']),
+    connector: z.enum(['manual', 'mock', 'meta']),
     accountName: z.string(), accountUrl: z.string().nullable(), status: ChannelStatus,
     lastVerifiedAt: iso.nullable(), createdAt: iso,
   })

@@ -9069,7 +9069,7 @@ export interface components {
              */
             mode: "manual" | "api";
             /** @enum {string} */
-            connector: "manual" | "mock";
+            connector: "manual" | "mock" | "meta";
             accountName: string;
             accountUrl: string | null;
             status: components["schemas"]["PublishChannelStatus"];

@@ -17,14 +17,20 @@ export const publishChannels = pgTable(
     ...brandColumns,
     platform: text('platform', { enum: platforms }).notNull(),
     mode: text('mode', { enum: ['manual', 'api'] }).notNull().default('manual'),
-    connector: text('connector', { enum: ['manual', 'mock'] }).notNull().default('manual'),
+    connector: text('connector', { enum: ['manual', 'mock', 'meta'] }).notNull().default('manual'),
     accountName: text('account_name').notNull(),
     accountUrl: text('account_url'),
+    /** The platform's own id for the account (a Page or Instagram id); finds the channel again after a rename. */
+    externalId: text('external_id'),
     status: text('status', { enum: channelStatuses }).notNull().default('connected'),
     lastVerifiedAt: timestamptz('last_verified_at'),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex('channels_account').on(t.brandId, t.platform, t.accountName), ...brandPolicies('channels')],
+  (t) => [
+    uniqueIndex('channels_account').on(t.brandId, t.platform, t.accountName),
+    uniqueIndex('channels_external').on(t.brandId, t.platform, t.externalId).where(sql`external_id is not null`),
+    ...brandPolicies('channels'),
+  ],
 );
 
 export const publishJobs = pgTable(
@@ -74,4 +80,31 @@ export const publishSettings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('publish_settings_brand').on(t.brandId), ...brandPolicies('publish_settings')],
+);
+
+/** Sealed (encrypted) Page token for an API channel; never returned by the API. */
+export const channelSecrets = pgTable(
+  'channel_secrets',
+  {
+    channelId: uuid('channel_id').primaryKey().references(() => publishChannels.id, { onDelete: 'cascade' }),
+    ...brandColumns,
+    sealed: text('sealed').notNull(),
+    updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+  },
+  () => [...brandPolicies('channel_secrets')],
+);
+
+/** One Facebook Login attempt: the nonce rides in the OAuth state, sealed holds the user token once authorized. */
+export const metaLogins = pgTable(
+  'meta_logins',
+  {
+    id: id(),
+    ...brandColumns,
+    nonce: text('nonce').notNull().unique(),
+    status: text('status', { enum: ['pending', 'authorized', 'used'] }).notNull().default('pending'),
+    expiresAt: timestamptz('expires_at').notNull(),
+    sealed: text('sealed'),
+    createdAt: createdAt(),
+  },
+  () => [...brandPolicies('meta_logins')],
 );
