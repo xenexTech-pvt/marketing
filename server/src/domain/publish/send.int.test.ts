@@ -63,6 +63,11 @@ const sendInWorkflow = DBOS.registerWorkflow(
   async (brand: string, id: string) => void (await sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(1), sleep: async () => {} })),
   { name: 'testSendWithDeps' },
 );
+/** A send through the real connector the channel gets (Meta, with testGraph), inside a workflow. */
+const sendMetaInWorkflow = DBOS.registerWorkflow(
+  async (brand: string, id: string) => void (await sendJob(brand, id, { reads: fake.reads, now: () => min(1), sleep: async () => {} })),
+  { name: 'testSendThroughMeta' },
+);
 
 describe('sending a job', () => {
   it("a manual channel's due job waits for the owner and the connector is never called", async () => {
@@ -467,12 +472,13 @@ describe('a Meta channel', () => {
   }
   /** Meta's Graph API as a test needs it: answer() gives each call's answer; graphCalls records them. */
   let graphCalls: { method: string; path: string }[] = [];
-  function fakeGraph(answer: (method: string, path: string) => { status: number; body: unknown }) {
+  function fakeGraph(answer: (method: string, path: string, params: URLSearchParams) => { status: number; body: unknown }) {
     graphCalls = [];
     testGraph.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      const c = { method: init?.method ?? 'GET', path: new URL(String(input)).pathname.replace(/^\/v[\d.]+\//, '') };
+      const url = new URL(String(input));
+      const c = { method: init?.method ?? 'GET', path: url.pathname.replace(/^\/v[\d.]+\//, '') };
       graphCalls.push(c);
-      const a = answer(c.method, c.path);
+      const a = answer(c.method, c.path, new URLSearchParams(init?.body ? String(init.body) : url.search));
       return new Response(JSON.stringify(a.body), { status: a.status });
     }) as typeof fetch;
   }
@@ -515,6 +521,27 @@ describe('a Meta channel', () => {
     }
     expect(JSON.stringify(await t.adminQuery(`select * from publish_jobs where id = $1`, [job.id]))).not.toContain(TOKEN);
     expect(JSON.stringify(await t.adminQuery(`select * from audit_events where object_id = $1`, [job.id]))).not.toContain(TOKEN);
+  });
+
+  it('a 5xx on the feed call is a timeout; the reconcile finds the post on the Page, publishes it with its id and link, and no step output carries the token', async () => {
+    const { brand, job } = await meta();
+    let sent = '';
+    fakeGraph((method, path, params) => {
+      if (method === 'POST' && path === 'page-1/feed') {
+        sent = params.get('message')!;
+        return { status: 500, body: { error: { code: 2, message: `Service temporarily unavailable (${TOKEN})` } } };
+      }
+      if (method === 'GET' && path === 'page-1/published_posts')
+        return { status: 200, body: { data: [{ id: 'page-1_41', message: 'Something else' }, { id: 'page-1_42', message: sent, permalink_url: 'https://www.facebook.com/acme/posts/42' }] } };
+      return { status: 400, body: { error: { code: 100, message: `unexpected ${method} ${path}` } } };
+    });
+    const h = await DBOS.startWorkflow(sendMetaInWorkflow)(brand, job.id);
+    await h.getResult();
+    expect(await read(brand, job.id)).toMatchObject({ state: 'published', externalId: 'page-1_42', externalUrl: 'https://www.facebook.com/acme/posts/42', attempts: 1 });
+    expect(graphCalls).toEqual([{ method: 'POST', path: 'page-1/feed' }, { method: 'GET', path: 'page-1/published_posts' }]);
+    const outputs = await t.adminQuery(`select function_name, output, error from dbos.operation_outputs where workflow_uuid = $1`, [h.workflowID]);
+    expect(outputs.map((o) => o.function_name)).toEqual(expect.arrayContaining(['send', 'reconcile:0', 'apply:reconcile:0']));
+    expect(JSON.stringify(outputs)).not.toContain(TOKEN);
   });
 
   it('with no login blocks the job, marks the channel for reconnecting and sends nothing', async () => {
