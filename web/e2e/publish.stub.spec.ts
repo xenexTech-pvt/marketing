@@ -456,6 +456,8 @@ test.describe('meta channels', () => {
     await expect(page).toHaveURL(`/app/b/${B}/publish/channels`);
     await expect(page.getByRole('list').filter({ hasText: 'Himal Shop' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add channels' })).toHaveCount(0);
+    await expect(page.getByText('could not be found')).toHaveCount(0);
+    expect(w.calls.filter((c) => c === 'GET /publish/meta/logins/L1')).toHaveLength(1);
   });
 
   test('a name clash on adding shows its message', async ({ page }) => {

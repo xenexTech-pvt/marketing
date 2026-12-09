@@ -96,24 +96,29 @@ function MetaConnect({ brandId }: { brandId: string }) {
 }
 
 function MetaPicker({ brandId, id }: { brandId: string; id: string }) {
-  const login = useMetaLogin(brandId, id);
+  // Once added the login is used up: stop the query so the refresh after the write cannot refetch it into a 404.
+  const [used, setUsed] = useState(false);
+  const login = useMetaLogin(brandId, id, !used);
   return (
     <Async q={login} what="Facebook login">
-      {({ pages }) => pages.length ? <PickForm brandId={brandId} id={id} pages={pages} /> : (
+      {({ pages }) => pages.length ? <PickForm brandId={brandId} id={id} pages={pages} onDone={() => setUsed(true)} /> : (
         <StateBlock state="empty" title="Facebook shared no Pages">Connect again and tick the Pages and Instagram accounts you want to post to.</StateBlock>
       )}
     </Async>
   );
 }
 
-function PickForm({ brandId, id, pages }: { brandId: string; id: string; pages: Schemas['PublishMetaLogin']['pages'] }) {
+function PickForm({ brandId, id, pages, onDone }: { brandId: string; id: string; pages: Schemas['PublishMetaLogin']['pages']; onDone: () => void }) {
   const router = useRouter();
   const path = usePathname();
   const [fb, setFb] = useState<string[]>([]);
   const [ig, setIg] = useState<string[]>([]);
   const toggle = (set: typeof setFb, v: string) => set((l) => (l.includes(v) ? l.filter((x) => x !== v) : [...l, v]));
   const add = useAct(brandId, () =>
-    unwrap(api.POST('/api/brands/{brandId}/publish/meta/logins/{id}/channels', { params: { path: { brandId, id } }, body: { facebook: fb, instagram: ig } })).then(() => router.replace(path)),
+    unwrap(api.POST('/api/brands/{brandId}/publish/meta/logins/{id}/channels', { params: { path: { brandId, id } }, body: { facebook: fb, instagram: ig } })).then(() => {
+      onDone();
+      router.replace(path);
+    }),
   );
   const note = (replaces: string | null, connected: boolean) => connected ? 'Already connected.' : replaces ? `Replaces your hand-posted channel ${replaces}: its scheduled posts will go out automatically.` : null;
   return (

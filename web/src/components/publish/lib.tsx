@@ -20,11 +20,12 @@ export const useChannels = (b: string) =>
   useQuery({ queryKey: [...root(b), 'channels'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/channels', { params: p(b) })) });
 
 /** A finished Facebook login: 404 once its channels were added or it expired. */
-export const useMetaLogin = (b: string, id: string) =>
+export const useMetaLogin = (b: string, id: string, enabled = true) =>
   useQuery({
     queryKey: [...root(b), 'meta-login', id],
     queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/meta/logins/{id}', { params: { path: { brandId: b, id } } })),
     retry: false,
+    enabled,
   });
 
 export const useCapabilities = (b: string) =>
