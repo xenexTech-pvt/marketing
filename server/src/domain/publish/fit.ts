@@ -26,10 +26,15 @@ export const captionLength = (d: DraftForPublish) => Math.max(0, ...copiesOf(d.c
 
 export const isVideo = (r: Render) => r.type === 'video' || /\.(mp4|webm|mov)$/i.test(r.key);
 
+/** Shapes a platform takes only for a video, preferred for one: Instagram's feed refuses 9:16 images, Reels are 9:16. */
+const VIDEO_ONLY: Record<string, string[]> = { instagram: ['9:16'] };
+
 /** The renders posted on the platform: those in the first accepted shape the draft has; for a video, the video alone. */
 export function mediaFor(d: DraftForPublish, platform: string): { ratio: string | null; items: Render[] } {
   const ratios = isPlatform(platform) ? CAPABILITIES[platform].ratios : [];
-  const ratio = ratios.find((r) => d.renders.some((x) => x.ratio === r)) ?? null;
+  const videoOnly = VIDEO_ONLY[platform] ?? [];
+  const order = [...videoOnly, ...ratios.filter((r) => !videoOnly.includes(r))];
+  const ratio = order.find((r) => d.renders.some((x) => x.ratio === r && (!videoOnly.includes(r) || isVideo(x)))) ?? null;
   const all = d.renders.filter((r) => r.ratio === ratio).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   return { ratio, items: all.some(isVideo) ? all.filter(isVideo) : all };
 }
@@ -46,7 +51,11 @@ export function fits(i: { draft: DraftForPublish; captionLength: number; platfor
   if (draft.renders.length === 0 && MEDIA_ONLY.includes(platform)) return { ok: false, reason: `${platform} needs an image or a video and this post is text only; choose another channel` };
   if (draft.renders.length === 0) return draft.kind === 'post' ? { ok: true } : { ok: false, reason: 'The draft has no rendered image' };
   const m = mediaFor(draft, platform);
-  if (!m.ratio) return { ok: false, reason: `No image in a shape ${platform} accepts (${cap.ratios.join(', ')})` };
+  if (!m.ratio) {
+    const videoOnly = VIDEO_ONLY[platform] ?? [];
+    const shapes = cap.ratios.filter((r) => !videoOnly.includes(r)).join(', ') + (videoOnly.length ? `; ${videoOnly.join(', ')} only for a video` : '');
+    return { ok: false, reason: `No image in a shape ${platform} accepts (${shapes})` };
+  }
   if (m.items.length > cap.maxMedia) return { ok: false, reason: `${m.items.length} images; ${platform} takes at most ${cap.maxMedia}` };
   return { ok: true };
 }

@@ -189,7 +189,7 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
           return { req, connector: connectorFor(channel, await openChannelSecret(tx, brandId, job.channelId), deps.connector) };
         });
       } catch (e) {
-        if (e instanceof ConnectorError) return { type: 'error', kind: e.kind }; // the channel has no login; nothing was sent
+        if (e instanceof ConnectorError) return { type: 'error', kind: e.kind, message: e.message }; // no usable login, our own words; nothing was sent
         logger.error({ err: e, brandId, jobId }, 'publish: the check before sending failed');
         return { type: 'error', kind: 'server' }; // nothing was sent
       }
@@ -200,7 +200,8 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
       } catch (e) {
         // Anything but a typed answer may have reached the platform: treat it as a timeout and reconcile.
         if (e instanceof ConnectorError) {
-          const message = gated.connector.redactLogs?.(e.message) ?? e.message; // the token never gets past here
+          // The token never gets past here; Meta's text is cut to 500 characters before it is logged, shown or stored.
+          const message = [...(gated.connector.redactLogs?.(e.message) ?? e.message)].slice(0, 500).join('');
           logger.warn({ brandId, jobId, kind: e.kind, message }, 'publish: the platform did not take the post');
           return { type: 'error', kind: e.kind, retryAfterSeconds: e.retryAfterSeconds, message };
         }

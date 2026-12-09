@@ -17,7 +17,7 @@ import { ConnectorError, type PublishRequest } from './types.ts';
 const TOKEN = 'EAAtoken-secret-123';
 const V = `/${GRAPH_VERSION}`;
 
-type Answer = { status: number; body: unknown } | Error;
+type Answer = { status: number; body: unknown; headers?: Record<string, string> } | Error;
 type Call = { host: string; path: string; method: string; params: Record<string, string>; signal: unknown };
 let calls: Call[];
 let answers: Answer[];
@@ -47,7 +47,7 @@ beforeEach(async () => {
     calls.push({ host: url.host, path: url.pathname, method: init?.method ?? 'GET', params, signal: init?.signal });
     const next = answers.shift() ?? { status: 500, body: {} };
     if (next instanceof Error) throw next;
-    return new Response(JSON.stringify(next.body), { status: next.status });
+    return new Response(JSON.stringify(next.body), { status: next.status, headers: next.headers });
   }) as typeof fetch;
 });
 afterEach(() => {
@@ -103,12 +103,23 @@ describe('MetaConnector: Facebook publish', () => {
 
   it('posts one video to graph-video', async () => {
     answer(ok({ id: 'v1' }), ok({ permalink_url: '/acme/videos/v1/' }));
-    expect(await fb().publish(req([vid('r/1.mp4')]), 'k1')).toEqual({ status: 'published', externalId: 'v1', url: 'https://www.facebook.com/acme/videos/v1/' });
+    // The post id, as published_posts (and so reconcile) answers it, not the video's own id.
+    expect(await fb().publish(req([vid('r/1.mp4')]), 'k1')).toEqual({ status: 'published', externalId: 'page1_v1', url: 'https://www.facebook.com/acme/videos/v1/' });
     expect(calls[0]).toMatchObject({
       host: 'graph-video.facebook.com', path: `${V}/page1/videos`, method: 'POST',
       params: { file_url: 'https://files.example/r/1.mp4?sig=1', description: postText(req()) },
     });
     expect(calls[1]!.host).toBe('graph.facebook.com');
+  });
+
+  it('gives the video upload 120 seconds and every other call 30', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout');
+    answer(ok({ id: 'v1' }), ok({}));
+    await fb().publish(req([vid('r/1.mp4')]), 'k1');
+    expect(spy.mock.calls.map((c) => c[0])).toEqual([120_000, 30_000]);
+    answer(timeout());
+    await expect(fb().publish(req([vid('r/1.mp4')]), 'k1')).rejects.toMatchObject({ kind: 'timeout', message: expect.stringContaining('within 120 seconds') });
+    spy.mockRestore();
   });
 
   it('refuses video mixed with images', async () => {
@@ -124,6 +135,18 @@ describe('MetaConnector: Facebook publish', () => {
 
 describe('MetaConnector: Facebook errors', () => {
   const three = () => req([img('r/1.png'), img('r/2.png'), img('r/3.png')]);
+
+  it('waits as long as Meta says a rate limit lasts, and leaves the wait to send.ts when it does not say', async () => {
+    const usage = JSON.stringify({ '123': [{ type: 'pages', call_count: 100, estimated_time_to_regain_access: 0 }, { type: 'pages', estimated_time_to_regain_access: 12 }] });
+    answer({ status: 400, body: { error: { code: 80001, message: 'Too many calls' } }, headers: { 'x-business-use-case-usage': usage } });
+    await expect(fb().publish(req(), 'k1')).rejects.toMatchObject({ kind: 'rate_limited', retryAfterSeconds: 720 });
+    for (const headers of [undefined, { 'x-business-use-case-usage': 'not json' }]) {
+      answer({ status: 400, body: { error: { code: 4, message: 'Too many calls' } }, headers });
+      const e = await fb().publish(req(), 'k1').catch((x) => x);
+      expect(e).toMatchObject({ kind: 'rate_limited' });
+      expect(e.retryAfterSeconds).toBeUndefined();
+    }
+  });
 
   it('maps each Graph error', async () => {
     const table: [Answer, string][] = [
@@ -244,7 +267,7 @@ describe('MetaConnector: Instagram publish', () => {
     expect(calls[0]).toMatchObject({ host: 'graph.facebook.com', path: `${V}/ig1/media`, method: 'POST', params: { image_url: signed('r/1.png.ig.jpg'), caption: postText(req()), access_token: TOKEN } });
     expect(calls[0]!.params.media_type).toBeUndefined();
     for (const i of [1, 2]) expect(calls[i]).toMatchObject({ path: `${V}/c1`, method: 'GET', params: { fields: 'status_code,status' } });
-    expect(slept).toEqual([5000]);
+    expect(slept).toEqual([15_000]);
     expect(calls[3]).toMatchObject({ path: `${V}/ig1/media_publish`, method: 'POST', params: { creation_id: 'c1' } });
     expect(calls[4]).toMatchObject({ path: `${V}/m1`, method: 'GET', params: { fields: 'permalink' } });
     // A failed link lookup after posting still answers published.
@@ -285,7 +308,7 @@ describe('MetaConnector: Instagram publish', () => {
     expect(await ig().publish(igReq([vid('r/1.mp4')]), 'k1')).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/reel/AbC1/' });
     expect(calls[0]).toMatchObject({ path: `${V}/ig1/media`, method: 'POST', params: { media_type: 'REELS', video_url: signed('r/1.mp4'), caption: postText(req()) } });
     for (const i of [1, 2, 3]) expect(calls[i]).toMatchObject({ path: `${V}/c1`, method: 'GET', params: { fields: 'status_code,status' } });
-    expect(slept).toEqual([5000, 5000]);
+    expect(slept).toEqual([15_000, 15_000]);
     expect(calls[4]).toMatchObject({ path: `${V}/ig1/media_publish`, method: 'POST', params: { creation_id: 'c1' } });
     expect(putObject).not.toHaveBeenCalled();
   });
@@ -301,22 +324,23 @@ describe('MetaConnector: Instagram publish', () => {
 
     calls = [];
     slept = [];
-    answers = [ok({ id: 'c1' }), ...Array.from({ length: 61 }, () => ok({ status_code: 'IN_PROGRESS' })), ok({ id: 'm1' })];
+    answers = [ok({ id: 'c1' }), ...Array.from({ length: 21 }, () => ok({ status_code: 'IN_PROGRESS' })), ok({ id: 'm1' })];
     expect(await kindOf(ig().publish(igReq([vid('r/1.mp4')]), 'k1'))).toBe('server');
     expect(slept.reduce((a, b) => a + b, 0)).toBe(5 * 60_000);
-    expect(calls).toHaveLength(62);
+    expect(slept.every((ms) => ms === 15_000)).toBe(true); // Meta asks for about one check a minute; 15 s keeps a Reel quick
+    expect(calls).toHaveLength(22);
     expect(calls.some((c) => c.path.endsWith('/media_publish'))).toBe(false);
   });
 
   it('a carousel shares one 5-minute budget across its videos', async () => {
     const inProgress = (n: number) => Array.from({ length: n }, () => ok({ status_code: 'IN_PROGRESS' }));
     // The first video finishes after 4 minutes; the second never does (enough answers to poll it a full 5 minutes more).
-    answer(ok({ id: 'c1' }), ok({ id: 'c2' }), ...inProgress(48), ok({ status_code: 'FINISHED' }), ...inProgress(61), ok({ id: 'c3' }), ok({ id: 'm1' }));
+    answer(ok({ id: 'c1' }), ok({ id: 'c2' }), ...inProgress(16), ok({ status_code: 'FINISHED' }), ...inProgress(21), ok({ id: 'c3' }), ok({ id: 'm1' }));
     const e = await ig().publish(igReq([vid('r/1.mp4'), vid('r/2.mp4')]), 'k1').catch((x) => x);
     expect(e).toBeInstanceOf(ConnectorError);
     expect(e).toMatchObject({ kind: 'server', message: expect.stringContaining('still processing') });
     expect(slept.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(5 * 60_000);
-    expect(calls.filter((c) => c.path === `${V}/c2`)).toHaveLength(13); // the 1 minute left: 12 waits, 13 polls
+    expect(calls.filter((c) => c.path === `${V}/c2`)).toHaveLength(5); // the 1 minute left: 4 waits, 5 polls
     expect(calls.some((c) => c.path.endsWith('/media_publish') || c.params.media_type === 'CAROUSEL')).toBe(false);
   });
 

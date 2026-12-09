@@ -502,6 +502,14 @@ describe('a Meta channel', () => {
     }
   });
 
+  it("caps the platform's reason at 500 characters", async () => {
+    const { brand, job } = await meta();
+    fakeGraph(() => ({ status: 400, body: { error: { code: 506, message: `${'ऋ'.repeat(499)}😀 and more` } } }));
+    expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({
+      state: 'failed', error: `The platform refused this post: ${'ऋ'.repeat(499)}😀`,
+    });
+  });
+
   it("the reason goes through the connector's redactLogs before it is shown, logged or stored", async () => {
     const { brand, job } = await setup();
     const leaky: Connector = {
@@ -554,10 +562,16 @@ describe('a Meta channel', () => {
     const { brand, channel, job } = await meta();
     const key = config.SECRETS_KEY;
     config.SECRETS_KEY = randomBytes(32).toString('base64');
+    const warn = vi.spyOn(logger, 'warn');
     try {
-      expect(await send(brand, job.id)).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect/) });
+      // Says it is Prachaar that cannot read the login, not the platform that refused it, and logs why.
+      expect(await send(brand, job.id)).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect the channel.*could not read the stored login/) });
+      expect(warn.mock.calls.filter(([o]) => (o as { channelId?: string }).channelId === channel.id)).toEqual([
+        [expect.objectContaining({ cause: expect.any(String) }), 'publish: a channel secret did not open'],
+      ]);
     } finally {
       config.SECRETS_KEY = key;
+      warn.mockRestore();
     }
     expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
     expect(mock.calls).toEqual([]);

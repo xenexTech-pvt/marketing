@@ -57,4 +57,13 @@ describe('fits', () => {
     expect(mediaFor(v, 'tiktok').items).toEqual([r('9:16', 0, 'video')]);
     expect(fit(v, 'tiktok')).toEqual({ ok: true });
   });
+
+  it('posts an instagram video as a 9:16 Reel first, and never a 9:16 image', () => {
+    const reel = draft({ kind: 'video', renders: [r('4:5', 0, 'video'), r('9:16', 0, 'video')] });
+    expect(mediaFor(reel, 'instagram')).toMatchObject({ ratio: '9:16', items: [{ type: 'video' }] });
+    const tall = draft({ kind: 'static', renders: [r('9:16', 0), r('1:1', 0)] });
+    expect(mediaFor(tall, 'instagram')).toMatchObject({ ratio: '1:1' });
+    expect(fit(draft({ kind: 'static', renders: [r('9:16', 0)] }), 'instagram')).toEqual({ ok: false, reason: expect.stringMatching(/9:16 only for a video/) });
+    expect(fit(draft({ kind: 'static', renders: [r('9:16', 0)] }), 'facebook')).toEqual({ ok: true });
+  });
 });
