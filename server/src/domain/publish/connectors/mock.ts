@@ -1,4 +1,4 @@
-// Tests only. Programmed per idempotency key with a list of outcomes; records every publish call. Like a
+// Tests only. Programmed per idempotency key with a list of outcomes; records every publish and reconcile call. Like a
 // real platform's idempotency, a key that already made a post returns that post and never makes another.
 import { CAPABILITIES, type Platform } from '../capabilities.ts';
 import { ConnectorError, type Connector, type ConnectorErrorKind, type PublishRequest, type PublishResult, type Reconciled } from './types.ts';
@@ -12,6 +12,7 @@ export type MockStep =
 export class MockConnector implements Connector {
   readonly id = 'mock' as const;
   readonly calls: { req: PublishRequest; idempotencyKey: string }[] = [];
+  readonly reconciles: { req: PublishRequest; idempotencyKey: string }[] = [];
   readonly posts = new Map<string, { externalId: string; url: string }>();
   private steps = new Map<string, MockStep[]>();
   private answers = new Map<string, Reconciled[]>();
@@ -34,6 +35,7 @@ export class MockConnector implements Connector {
 
   reset(): void {
     this.calls.length = 0;
+    this.reconciles.length = 0;
     this.posts.clear();
     this.steps.clear();
     this.answers.clear();
@@ -53,7 +55,8 @@ export class MockConnector implements Connector {
     return { status: 'published', ...this.posts.get(idempotencyKey)! };
   }
 
-  async reconcile(idempotencyKey: string): Promise<Reconciled> {
+  async reconcile(idempotencyKey: string, req: PublishRequest): Promise<Reconciled> {
+    this.reconciles.push({ req, idempotencyKey });
     const answer = this.answers.get(idempotencyKey)?.shift();
     if (answer) return answer;
     const made = this.posts.get(idempotencyKey);

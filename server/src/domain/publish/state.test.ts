@@ -28,6 +28,9 @@ describe('nextState: the error table (§20.3) from publishing', () => {
   const err = (kind: Parameters<typeof nextState>[1] & { type: 'error' }) => kind;
   it('401 blocks the job and asks to reconnect the channel', () => {
     expect(nextState(at('publishing'), err({ type: 'error', kind: 'auth' }), MAX)).toMatchObject({ state: 'blocked', channelStatus: 'needs_reconnect', error: expect.stringMatching(/reconnect/) });
+    expect(nextState(at('publishing'), err({ type: 'error', kind: 'auth', message: 'Session has expired' }), MAX)).toMatchObject({
+      state: 'blocked', error: "The channel's login does not work: reconnect the channel, then retry (Session has expired)",
+    });
   });
   it('403 fails the job, not retryable, offering to post by hand', () => {
     expect(nextState(at('publishing'), err({ type: 'error', kind: 'scope' }), MAX)).toMatchObject({ state: 'failed', retryable: false, error: expect.stringMatching(/by hand/) });
@@ -50,6 +53,11 @@ describe('nextState: the error table (§20.3) from publishing', () => {
   });
   it('unsupported at send time fails, not retryable', () => {
     expect(nextState(at('publishing'), { type: 'error', kind: 'unsupported' }, MAX)).toMatchObject({ state: 'failed', retryable: false });
+  });
+  it("a refusal shows the platform's own reason when it gave one", () => {
+    const message = 'Duplicate status message';
+    expect(nextState(at('publishing'), { type: 'error', kind: 'unsupported', message }, MAX)).toMatchObject({ state: 'failed', error: `The platform refused this post: ${message}` });
+    expect(nextState(at('publishing'), { type: 'error', kind: 'scope', message }, MAX).error).toMatch(new RegExp(`by hand.*${message}`));
   });
   it('the gate or the channel saying no blocks with its reason; manual waits for the owner; sent publishes', () => {
     expect(nextState(at('publishing'), { type: 'gate_refused', reason: 'missed its time' }, MAX)).toEqual({ state: 'blocked', error: 'missed its time' });

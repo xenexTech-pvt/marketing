@@ -7116,6 +7116,225 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/publish/meta/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishMetaConnect"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/publish/meta/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Meta's redirect after its login dialog: the one route outside /brands/{brandId}, since Meta needs one fixed redirect URI. The brand comes from state. */
+        get: {
+            parameters: {
+                query?: {
+                    code?: string;
+                    state?: string;
+                    error?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description To the Channels screen: ?meta=<login id> when Facebook granted access, else ?meta_error=<reason> */
+                302: {
+                    headers: {
+                        Location?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A state that is not one of ours */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/meta/logins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishMetaLogin"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/meta/logins/{id}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PublishMetaPick"];
+                };
+            };
+            responses: {
+                /** @description The channels made or reconnected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishChannel"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/home": {
         parameters: {
             query?: never;
@@ -9064,12 +9283,12 @@ export interface components {
             id: string;
             platform: components["schemas"]["PublishPlatform"];
             /**
-             * @description manual: the owner posts by hand at the scheduled time. Every channel is manual this sprint.
+             * @description manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account).
              * @enum {string}
              */
             mode: "manual" | "api";
             /** @enum {string} */
-            connector: "manual" | "mock";
+            connector: "manual" | "mock" | "meta";
             accountName: string;
             accountUrl: string | null;
             status: components["schemas"]["PublishChannelStatus"];
@@ -9255,6 +9474,41 @@ export interface components {
             posted: boolean;
             /** @description Required when posted is true. */
             url?: string;
+        };
+        PublishMetaConnect: {
+            /** @description Meta's login dialog: send the browser there. It comes back to the Channels screen with ?meta=<login id> or ?meta_error=<reason>. */
+            url: string;
+        };
+        /** @description A finished Facebook login, for 15 minutes or until its channels are added. */
+        PublishMetaLogin: {
+            /** @description The Pages Facebook granted; empty when it granted none. */
+            pages: {
+                pageId: string;
+                name: string;
+                link: string | null;
+                facebook: {
+                    /** @description Already a connected channel. Ticking it again replaces its login. */
+                    connected: boolean;
+                    /** @description The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically. */
+                    replaces: string | null;
+                };
+                /** @description null when the Page has no Instagram business account. */
+                instagram: {
+                    id: string;
+                    username: string;
+                    /** @description Already a connected channel. Ticking it again replaces its login. */
+                    connected: boolean;
+                    /** @description The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically. */
+                    replaces: string | null;
+                } | null;
+            }[];
+        };
+        /** @description Creates or reconnects one channel per id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login. */
+        PublishMetaPick: {
+            /** @description Page ids. */
+            facebook: string[];
+            /** @description Instagram account ids. */
+            instagram: string[];
         };
         Home: {
             brand: {

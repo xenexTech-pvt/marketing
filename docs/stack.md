@@ -251,6 +251,8 @@ Run the Phase 0 Postiz test on a throwaway VPS. If we adopt it later, run it unm
 
 **OpenBuzz:** its site states an AGPL-3.0 community edition and a commercial enterprise edition, and says it ships with Postgres and Keycloak ([openbuzz.io](https://openbuzz.io)). The source repo it links (`github.com/nxglabs/OpenBuzz`) returned 404 on 2026-11-27. It is not a candidate until its source and licence file can be inspected.
 
+**Update, 2026-12-09:** Meta (Facebook Pages and Instagram) was built natively as `connectors/meta.ts`, with Facebook Login in Prachaar. Postiz was not adopted.
+
 ### ADR-008: CRM, email, WhatsApp
 
 **Integrate, do not rebuild.** Build only these parts:

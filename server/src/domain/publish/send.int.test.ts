@@ -1,9 +1,16 @@
+import { randomBytes } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
+import { config } from '../../config.ts';
+import { publishChannels } from '../../db/schema/publish.ts';
 import { withBrand } from '../../db/tenant.ts';
+import { logger } from '../../log.ts';
 import { publishTick, startSend } from '../../workflows/publish-run.ts';
+import { saveChannelSecret } from './channel-secrets.ts';
 import { createChannel, updateChannel } from './channels.ts';
+import { testGraph } from './connectors/graph.ts';
 import { ConnectorError, MockConnector, mockConnector, type Connector } from './connectors/index.ts';
 import { fakeReads } from './fake-reads.ts';
 import { getJob } from './jobs.ts';
@@ -13,11 +20,14 @@ import { dueJobs, reconcileJob, sendJob, sweepStalled } from './send.ts';
 
 let t: TestDb;
 let stop: () => Promise<void>;
+const secretsKey = config.SECRETS_KEY;
 beforeAll(async () => {
+  config.SECRETS_KEY = randomBytes(32).toString('base64');
   t = await testDb();
   stop = await launchTestWorkflows(t);
 });
 afterAll(async () => {
+  config.SECRETS_KEY = secretsKey;
   await stop();
   await t.close();
 });
@@ -46,6 +56,18 @@ async function setup(o: { brand?: string; platform?: string; connector?: 'manual
 const send = (brand: string, id: string, minutes = 1) =>
   sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(minutes), sleep: async (s) => void slept.push(s) });
 const read = (brand: string, id: string) => withBrand(brand, (tx) => getJob(tx, brand, id));
+/** A key under the brand's storage prefix. */
+const stored = (brand: string, path: string) => `tenant/${t.tenantId}/brand/${brand}/${path}`;
+/** The same send inside a workflow of its own, so DBOS stores every step's output. */
+const sendInWorkflow = DBOS.registerWorkflow(
+  async (brand: string, id: string) => void (await sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(1), sleep: async () => {} })),
+  { name: 'testSendWithDeps' },
+);
+/** A send through the real connector the channel gets (Meta, with testGraph), inside a workflow. */
+const sendMetaInWorkflow = DBOS.registerWorkflow(
+  async (brand: string, id: string) => void (await sendJob(brand, id, { reads: fake.reads, now: () => min(1), sleep: async () => {} })),
+  { name: 'testSendThroughMeta' },
+);
 
 describe('sending a job', () => {
   it("a manual channel's due job waits for the owner and the connector is never called", async () => {
@@ -55,20 +77,32 @@ describe('sending a job', () => {
   });
 
   it('publishes through the connector with the caption, hashtags and the media in the platform\'s shape', async () => {
-    const draft = fake.add(await t.makeBrand(), { kind: 'carousel', renders: [
-      { ratio: '16:9', key: 'a/0.png', width: 1, height: 1, sha256: 's', index: 0 },
-      { ratio: '1:1', key: 'b/1.png', width: 1, height: 1, sha256: 's', index: 1 },
-      { ratio: '1:1', key: 'b/0.png', width: 1, height: 1, sha256: 's', index: 0 },
+    const owner = await t.makeBrand();
+    const draft = fake.add(owner, { kind: 'carousel', renders: [
+      { ratio: '16:9', key: stored(owner, 'a/0.png'), width: 1, height: 1, sha256: 's', index: 0 },
+      { ratio: '1:1', key: stored(owner, 'b/1.png'), width: 1, height: 1, sha256: 's', index: 1 },
+      { ratio: '1:1', key: stored(owner, 'b/0.png'), width: 1, height: 1, sha256: 's', index: 0 },
     ] });
     const { brand, job, key } = await setup({ brand: draft.brandId, platform: 'instagram', draft });
     const done = await send(brand, job.id);
     expect(done).toMatchObject({ state: 'published', externalId: 'mock-1', externalUrl: 'https://mock.example/post/1', manual: false, error: null });
     expect(mock.calls).toEqual([{ idempotencyKey: key, req: {
       platform: 'instagram', accountName: '@instagram', caption: 'Warm pashmina shawls, woven in Kathmandu.\n\nVisit the shop', hashtags: ['#shawl'],
-      media: [{ key: 'b/0.png', ratio: '1:1', kind: 'image' }, { key: 'b/1.png', ratio: '1:1', kind: 'image' }],
+      media: [{ key: stored(owner, 'b/0.png'), ratio: '1:1', kind: 'image' }, { key: stored(owner, 'b/1.png'), ratio: '1:1', kind: 'image' }],
     } }]);
     const actions = (await t.adminQuery(`select action from audit_events where object_id = $1 order by seq`, [job.id])).map((r) => r.action);
     expect(actions).toEqual(['publish.job.schedule', 'publish.job.claim', 'publish.job.sent']);
+  });
+
+  it("blocks a job whose media is stored under another brand, or climbs out of its own with .., and never calls the connector", async () => {
+    const other = await t.makeBrand();
+    for (const k of [() => stored(other, 'snapshot/x.png'), (b: string) => `${stored(b, '..')}/${other}/snapshot/x.png`]) {
+      const owner = await t.makeBrand();
+      const draft = fake.add(owner, { kind: 'static', renders: [{ ratio: '1:1', key: k(owner), width: 1, height: 1, sha256: 's', index: 0 }] });
+      const { brand, job } = await setup({ brand: owner, draft });
+      expect(await send(brand, job.id)).toMatchObject({ state: 'blocked', error: 'A media file of this draft is not stored for this brand' });
+    }
+    expect(mock.calls).toEqual([]);
   });
 
   it('blocks a job whose approval now carries a different hash, or none, and sends nothing (AT-013)', async () => {
@@ -95,6 +129,14 @@ describe('sending a job', () => {
     expect(await send(brand, job.id)).toMatchObject({ state: 'published', externalUrl: 'https://mock.example/post/1' });
     expect(slept).toEqual([60]);
     expect(mock.calls).toHaveLength(1);
+  });
+
+  it('reconcile gets the request rebuilt from the draft: the one publish got', async () => {
+    const { brand, job, key } = await setup();
+    mock.program(key, { result: 'timeout', posted: true });
+    expect(await send(brand, job.id)).toMatchObject({ state: 'published' });
+    expect(mock.calls[0]!.req.caption).toMatch(/pashmina/);
+    expect(mock.reconciles).toEqual([{ idempotencyKey: key, req: mock.calls[0]!.req }]);
   });
 
   it('a timeout whose post reconcile does not find is sent again with the same key, published after exactly two calls (AT-014)', async () => {
@@ -243,7 +285,8 @@ describe('a send that never finished', () => {
     await t.adminQuery(`update publish_jobs set state = 'publishing', attempts = 1, workflow_id = 'dead', claimed_at = now() - make_interval(mins => $2) where id = $1`, [s.job.id, minutes]);
     return s;
   }
-  const reconcile = (brand: string, id: string) => reconcileJob(brand, id, { connector: mock, now: () => min(20), sleep: async (s) => void slept.push(s) });
+  const reconcile = (brand: string, id: string) =>
+    reconcileJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(20), sleep: async (s) => void slept.push(s) });
 
   it('becomes unknown after 15 minutes publishing, is never sent from there, and a younger one is left alone', async () => {
     const old = await stuck(16);
@@ -268,6 +311,15 @@ describe('a send that never finished', () => {
     expect(slept).toEqual([60, 60]);
     expect(await send(lost.brand, lost.job.id, 21)).toMatchObject({ state: 'published', attempts: 2 });
     expect(mock.calls.map((c) => c.idempotencyKey)).toEqual([lost.key]);
+  });
+
+  it('reconcileJob after a sweep passes the request too', async () => {
+    const { brand, job, key } = await stuck(16);
+    await sweepStalled(new Date());
+    expect(await reconcile(brand, job.id)).toMatchObject({ state: 'scheduled' });
+    expect(mock.reconciles).toEqual([{ idempotencyKey: key, req: {
+      platform: 'facebook', accountName: '@facebook', caption: 'Warm pashmina shawls, woven in Kathmandu.\n\nVisit the shop', hashtags: ['#shawl'], media: [],
+    } }]);
   });
 
   it('a send whose workflow fails after the connector answered is left publishing, then swept and reconciled, never sent twice', async () => {
@@ -404,6 +456,152 @@ describe('a send held up between its checks and the connector', () => {
       await release();
       delete testReads.current;
     }
+  });
+});
+
+describe('a Meta channel', () => {
+  const TOKEN = 'EAAG-page-token-123';
+  /** A job on a Meta channel, with its login saved unless secret is false. No route makes a Meta channel yet. */
+  async function meta(secret = true) {
+    const s = await setup();
+    await withBrand(s.brand, async (tx) => {
+      await tx.update(publishChannels).set({ connector: 'meta', mode: 'api', externalId: 'page-1' }).where(eq(publishChannels.id, s.channel.id));
+      if (secret) await saveChannelSecret(tx, s.brand, s.channel.id, { token: TOKEN });
+    });
+    return s;
+  }
+  /** Meta's Graph API as a test needs it: answer() gives each call's answer; graphCalls records them. */
+  let graphCalls: { method: string; path: string }[] = [];
+  function fakeGraph(answer: (method: string, path: string, params: URLSearchParams) => { status: number; body: unknown }) {
+    graphCalls = [];
+    testGraph.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(String(input));
+      const c = { method: init?.method ?? 'GET', path: url.pathname.replace(/^\/v[\d.]+\//, '') };
+      graphCalls.push(c);
+      const a = answer(c.method, c.path, new URLSearchParams(init?.body ? String(init.body) : url.search));
+      return new Response(JSON.stringify(a.body), { status: a.status });
+    }) as typeof fetch;
+  }
+  afterEach(() => {
+    testGraph.fetch = undefined;
+  });
+  const warnsFor = (warn: { mock: { calls: unknown[][] } }, jobId: string) => warn.mock.calls.filter(([o]) => (o as { jobId?: string }).jobId === jobId);
+
+  it("a refusal fails the job with Meta's own reason, logs it with its kind, and never the token", async () => {
+    const { brand, job } = await meta();
+    fakeGraph(() => ({ status: 400, body: { error: { code: 506, message: `Duplicate status message; access_token=${TOKEN}` } } }));
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({
+        state: 'failed', retryable: false, error: 'The platform refused this post: Duplicate status message; access_token=[redacted]',
+      });
+      expect(warnsFor(warn, job.id).map(([o]) => o)).toEqual([expect.objectContaining({ kind: 'unsupported', message: expect.stringContaining('Duplicate status message') })]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("caps the platform's reason at 500 characters", async () => {
+    const { brand, job } = await meta();
+    fakeGraph(() => ({ status: 400, body: { error: { code: 506, message: `${'ऋ'.repeat(499)}😀 and more` } } }));
+    expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({
+      state: 'failed', error: `The platform refused this post: ${'ऋ'.repeat(499)}😀`,
+    });
+  });
+
+  it("the reason goes through the connector's redactLogs before it is shown, logged or stored", async () => {
+    const { brand, job } = await setup();
+    const leaky: Connector = {
+      id: 'mock', validateCredentials: async () => true, healthCheck: async () => true, listCapabilities: mock.listCapabilities, reconcile: async () => ({ found: 'unknown' }),
+      publish: async () => { throw new ConnectorError('scope', `Missing permission for token ${TOKEN}`); },
+      redactLogs: (s) => s.replaceAll(TOKEN, '[redacted]'),
+    };
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      expect(await sendJob(brand, job.id, { reads: fake.reads, connector: leaky, now: () => min(1) })).toMatchObject({
+        state: 'failed', error: expect.stringContaining('Missing permission for token [redacted]'),
+      });
+      expect(warnsFor(warn, job.id).map(([o]) => o)).toEqual([expect.objectContaining({ kind: 'scope', message: 'Missing permission for token [redacted]' })]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
+    } finally {
+      warn.mockRestore();
+    }
+    expect(JSON.stringify(await t.adminQuery(`select * from publish_jobs where id = $1`, [job.id]))).not.toContain(TOKEN);
+    expect(JSON.stringify(await t.adminQuery(`select * from audit_events where object_id = $1`, [job.id]))).not.toContain(TOKEN);
+  });
+
+  it('a 5xx on the feed call is a timeout; the reconcile finds the post on the Page, publishes it with its id and link, and no step output carries the token', async () => {
+    const { brand, job } = await meta();
+    let sent = '';
+    fakeGraph((method, path, params) => {
+      if (method === 'POST' && path === 'page-1/feed') {
+        sent = params.get('message')!;
+        return { status: 500, body: { error: { code: 2, message: `Service temporarily unavailable (${TOKEN})` } } };
+      }
+      if (method === 'GET' && path === 'page-1/published_posts')
+        return { status: 200, body: { data: [{ id: 'page-1_41', message: 'Something else' }, { id: 'page-1_42', message: sent, permalink_url: 'https://www.facebook.com/acme/posts/42' }] } };
+      return { status: 400, body: { error: { code: 100, message: `unexpected ${method} ${path}` } } };
+    });
+    const h = await DBOS.startWorkflow(sendMetaInWorkflow)(brand, job.id);
+    await h.getResult();
+    expect(await read(brand, job.id)).toMatchObject({ state: 'published', externalId: 'page-1_42', externalUrl: 'https://www.facebook.com/acme/posts/42', attempts: 1 });
+    expect(graphCalls).toEqual([{ method: 'POST', path: 'page-1/feed' }, { method: 'GET', path: 'page-1/published_posts' }]);
+    const outputs = await t.adminQuery(`select function_name, output, error from dbos.operation_outputs where workflow_uuid = $1`, [h.workflowID]);
+    expect(outputs.map((o) => o.function_name)).toEqual(expect.arrayContaining(['send', 'reconcile:0', 'apply:reconcile:0']));
+    expect(JSON.stringify(outputs)).not.toContain(TOKEN);
+  });
+
+  it('with no login blocks the job, marks the channel for reconnecting and sends nothing', async () => {
+    const { brand, channel, job } = await meta(false);
+    expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect/) });
+    expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
+  });
+
+  it('with a login that no longer opens (SECRETS_KEY changed) blocks the job, marks the channel for reconnecting and sends nothing', async () => {
+    const { brand, channel, job } = await meta();
+    const key = config.SECRETS_KEY;
+    config.SECRETS_KEY = randomBytes(32).toString('base64');
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      // Says it is Prachaar that cannot read the login, not the platform that refused it, and logs why.
+      expect(await send(brand, job.id)).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect the channel.*could not read the stored login/) });
+      expect(warn.mock.calls.filter(([o]) => (o as { channelId?: string }).channelId === channel.id)).toEqual([
+        [expect.objectContaining({ cause: expect.any(String) }), 'publish: a channel secret did not open'],
+      ]);
+    } finally {
+      config.SECRETS_KEY = key;
+      warn.mockRestore();
+    }
+    expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
+    expect(mock.calls).toEqual([]);
+  });
+
+  it('a reconcile whose lookup fails answers unknown, logs why each time and never asks the connector', async () => {
+    const { brand, channel, job } = await meta();
+    await t.adminQuery(`update channel_secrets set sealed = 'v1.AAAA.AAAA.AAAA' where channel_id = $1`, [channel.id]); // no longer opens
+    await t.adminQuery(`update publish_jobs set state = 'unknown', attempts = 1, workflow_id = 'dead' where id = $1`, [job.id]);
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      const done = await reconcileJob(brand, job.id, { reads: fake.reads, connector: mock, now: () => min(20), sleep: async (s) => void slept.push(s) });
+      expect(done).toMatchObject({ state: 'unknown' });
+      expect(slept).toEqual([60, 300, 900]);
+      expect(mock.reconciles).toEqual([]);
+      expect(warn.mock.calls.filter(([o]) => (o as { jobId?: string }).jobId === job.id)).toHaveLength(3); // once per lookup
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('no step output carries the token', async () => {
+    const { brand, job, key } = await meta();
+    mock.program(key, { result: 'timeout', posted: true }); // the send and a reconcile step both open the secret
+    const h = await DBOS.startWorkflow(sendInWorkflow)(brand, job.id);
+    await h.getResult();
+    expect(await read(brand, job.id)).toMatchObject({ state: 'published' });
+    expect(mock.reconciles).toHaveLength(1);
+    expect((await t.adminQuery(`select 1 from dbos.operation_outputs where workflow_uuid = $1`, [h.workflowID])).length).toBeGreaterThan(4);
+    expect(await t.adminQuery(`select output from dbos.operation_outputs where output like '%' || $1 || '%' or error like '%' || $1 || '%'`, [TOKEN])).toEqual([]);
   });
 });
 

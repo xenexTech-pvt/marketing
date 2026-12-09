@@ -23,8 +23,8 @@ export const ChannelStatus = z.enum(channelStatuses).openapi('PublishChannelStat
 export const Channel = z
   .object({
     id: z.string(), platform: Platform,
-    mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. Every channel is manual this sprint.' }),
-    connector: z.enum(['manual', 'mock']),
+    mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account).' }),
+    connector: z.enum(['manual', 'mock', 'meta']),
     accountName: z.string(), accountUrl: z.string().nullable(), status: ChannelStatus,
     lastVerifiedAt: iso.nullable(), createdAt: iso,
   })
@@ -48,6 +48,29 @@ export const Capability = z
     manualFallback: z.boolean(),
   })
   .openapi('PublishCapability');
+
+// ---------- connecting Facebook and Instagram (Facebook Login for Business)
+export const MetaConnect = z
+  .object({ url: z.string().openapi({ description: 'Meta\'s login dialog: send the browser there. It comes back to the Channels screen with ?meta=<login id> or ?meta_error=<reason>.' }) })
+  .openapi('PublishMetaConnect');
+const replaces = z.string().nullable().openapi({ description: 'The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically.' });
+const connected = z.boolean().openapi({ description: 'Already a connected channel. Ticking it again replaces its login.' });
+export const MetaLogin = z
+  .object({
+    pages: z.array(z.object({
+      pageId: z.string(), name: z.string(), link: z.string().nullable(),
+      facebook: z.object({ connected, replaces }),
+      instagram: z.object({ id: z.string(), username: z.string(), connected, replaces }).nullable().openapi({ description: 'null when the Page has no Instagram business account.' }),
+    })).openapi({ description: 'The Pages Facebook granted; empty when it granted none.' }),
+  })
+  .openapi('PublishMetaLogin', { description: 'A finished Facebook login, for 15 minutes or until its channels are added.' });
+const ids = z.array(z.string().max(100)).max(100);
+export const MetaPick = z
+  .object({ facebook: ids.openapi({ description: 'Page ids.' }), instagram: ids.openapi({ description: 'Instagram account ids.' }) })
+  .openapi('PublishMetaPick', {
+    description: 'Creates or reconnects one channel per id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login.',
+  });
+export const MetaCallbackQuery = z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() });
 
 // ---------- settings
 export const Settings = z

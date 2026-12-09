@@ -1,6 +1,8 @@
 // What each platform accepts (§9.1). Text limits are the Studio design's (section 3); null means none.
-// lastVerified is null for every platform: each value must be checked against the platform before a
-// real connector ships.
+// lastVerified is the date a platform's connector was checked against the platform's docs, null until then.
+// Facebook (2026-12-09): the Graph version and Page endpoints; Meta's docs state no text or photo-count limit below these.
+// Instagram (2026-12-09): the content publishing endpoints, JPEG only, captions of at most 2200 characters; Meta takes up
+// to 20 carousel items, 10 is kept. Its feed refuses 9:16 images: 9:16 is for Reels only (fit.ts, VIDEO_ONLY).
 
 export const platforms = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'whatsapp', 'email', 'website'] as const;
 export type Platform = (typeof platforms)[number];
@@ -17,8 +19,8 @@ const ALL = ['1:1', '4:5', '9:16', '16:9'];
 const cap = (textLimit: number | null, ratios: string[], maxMedia: number): Capabilities => ({ textLimit, ratios, maxMedia, lastVerified: null, manualFallback: true });
 
 export const CAPABILITIES: Record<Platform, Capabilities> = {
-  facebook: cap(2000, ALL, 10),
-  instagram: cap(2200, ['4:5', '1:1', '9:16'], 10),
+  facebook: { ...cap(2000, ALL, 10), lastVerified: '2026-12-09' },
+  instagram: { ...cap(2200, ['4:5', '1:1', '9:16'], 10), lastVerified: '2026-12-09' },
   tiktok: cap(2200, ['9:16'], 1),
   youtube: cap(5000, ['16:9', '9:16'], 1),
   linkedin: cap(3000, ['1:1', '4:5', '16:9'], 9),

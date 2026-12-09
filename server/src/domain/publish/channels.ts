@@ -1,4 +1,6 @@
+import type { z } from '@hono/zod-openapi';
 import { and, asc, eq } from 'drizzle-orm';
+import type * as C from '../../contracts/publish.ts';
 import { publishChannels } from '../../db/schema/publish.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
@@ -6,6 +8,12 @@ import { audit } from '../audit/index.ts';
 import { isPlatform, type Platform } from './capabilities.ts';
 
 export type Channel = typeof publishChannels.$inferSelect;
+
+/** The channel as the API answers it. */
+export const toChannel = (c: Channel): z.infer<typeof C.Channel> => ({
+  id: c.id, platform: c.platform, mode: c.mode, connector: c.connector, accountName: c.accountName, accountUrl: c.accountUrl,
+  status: c.status, lastVerifiedAt: c.lastVerifiedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(),
+});
 
 /**
  * A plain http or https URL, or a ValidationError. Anything else (javascript:, data:) could run when shown as a link; a
@@ -85,6 +93,8 @@ export async function updateChannel(
   if (p.accountUrl !== undefined) v.accountUrl = p.accountUrl ? httpUrl(p.accountUrl, 'The account link') : null;
   if (p.status !== undefined) {
     if (p.status !== 'connected' && p.status !== 'disabled') throw new ValidationError('status is connected or disabled');
+    // Its login was refused: only a new one from Facebook Login makes it connected again.
+    if (p.status === 'connected' && c.connector === 'meta' && c.status === 'needs_reconnect') throw new ConflictError('This channel needs reconnecting: reconnect it through Facebook Login');
     v.status = p.status;
     if (p.status === 'connected') v.lastVerifiedAt = new Date();
   }

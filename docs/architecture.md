@@ -53,7 +53,7 @@ website / files / typed entries
 | 9 | The owner schedules the post on a channel | `scheduleJob` asks the gate (`validApproval`) first; the job records the approval's version and payload hash | `domain/publish/schedule.ts` |
 | 10 | At the due time the send workflow claims the job | Only the run that made the claim may send; a job more than 24 hours late is refused as missed | `domain/publish/send.ts` |
 | 11 | Immediately before sending, in the same step, the gate is asked again | Anything that changed since scheduling stops the post; the send carries the job's one idempotency key | `domain/publish/send.ts` (`gate`) |
-| 12 | The connector sends, or the owner is handed a package to post by hand | A manual channel never sends; the owner confirms with the post's link | `domain/publish/connectors/`, `manual.ts` |
+| 12 | The connector sends, or the owner is handed a package to post by hand | A manual channel never sends; the owner confirms with the post's link. A Meta channel (Facebook Page, Instagram) sends through the Graph API, and a timeout is reconciled by the post's text, never retried | `domain/publish/connectors/`, `manual.ts`, `meta.ts` |
 | 13 | A timeout or an error that is not a typed answer is an unknown outcome | The job becomes `unknown`; nothing is sent again until a lookup (after 60, 300 and 900 seconds) or the owner says whether it was posted | `domain/publish/state.ts`, `send.ts` |
 
 ## Trust rules

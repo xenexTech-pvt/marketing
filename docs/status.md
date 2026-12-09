@@ -22,7 +22,7 @@ Across modules: `server/src/isolation.int.test.ts` (every route against another 
 
 A brand can be filled in from a file: a PDF goes through the import run and the model, and the JSON template (`GET /knowledge/template`, built from the catalogue) goes through the same run with a parser in the model's place, at no cost. Facts from either wait for the owner's review; colours arrive without a role. A video draft is its scene cards joined with a 0.4 second crossfade and a closing card that shows the logo and the call to action.
 
-Publish works with a manual channel (the owner posts by hand and confirms with the link) and with a mock connector that only tests can use. A connector for a real platform is one file under `domain/publish/connectors/` implementing `Connector`.
+Publish works with a manual channel (the owner posts by hand and confirms with the link), a mock connector that only tests can use, and a Meta connector (`connectors/meta.ts`) for Facebook Pages and Instagram business accounts. The owner connects them with Facebook Login on the Channels screen and picks the Pages and accounts; a scheduled post on such a channel then goes out by itself, with the approval checked right before the send. Facebook takes text, images (1 to 10) or a video. Instagram takes images, carousels (2 to 10) and Reels; a text-only post is refused. Connecting a Page takes over a manual channel of the same platform with the same name (a leading "@" is ignored): its scheduled posts then go out automatically, and posts already waiting to be posted by hand stay manual. Page tokens are stored sealed (AES-256-GCM) in `channel_secrets`. It has only been tested against a fake Graph API: there is no Meta app yet. A connector for another platform is one file under `domain/publish/connectors/` implementing `Connector`.
 
 ## 2. Deliberately left out of each module
 
@@ -56,7 +56,9 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Approve | Reminders and escalation | There is nobody to notify |
 | Approve | Approval of anything but Studio drafts | Facts, briefs, weeks and battlecards are approved in their own modules; the record can take other object types later |
 | Approve | Publication windows and quiet hours | They belong with Publish |
-| Publish | Real platform connectors | No app credentials; platform review takes weeks |
+| Publish | Connectors other than Meta | Meta (Facebook and Instagram) is built; the rest need their own app credentials and review |
+| Publish | A daily token health check | A send that Meta refuses with an `auth` error flags the channel `needs_reconnect` instead |
+| Publish | Metrics and delete through Meta | No analytics, and no deleting a post or revoking access from Prachaar |
 | Publish | Inbox: comments, messages, reply drafts | Needs real connections and has its own privacy rules |
 | Publish | Platform analytics | They come with real connectors and Results |
 | Publish | Evergreen recycling | Needs performance data |
@@ -69,7 +71,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Login and users | No authentication or roles anywhere in `server/src`. Every request acts as the one tenant named by `TENANT_SLUG`, and every audit row has the actor `operator` |
 | Leads module | No code, table, route or screen |
 | Results module | No code, table, route or screen |
-| Real platform connectors | Only `manual` and `mock` exist in `domain/publish/connectors/`; no route creates a mock channel |
+| Platform connectors beyond Meta | `manual`, `mock` and `meta` exist in `domain/publish/connectors/`; no route creates a mock channel. Meta has never run against Meta's real API (no app yet), and its app is not through review |
 | Inbox | No code |
 | A live run on the production model | `ai/registry.ts` lists `anthropic:claude-opus-5-5` and two models through OpenRouter's Anthropic-compatible endpoint. Only the free OpenRouter model has been run live (section 1); the Anthropic key path has never been called. `vitest.config.ts` and the e2e server force `AI_MODEL=mock`, so no test makes a paid call |
 | A Serper key and a live search | `search/serper.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `SEARCH_PROVIDER=mock`. No query has been sent to Serper, and the two prices in `ai/registry.ts` (`serper:web`, `serper:places`, each USD 1 per 1,000 queries) are placeholders until they are set from the account's rates |
@@ -151,7 +153,21 @@ Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=produ
 | `TENANT_SLUG` | The one tenant (default `xenextech`); `pnpm seed` creates it | Seed it once with `pnpm seed` |
 | `NODE_APP_INSTANCE` | Names this process's DBOS executor | Must be set for each process; see below |
 | `RESEARCH_RUN_CAP_NPR` | The most one scheduled competitor check may spend; default 150. Read directly from the environment, not by `config.ts` | Optional |
+| `META_APP_ID`, `META_APP_SECRET`, `META_CONFIG_ID` | The Meta app and its Facebook Login for Business configuration | Optional, but all three or none: once any `META_*` is set, production refuses to start without the rest, `PUBLIC_URL` and `SECRETS_KEY`. Unset, the Connect button says "Meta is not set up on this server yet" and the API answers 503 `meta_unavailable` |
+| `PUBLIC_URL` | Where the web app is reached. The redirect URI to register in the Meta app is `${PUBLIC_URL}/api/publish/meta/callback` | Needed with the Meta settings |
+| `SECRETS_KEY` | Base64 of 32 bytes (see `server/.env.example`). Seals the stored Page tokens | Needed with the Meta settings. Changing it makes every stored token unreadable, so every Meta channel must be reconnected |
 | `LOG_LEVEL` | pino level; default `info` | Optional |
+
+**Meta.** Meta fetches media from presigned storage links (valid 15 minutes), so production storage must answer presigned GETs from the internet. Instagram images are converted to JPEG next to the render (`<key>.ig.jpg`). A send waits at most 5 minutes in total for Meta to process a video. The Graph API version is pinned in `server/src/domain/publish/connectors/graph.ts` (`GRAPH_VERSION`).
+
+The owner's rollout steps, outside the code:
+
+1. Create a Meta app (Business type) with Facebook Login for Business and the Instagram Graph API, add the redirect URI above, and add the owner as a tester.
+2. Set the settings above. Storage must answer presigned GETs from the internet.
+3. Make a Facebook Login for Business configuration with a user access token and the permissions `pages_show_list`, `pages_manage_posts`, `pages_read_engagement`, `business_management`, `instagram_basic` and `instagram_content_publish`. Its id is `META_CONFIG_ID`.
+4. While the app is in development mode, it posts to Pages and accounts of the app's admins and testers. Meta may show those posts only to people with a role on the app: check this with the first test post before the pilot counts on it. Posting for client brands, and public posts if the above holds, needs Live mode: business verification, app review with a screencast of the login flow, a privacy policy URL and a data deletion URL.
+
+**Reconcile caveat.** After a timeout the job goes `unknown` and the connector looks through the account's 25 most recent posts for the same text. A post with the same text made by hand within those 25 counts as found. A timeout or any error is never "not found": a Facebook video shows up only after Meta processes it, so an early miss would send it twice. The owner settles such a job with the resolve-unknown action.
 
 Also needed on the host: `ffmpeg` on the PATH for video drafts (without it a video render fails with `RenderUnavailable`). No migration uses the pgvector extension, though the dev compose file runs the pgvector image.
 
