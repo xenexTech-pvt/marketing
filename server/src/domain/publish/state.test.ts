@@ -28,6 +28,9 @@ describe('nextState: the error table (§20.3) from publishing', () => {
   const err = (kind: Parameters<typeof nextState>[1] & { type: 'error' }) => kind;
   it('401 blocks the job and asks to reconnect the channel', () => {
     expect(nextState(at('publishing'), err({ type: 'error', kind: 'auth' }), MAX)).toMatchObject({ state: 'blocked', channelStatus: 'needs_reconnect', error: expect.stringMatching(/reconnect/) });
+    expect(nextState(at('publishing'), err({ type: 'error', kind: 'auth', message: 'Session has expired' }), MAX)).toMatchObject({
+      state: 'blocked', error: "The channel's login does not work: reconnect the channel, then retry (Session has expired)",
+    });
   });
   it('403 fails the job, not retryable, offering to post by hand', () => {
     expect(nextState(at('publishing'), err({ type: 'error', kind: 'scope' }), MAX)).toMatchObject({ state: 'failed', retryable: false, error: expect.stringMatching(/by hand/) });

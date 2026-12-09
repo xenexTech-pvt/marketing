@@ -2,6 +2,7 @@
 import { and, eq } from 'drizzle-orm';
 import { channelSecrets } from '../../db/schema/publish.ts';
 import type { Tx } from '../../db/tenant.ts';
+import { logger } from '../../log.ts';
 import { open, seal } from '../../secrets.ts';
 import { getChannel } from './channels.ts';
 import { ConnectorError } from './connectors/types.ts';
@@ -28,7 +29,8 @@ export async function openChannelSecret(tx: Tx, brandId: string, channelId: stri
   if (!row) return null;
   try {
     return { token: open(row.sealed, aad(channelId)) };
-  } catch {
-    throw new ConnectorError('auth', 'The channel’s login cannot be read: reconnect it');
+  } catch (e) {
+    logger.warn({ brandId, channelId, cause: e instanceof Error ? e.message : String(e) }, 'publish: a channel secret did not open');
+    throw new ConnectorError('auth', 'Prachaar could not read the stored login: has SECRETS_KEY changed?');
   }
 }

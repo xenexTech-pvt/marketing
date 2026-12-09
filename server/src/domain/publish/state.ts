@@ -46,7 +46,10 @@ function onError(attempts: number, o: { kind: ConnectorErrorKind; retryAfterSeco
   const spent = attempts >= maxAttempts;
   switch (o.kind) {
     case 'auth':
-      return { state: 'blocked', channelStatus: 'needs_reconnect', error: 'The platform refused the channel\'s login: reconnect the channel, then retry' };
+      return {
+        state: 'blocked', channelStatus: 'needs_reconnect',
+        error: o.message ? `The channel's login does not work: reconnect the channel, then retry (${o.message})` : 'The platform refused the channel\'s login: reconnect the channel, then retry',
+      };
     case 'scope':
       return { state: 'failed', retryable: false, error: `The channel lacks the permission to post this: post it by hand and confirm with its link${o.message ? ` (the platform said: ${o.message})` : ''}` };
     case 'rate_limited': {
