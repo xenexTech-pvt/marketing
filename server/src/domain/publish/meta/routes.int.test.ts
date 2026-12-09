@@ -241,6 +241,28 @@ describe('connecting Facebook and Instagram', () => {
     expect(await t.adminQuery(`select output from dbos.operation_outputs where output like '%' || $1 || '%' or error like '%' || $1 || '%'`, [TOKEN1])).toEqual([]);
   });
 
+  it('takes over a hand-posted channel whose name starts with @', async () => {
+    const brand = await t.makeBrand();
+    const manual = (await call('POST', `${p(brand)}/channels`, { platform: 'instagram', accountName: '@Acme.NP' })).body;
+    const id = await login(brand);
+    expect((await pages(brand, id)).body.pages[0].instagram).toEqual({ id: 'ig1', username: 'acme.np', connected: false, replaces: '@Acme.NP' });
+    const r = await add(brand, id, { facebook: [], instagram: ['ig1'] });
+    expect(r.body).toMatchObject([{ id: manual.id, platform: 'instagram', connector: 'meta', mode: 'api', accountName: 'acme.np' }]);
+    expect(await channelCount(brand)).toBe(1);
+  });
+
+  it('two granted Pages of the same name are a 409 that names the clash, and nothing changes', async () => {
+    const brand = await t.makeBrand();
+    granted = [ACME, { id: 'page3', name: 'ACMÉ NEPAL', access_token: TOKEN3 }];
+    const id = await login(brand);
+    const r = await add(brand, id, { facebook: ['page1', 'page3'], instagram: [] });
+    expect(r.status).toBe(409);
+    expect(r.body.error.message).toBe('Another facebook channel is already named ACMÉ NEPAL: rename it, then add this Page again');
+    expect(await channelCount(brand)).toBe(0);
+    expect(await t.adminQuery(`select 1 from channel_secrets where brand_id = $1`, [brand])).toEqual([]);
+    expect((await loginRow(id)).status).toBe('authorized');
+  });
+
   it('reconnecting a renamed Page updates the existing channel', async () => {
     const brand = await t.makeBrand();
     const [first] = (await add(brand, await login(brand), { facebook: ['page1'], instagram: [] })).body;

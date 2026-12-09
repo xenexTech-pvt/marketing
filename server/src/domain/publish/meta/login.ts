@@ -8,7 +8,7 @@ import { config } from '../../../config.ts';
 import type * as C from '../../../contracts/publish.ts';
 import { metaLogins, publishChannels } from '../../../db/schema/publish.ts';
 import { isUuid, withBrand, type Tx } from '../../../db/tenant.ts';
-import { NotFoundError, ValidationError } from '../../../http/errors.ts';
+import { ConflictError, NotFoundError, ValidationError } from '../../../http/errors.ts';
 import { logger } from '../../../log.ts';
 import { open, seal } from '../../../secrets.ts';
 import { foldText } from '../../../text/normalise.ts';
@@ -116,11 +116,14 @@ async function authorizedPages(tx: Tx, brandId: string, id: string, lock = false
   return JSON.parse(open(row.sealed, aad(id)));
 }
 
+/** A name as the takeover compares it: a hand-posted channel is often named @handle. */
+const takeoverName = (s: string) => foldText(s.replace(/^@+/, ''));
+
 /** The channel this account already is (by its Meta id), else the hand-posted one of the same name it takes over. */
 const match = (channels: Channel[], platform: 'facebook' | 'instagram', externalId: string, name: string) => {
   const mine = channels.filter((c) => c.platform === platform);
   const own = mine.find((c) => c.externalId === externalId);
-  return { own, manual: own ? undefined : mine.find((c) => c.connector === 'manual' && foldText(c.accountName) === foldText(name)) };
+  return { own, manual: own ? undefined : mine.find((c) => c.connector === 'manual' && takeoverName(c.accountName) === takeoverName(name)) };
 };
 
 /** The login's Pages for the picker: no tokens. */
@@ -163,8 +166,12 @@ export async function addMetaChannels(tx: Tx, brandId: string, id: string, pick:
 async function connect(
   tx: Tx, brandId: string, platform: 'facebook' | 'instagram', externalId: string, name: string, link: string | null, token: string,
 ): Promise<Channel> {
-  const { own, manual } = match(await listChannels(tx, brandId), platform, externalId, name);
+  const channels = await listChannels(tx, brandId);
+  const { own, manual } = match(channels, platform, externalId, name);
   const found = own ?? manual;
+  // The exact comparison the channels_account unique index makes, so the owner is told which name clashes.
+  if (channels.some((c) => c.platform === platform && c.accountName === name && c.id !== found?.id))
+    throw new ConflictError(`Another ${platform} channel is already named ${name}: rename it, then add this ${platform === 'facebook' ? 'Page' : 'account'} again`);
   const v = { connector: 'meta', mode: 'api', externalId, accountName: name, accountUrl: link, status: 'connected', lastVerifiedAt: new Date() } as const;
   const [c] = found
     ? await tx.update(publishChannels).set(v).where(and(eq(publishChannels.id, found.id), eq(publishChannels.brandId, brandId))).returning()
