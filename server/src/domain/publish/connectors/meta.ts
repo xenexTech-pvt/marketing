@@ -75,15 +75,16 @@ export class MetaConnector implements Connector {
     });
     const container = async (params: Record<string, string>): Promise<string> => (await graph(`${ig}/media`, { token, method: 'POST', params })).id;
 
+    const deadline = Date.now() + 5 * 60_000; // one processing budget for the whole send, however many videos
     let creation: string;
     if (urls.length === 1 && req.media[0]!.kind === 'image') creation = await container({ image_url: urls[0]!, caption });
-    else if (urls.length === 1) creation = await this.processed(await container({ media_type: 'REELS', video_url: urls[0]!, caption }));
+    else if (urls.length === 1) creation = await this.processed(await container({ media_type: 'REELS', video_url: urls[0]!, caption }), deadline);
     else {
       const children: string[] = [];
       for (const [i, m] of req.media.entries())
         children.push(await container(m.kind === 'image' ? { image_url: urls[i]!, is_carousel_item: 'true' } : { media_type: 'VIDEO', video_url: urls[i]!, is_carousel_item: 'true' }));
       // Every child is made first, so Meta fetches each link long before it expires; then the videos must finish.
-      for (const [i, m] of req.media.entries()) if (m.kind === 'video') await this.processed(children[i]!);
+      for (const [i, m] of req.media.entries()) if (m.kind === 'video') await this.processed(children[i]!, deadline);
       creation = await container({ media_type: 'CAROUSEL', children: children.join(','), caption });
     }
     const { id } = await graph(`${ig}/media_publish`, { token, method: 'POST', params: { creation_id: creation }, final: true });
@@ -93,14 +94,14 @@ export class MetaConnector implements Connector {
     return { status: 'published', externalId: id, url: instagramLink(link?.permalink) };
   }
 
-  /** Waits for a video container to finish processing, every 5 s for up to 5 minutes, and answers its id. Nothing is posted yet, so giving up is server. */
-  private async processed(container: string): Promise<string> {
+  /** Waits for a video container to finish processing, every 5 s until the send's deadline, and answers its id. Nothing is posted yet, so giving up is server. */
+  private async processed(container: string, deadline: number): Promise<string> {
     const sleep = testMeta.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-    for (let waited = 0; ; waited += 5_000) {
+    for (;;) {
       const { status_code: code, status } = await graph(container, { token: this.o.token, params: { fields: 'status_code,status' } });
       if (code === 'FINISHED') return container;
       if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the video: ${typeof status === 'string' ? status : code}`);
-      if (waited >= 5 * 60_000) throw new ConnectorError('server', 'Instagram was still processing the video after 5 minutes');
+      if (Date.now() >= deadline) throw new ConnectorError('server', 'Instagram was still processing the video after 5 minutes');
       await sleep(5_000);
     }
   }

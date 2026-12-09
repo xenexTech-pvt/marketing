@@ -31,7 +31,12 @@ beforeEach(async () => {
   calls = [];
   answers = [];
   slept = [];
-  testMeta.sleep = async (ms) => void slept.push(ms);
+  // The clock stands still and moves only by the waits, so the 5-minute budget is counted exactly.
+  vi.setSystemTime(new Date('2026-12-09T00:00:00Z'));
+  testMeta.sleep = async (ms) => {
+    slept.push(ms);
+    vi.setSystemTime(Date.now() + ms);
+  };
   vi.clearAllMocks();
   // A render with a transparent corner, as a PNG.
   vi.mocked(getObject).mockResolvedValue(await sharp({ create: { width: 4, height: 4, channels: 4, background: { r: 200, g: 10, b: 10, alpha: 0.5 } } }).png().toBuffer());
@@ -47,6 +52,7 @@ beforeEach(async () => {
 afterEach(() => {
   testGraph.fetch = undefined;
   testMeta.sleep = undefined;
+  vi.useRealTimers();
 });
 
 const img = (key: string) => ({ key, ratio: '1:1', kind: 'image' as const });
@@ -284,6 +290,18 @@ describe('MetaConnector: Instagram publish', () => {
     expect(slept.reduce((a, b) => a + b, 0)).toBe(5 * 60_000);
     expect(calls).toHaveLength(62);
     expect(calls.some((c) => c.path.endsWith('/media_publish'))).toBe(false);
+  });
+
+  it('a carousel shares one 5-minute budget across its videos', async () => {
+    const inProgress = (n: number) => Array.from({ length: n }, () => ok({ status_code: 'IN_PROGRESS' }));
+    // The first video finishes after 4 minutes; the second never does (enough answers to poll it a full 5 minutes more).
+    answer(ok({ id: 'c1' }), ok({ id: 'c2' }), ...inProgress(48), ok({ status_code: 'FINISHED' }), ...inProgress(61), ok({ id: 'c3' }), ok({ id: 'm1' }));
+    const e = await ig().publish(igReq([vid('r/1.mp4'), vid('r/2.mp4')]), 'k1').catch((x) => x);
+    expect(e).toBeInstanceOf(ConnectorError);
+    expect(e).toMatchObject({ kind: 'server', message: expect.stringContaining('still processing') });
+    expect(slept.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(5 * 60_000);
+    expect(calls.filter((c) => c.path === `${V}/c2`)).toHaveLength(13); // the 1 minute left: 12 waits, 13 polls
+    expect(calls.some((c) => c.path.endsWith('/media_publish') || c.params.media_type === 'CAROUSEL')).toBe(false);
   });
 
   it('refuses text only', async () => {
