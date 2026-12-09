@@ -15,6 +15,13 @@ const schema = z.object({
   // Web and Maps search for competitor discovery (src/search). Without a key, Find competitors answers 503.
   SEARCH_PROVIDER: z.enum(['serper', 'mock']).default('serper'),
   SERPER_API_KEY: z.string().optional(),
+  // Meta (Facebook Pages + Instagram) publishing. Without all five, the connect and publish routes answer 503.
+  META_APP_ID: z.string().optional(),
+  META_APP_SECRET: z.string().optional(),
+  META_CONFIG_ID: z.string().optional(),
+  PUBLIC_URL: z.string().optional(),
+  // Base64 of 32 random bytes: seals channel tokens at rest (src/secrets.ts).
+  SECRETS_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, 'must be base64 of 32 bytes').optional(),
   AI_MONTHLY_CAP_NPR: z.string().regex(/^\d+(\.\d+)?$/).default('5000'),
   // A research run estimated above this waits for the owner's confirmation.
   RESEARCH_RUN_CAP_NPR: z.string().regex(/^\d+(\.\d+)?$/).default('150'),
@@ -42,6 +49,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   if (c.SEARCH_PROVIDER === 'mock') unsafe.push('SEARCH_PROVIDER');
   if (c.AI_MODEL.startsWith('anthropic:') && !c.ANTHROPIC_API_KEY) unsafe.push('ANTHROPIC_API_KEY');
   if (c.AI_MODEL.startsWith('openrouter:') && !c.OPENROUTER_API_KEY) unsafe.push('OPENROUTER_API_KEY');
+  const meta = ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID', 'PUBLIC_URL', 'SECRETS_KEY'] as const;
+  if (meta.slice(0, 3).some((k) => c[k])) unsafe.push(...meta.filter((k) => !c[k]));
   if (unsafe.length) throw new Error(`NODE_ENV=production: set ${unsafe.join(', ')} (unset, a development value, or a development password)`);
   return c;
 }

@@ -32,4 +32,17 @@ describe('config', () => {
   it('refuses the mock search provider in production', () => {
     expect(() => parseConfig({ ...prod, SEARCH_PROVIDER: 'mock' })).toThrow('SEARCH_PROVIDER');
   });
+
+  it('production refuses a Meta app without SECRETS_KEY and PUBLIC_URL', () => {
+    expect(() => parseConfig({ ...prod, META_APP_ID: '1' })).toThrow('META_APP_SECRET, META_CONFIG_ID, PUBLIC_URL, SECRETS_KEY');
+  });
+
+  it('production accepts no Meta settings at all', () => {
+    expect(parseConfig(prod).META_APP_ID).toBeUndefined();
+  });
+
+  it('SECRETS_KEY must decode to 32 bytes', () => {
+    expect(() => parseConfig({ SECRETS_KEY: Buffer.alloc(16).toString('base64') })).toThrow();
+    expect(parseConfig({ SECRETS_KEY: Buffer.alloc(32).toString('base64') }).SECRETS_KEY).toBeTruthy();
+  });
 });
