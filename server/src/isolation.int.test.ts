@@ -7,6 +7,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../test/helpers.ts';
 import { createApp, OPENAPI_INFO } from './app.ts';
+import { config } from './config.ts';
+import { seal } from './secrets.ts';
 
 let t: TestDb;
 const app = createApp();
@@ -23,7 +25,10 @@ const CONTENT = {
 const EMPTY_BRIEF = Object.fromEntries(['goal_kpi', 'audience', 'offer_message', 'channel_mix', 'creative', 'conversion', 'budget', 'measurement', 'risk'].map((s) => [s, []]));
 
 /** Routes outside /brands/{brandId}: each was reviewed by hand. */
-const UNSCOPED = ['GET /api/health', 'GET /api/brands', 'POST /api/brands'];
+const UNSCOPED = [
+  'GET /api/health', 'GET /api/brands', 'POST /api/brands',
+  'GET /api/publish/meta/callback', // Meta needs one fixed redirect URI; the brand is read from state and checked with withBrand
+];
 
 // "$kind" is the path brand's object of that kind (swapped for brand B's one at a time below). "cite:kind" is a citation:
 // a fact id the module checks against today's approved facts when it uses it (plan balance `unknown_fact` blocks the
@@ -75,6 +80,8 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/jobs/:id/confirm-manual': { url: 'https://x.com/1' },
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
+  'POST /api/brands/:brandId/publish/meta/connect': {},
+  'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 
 /** Query parameters that carry an ID. Another brand's ID must find nothing, not a 404: it is a filter. */
@@ -87,7 +94,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin',
   'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
 };
 
@@ -185,6 +192,12 @@ async function seed(brand: string): Promise<Ids> {
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,
     [ids.draft, HASH, ids.channel, randomUUID()],
   );
+  // An authorized Facebook login, as the callback leaves it: its granted Pages sealed with its id.
+  const login = randomUUID();
+  ids.metaLogin = await one(
+    `insert into meta_logins (id, tenant_id, brand_id, nonce, status, expires_at, sealed) values ($3, $1, $2, $4, 'authorized', now() + interval '1 hour', $5) returning id`,
+    [login, randomUUID(), seal('[]', `meta-login:${login}`)],
+  );
   return ids;
 }
 
@@ -215,7 +228,9 @@ function leaks(where: string, text: string, sent: string) {
   for (const id of foreignIds) if (text.includes(id) && !sent.includes(id)) problems.push(`${where}: answer names ${id}`);
 }
 
+const secretsKey = config.SECRETS_KEY;
 beforeAll(async () => {
+  config.SECRETS_KEY = Buffer.alloc(32, 7).toString('base64');
   t = await testDb();
   brandA = await t.makeBrand('A');
   brandB = await t.makeBrand('B');
@@ -225,7 +240,10 @@ beforeAll(async () => {
   [{ id: otherTenantBrand }] = await t.adminQuery(`insert into brands (tenant_id, name, slug) values ($1, 'Theirs', 'theirs') returning id`, [tenant.id]);
   foreignIds = [...(await rowIds(brandB)), brandB, otherTenantBrand, tenant.id];
 }, 60_000);
-afterAll(() => t.close());
+afterAll(async () => {
+  config.SECRETS_KEY = secretsKey;
+  await t.close();
+});
 beforeEach(() => {
   problems.length = 0;
 });

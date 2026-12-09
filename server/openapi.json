@@ -7697,6 +7697,135 @@
         ],
         "description": "posted true: published with this link. posted false: sent again now, with the same idempotency key so the platform cannot post it twice."
       },
+      "PublishMetaConnect": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Meta's login dialog: send the browser there. It comes back to the Channels screen with ?meta=<login id> or ?meta_error=<reason>."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "PublishMetaLogin": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "pageId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "facebook": {
+                  "type": "object",
+                  "properties": {
+                    "connected": {
+                      "type": "boolean",
+                      "description": "Already a connected channel. Ticking it again replaces its login."
+                    },
+                    "replaces": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically."
+                    }
+                  },
+                  "required": [
+                    "connected",
+                    "replaces"
+                  ]
+                },
+                "instagram": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "username": {
+                      "type": "string"
+                    },
+                    "connected": {
+                      "type": "boolean",
+                      "description": "Already a connected channel. Ticking it again replaces its login."
+                    },
+                    "replaces": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "username",
+                    "connected",
+                    "replaces"
+                  ],
+                  "description": "null when the Page has no Instagram business account."
+                }
+              },
+              "required": [
+                "pageId",
+                "name",
+                "link",
+                "facebook",
+                "instagram"
+              ]
+            },
+            "description": "The Pages Facebook granted; empty when it granted none."
+          }
+        },
+        "required": [
+          "pages"
+        ],
+        "description": "A finished Facebook login, for 15 minutes or until its channels are added."
+      },
+      "PublishMetaPick": {
+        "type": "object",
+        "properties": {
+          "facebook": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "maxItems": 100,
+            "description": "Page ids."
+          },
+          "instagram": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "maxItems": 100,
+            "description": "Instagram account ids."
+          }
+        },
+        "required": [
+          "facebook",
+          "instagram"
+        ],
+        "description": "Creates or reconnects one channel per id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login."
+      },
       "Home": {
         "type": "object",
         "properties": {
@@ -15631,6 +15760,231 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublishSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/meta/connect": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishMetaConnect"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publish/meta/callback": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "description": "Meta's redirect after its login dialog: the one route outside /brands/{brandId}, since Meta needs one fixed redirect URI. The brand comes from state.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "error",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the Channels screen: ?meta=<login id> when Facebook granted access, else ?meta_error=<reason>",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A state that is not one of ours",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/meta/logins/{id}": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishMetaLogin"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/meta/logins/{id}/channels": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishMetaPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The channels made or reconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishChannel"
+                  }
                 }
               }
             }

@@ -5,9 +5,10 @@ import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { errorResponse as E, createRouter, json } from '../../http/router.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { CAPABILITIES, platforms } from './capabilities.ts';
-import { createChannel, listChannels, updateChannel, type Channel } from './channels.ts';
+import { createChannel, listChannels, toChannel, updateChannel } from './channels.ts';
 import type { Job } from './jobs.ts';
 import { confirmManual, resolveUnknown, retryJob } from './manual.ts';
+import { routes as meta } from './meta/routes.ts';
 import { reads, type Reads } from './reads.ts';
 import { cancelJob, rescheduleJob, scheduleJob } from './schedule.ts';
 import { getSettings, setSettings } from './settings.ts';
@@ -17,11 +18,6 @@ import type { ApprovedFact } from '../../contracts/common.ts';
 const tags = ['publish'];
 const P = '/brands/{brandId}/publish';
 const body = <T extends z.ZodType>(schema: T) => ({ body: { required: true, content: { 'application/json': { schema } } } });
-
-const toChannel = (c: Channel): z.infer<typeof C.Channel> => ({
-  id: c.id, platform: c.platform, mode: c.mode, connector: c.connector, accountName: c.accountName, accountUrl: c.accountUrl,
-  status: c.status, lastVerifiedAt: c.lastVerifiedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(),
-});
 
 /** Runs fn in the brand's transaction with Approve and Studio's reads and today's approved facts. */
 const withReads = async <T>(brandId: string, fn: (tx: Tx, r: Reads, facts: ApprovedFact[]) => Promise<T>) => {
@@ -97,4 +93,5 @@ export const routes = createRouter()
   .openapi(createRoute({ method: 'put', path: `${P}/settings`, tags, request: { params: BrandParams, ...body(C.Settings) }, responses: { 200: json(C.Settings), 400: E, 404: E } }), async (c) => {
     const { brandId } = c.req.valid('param');
     return c.json(await withBrand(brandId, (tx) => setSettings(tx, brandId, c.req.valid('json'))), 200);
-  });
+  })
+  .route('/', meta);

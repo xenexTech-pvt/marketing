@@ -1,4 +1,6 @@
+import type { z } from '@hono/zod-openapi';
 import { and, asc, eq } from 'drizzle-orm';
+import type * as C from '../../contracts/publish.ts';
 import { publishChannels } from '../../db/schema/publish.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
@@ -6,6 +8,12 @@ import { audit } from '../audit/index.ts';
 import { isPlatform, type Platform } from './capabilities.ts';
 
 export type Channel = typeof publishChannels.$inferSelect;
+
+/** The channel as the API answers it. */
+export const toChannel = (c: Channel): z.infer<typeof C.Channel> => ({
+  id: c.id, platform: c.platform, mode: c.mode, connector: c.connector, accountName: c.accountName, accountUrl: c.accountUrl,
+  status: c.status, lastVerifiedAt: c.lastVerifiedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(),
+});
 
 /**
  * A plain http or https URL, or a ValidationError. Anything else (javascript:, data:) could run when shown as a link; a
