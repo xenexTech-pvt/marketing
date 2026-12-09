@@ -8,8 +8,9 @@ import { withBrand, withTenant, type Tx } from '../../db/tenant.ts';
 import { logger } from '../../log.ts';
 import { getBrand, listBrands } from '../brands/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
+import { openChannelSecret } from './channel-secrets.ts';
 import { findChannel } from './channels.ts';
-import { connectorFor, ConnectorError, type Connector, type PublishRequest } from './connectors/index.ts';
+import { connectorFor, ConnectorError, type Connector, type PublishRequest, type Reconciled } from './connectors/index.ts';
 import { copiesOf, isVideo, mediaFor } from './fit.ts';
 import { applyOutcome, auditJob, dueAt, getJob, type Job } from './jobs.ts';
 import { approvalOf, draftOf, reads, type DraftForPublish, type Reads } from './reads.ts';
@@ -157,7 +158,7 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
       withBrand(brandId, async (tx) => {
         const job = await getJob(tx, brandId, jobId);
         const c = await findChannel(tx, brandId, job.channelId);
-        return c && { platform: c.platform, accountName: c.accountName, mode: c.mode, connector: c.connector, status: c.status, key: job.idempotencyKey };
+        return c && { platform: c.platform, accountName: c.accountName, mode: c.mode, connector: c.connector, externalId: c.externalId, status: c.status, key: job.idempotencyKey };
       }),
     );
     if (!channel) return await done({ type: 'channel_unavailable', reason: 'The channel was removed' });
@@ -166,12 +167,12 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
 
     // 4. The gate and the send, in one step: a resumed run replays a finished step's stored answer, so only a gate asked
     // inside this step is asked right before sending. Sends with the job's one idempotency key, only while this run
-    // still holds the claim. Never throws: every answer becomes an outcome; null is not ours to send.
-    const connector = connectorFor(channel, deps.connector);
+    // still holds the claim. The channel's secret is opened here and never returned, so DBOS never stores it.
+    // Never throws: every answer becomes an outcome; null is not ours to send.
     sending = true;
     const outcome = await step('send', async (): Promise<Outcome | null> => {
       if (!claimedHere) return null;
-      let gated: Outcome | Extract<Gated, { ok: true }> | null;
+      let gated: Outcome | (Extract<Gated, { ok: true }> & { connector: Connector }) | null;
       try {
         const r = deps.reads ?? (await reads());
         gated = await withBrand(brandId, async (tx): Promise<typeof gated> => {
@@ -179,15 +180,17 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
           if (job.state !== 'publishing' || job.workflowId !== token) return null;
           if ((await findChannel(tx, brandId, job.channelId))?.status !== 'connected') return { type: 'channel_unavailable', reason: 'The channel is no longer connected' };
           const g = await gate(tx, brandId, job, r);
-          return g.ok ? g : { type: 'gate_refused', reason: g.reason };
+          if (!g.ok) return { type: 'gate_refused', reason: g.reason };
+          return { ...g, connector: connectorFor(channel, await openChannelSecret(tx, brandId, job.channelId), deps.connector) };
         });
       } catch (e) {
+        if (e instanceof ConnectorError) return { type: 'error', kind: e.kind }; // the channel has no login; nothing was sent
         logger.error({ err: e, brandId, jobId }, 'publish: the check before sending failed');
         return { type: 'error', kind: 'server' }; // nothing was sent
       }
       if (!gated || 'type' in gated) return gated;
       try {
-        const res = await connector.publish(requestFor(gated.draft, channel), channel.key);
+        const res = await gated.connector.publish(requestFor(gated.draft, channel), channel.key);
         return res.status === 'manual' ? { type: 'manual' } : { type: 'sent', externalId: res.externalId, url: res.url };
       } catch (e) {
         // Anything but a typed answer may have reached the platform: treat it as a timeout and reconcile.
@@ -198,7 +201,7 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
     });
     if (!outcome) return current(brandId, jobId);
     const state = await step('apply', async () => apply(brandId, jobId, token, outcome, now()));
-    if (state === 'unknown') await reconcileLoop(brandId, jobId, token, channel.key, connector, now, sleep);
+    if (state === 'unknown') await reconcileLoop(brandId, jobId, token, channel.key, deps, now, sleep);
     return current(brandId, jobId);
   } catch (e) {
     // Before the send nothing went out, so it is retried like a server error. After it nobody knows: the job stays
@@ -209,14 +212,30 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
 }
 
 /** After a timeout, looks for the post before anything is sent again, after 60, 300 and 900 seconds; stops at the first clear answer. */
-async function reconcileLoop(brandId: string, jobId: string, token: string, key: string, connector: Connector, now: () => Date, sleep: (s: number) => Promise<void>) {
+async function reconcileLoop(brandId: string, jobId: string, token: string, key: string, deps: SendDeps, now: () => Date, sleep: (s: number) => Promise<void>) {
   let state = 'unknown';
   for (const [i, wait] of RECONCILE_AFTER.entries()) {
     if (state !== 'unknown') break;
     await sleep(wait);
-    const found = await step(`reconcile:${i}`, () => connector.reconcile(key).catch(() => ({ found: 'unknown' as const })));
+    const found = await step(`reconcile:${i}`, () => lookFor(brandId, jobId, key, deps).catch((): Reconciled => ({ found: 'unknown' })));
     state = await step(`apply:reconcile:${i}`, async () => apply(brandId, jobId, token, { type: 'reconciled', result: found }, now()));
   }
+}
+
+/**
+ * Asks the connector for the post sent with this key, with the request rebuilt from the draft. The channel's secret is
+ * opened here and goes no further than the connector. A removed channel or draft: unknown.
+ */
+async function lookFor(brandId: string, jobId: string, key: string, deps: SendDeps): Promise<Reconciled> {
+  const r = deps.reads ?? (await reads());
+  const ask = await withBrand(brandId, async (tx) => {
+    const job = await getJob(tx, brandId, jobId);
+    const channel = await findChannel(tx, brandId, job.channelId);
+    const draft = await draftOf(r, tx, brandId, job.draftId, await approvedFacts(tx, brandId));
+    if (!channel || !draft) return null;
+    return { connector: connectorFor(channel, await openChannelSecret(tx, brandId, channel.id), deps.connector), req: requestFor(draft, channel) };
+  });
+  return ask ? ask.connector.reconcile(key, ask.req) : { found: 'unknown' };
 }
 
 /** The reconcile path for a job the sweep made unknown, under the claim of the send that never finished. */
@@ -226,11 +245,10 @@ export async function reconcileJob(brandId: string, jobId: string, deps: SendDep
   const job = await step('job', () =>
     withBrand(brandId, async (tx) => {
       const j = await getJob(tx, brandId, jobId);
-      const c = await findChannel(tx, brandId, j.channelId);
-      return j.state === 'unknown' && j.workflowId ? { token: j.workflowId, key: j.idempotencyKey, mode: c?.mode ?? 'manual', connector: c?.connector ?? 'manual' } : null;
+      return j.state === 'unknown' && j.workflowId ? { token: j.workflowId, key: j.idempotencyKey } : null;
     }),
   );
-  if (job) await reconcileLoop(brandId, jobId, job.token, job.key, connectorFor(job, deps.connector), now, sleep);
+  if (job) await reconcileLoop(brandId, jobId, job.token, job.key, deps, now, sleep);
   return current(brandId, jobId);
 }
 

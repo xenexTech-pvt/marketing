@@ -1,8 +1,13 @@
+import { randomBytes } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
+import { config } from '../../config.ts';
+import { publishChannels } from '../../db/schema/publish.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { publishTick, startSend } from '../../workflows/publish-run.ts';
+import { saveChannelSecret } from './channel-secrets.ts';
 import { createChannel, updateChannel } from './channels.ts';
 import { ConnectorError, MockConnector, mockConnector, type Connector } from './connectors/index.ts';
 import { fakeReads } from './fake-reads.ts';
@@ -13,11 +18,14 @@ import { dueJobs, reconcileJob, sendJob, sweepStalled } from './send.ts';
 
 let t: TestDb;
 let stop: () => Promise<void>;
+const secretsKey = config.SECRETS_KEY;
 beforeAll(async () => {
+  config.SECRETS_KEY = randomBytes(32).toString('base64');
   t = await testDb();
   stop = await launchTestWorkflows(t);
 });
 afterAll(async () => {
+  config.SECRETS_KEY = secretsKey;
   await stop();
   await t.close();
 });
@@ -46,6 +54,11 @@ async function setup(o: { brand?: string; platform?: string; connector?: 'manual
 const send = (brand: string, id: string, minutes = 1) =>
   sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(minutes), sleep: async (s) => void slept.push(s) });
 const read = (brand: string, id: string) => withBrand(brand, (tx) => getJob(tx, brand, id));
+/** The same send inside a workflow of its own, so DBOS stores every step's output. */
+const sendInWorkflow = DBOS.registerWorkflow(
+  async (brand: string, id: string) => void (await sendJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(1), sleep: async () => {} })),
+  { name: 'testSendWithDeps' },
+);
 
 describe('sending a job', () => {
   it("a manual channel's due job waits for the owner and the connector is never called", async () => {
@@ -95,6 +108,14 @@ describe('sending a job', () => {
     expect(await send(brand, job.id)).toMatchObject({ state: 'published', externalUrl: 'https://mock.example/post/1' });
     expect(slept).toEqual([60]);
     expect(mock.calls).toHaveLength(1);
+  });
+
+  it('reconcile gets the request rebuilt from the draft: the one publish got', async () => {
+    const { brand, job, key } = await setup();
+    mock.program(key, { result: 'timeout', posted: true });
+    expect(await send(brand, job.id)).toMatchObject({ state: 'published' });
+    expect(mock.calls[0]!.req.caption).toMatch(/pashmina/);
+    expect(mock.reconciles).toEqual([{ idempotencyKey: key, req: mock.calls[0]!.req }]);
   });
 
   it('a timeout whose post reconcile does not find is sent again with the same key, published after exactly two calls (AT-014)', async () => {
@@ -243,7 +264,8 @@ describe('a send that never finished', () => {
     await t.adminQuery(`update publish_jobs set state = 'publishing', attempts = 1, workflow_id = 'dead', claimed_at = now() - make_interval(mins => $2) where id = $1`, [s.job.id, minutes]);
     return s;
   }
-  const reconcile = (brand: string, id: string) => reconcileJob(brand, id, { connector: mock, now: () => min(20), sleep: async (s) => void slept.push(s) });
+  const reconcile = (brand: string, id: string) =>
+    reconcileJob(brand, id, { reads: fake.reads, connector: mock, now: () => min(20), sleep: async (s) => void slept.push(s) });
 
   it('becomes unknown after 15 minutes publishing, is never sent from there, and a younger one is left alone', async () => {
     const old = await stuck(16);
@@ -268,6 +290,15 @@ describe('a send that never finished', () => {
     expect(slept).toEqual([60, 60]);
     expect(await send(lost.brand, lost.job.id, 21)).toMatchObject({ state: 'published', attempts: 2 });
     expect(mock.calls.map((c) => c.idempotencyKey)).toEqual([lost.key]);
+  });
+
+  it('reconcileJob after a sweep passes the request too', async () => {
+    const { brand, job, key } = await stuck(16);
+    await sweepStalled(new Date());
+    expect(await reconcile(brand, job.id)).toMatchObject({ state: 'scheduled' });
+    expect(mock.reconciles).toEqual([{ idempotencyKey: key, req: {
+      platform: 'facebook', accountName: '@facebook', caption: 'Warm pashmina shawls, woven in Kathmandu.\n\nVisit the shop', hashtags: ['#shawl'], media: [],
+    } }]);
   });
 
   it('a send whose workflow fails after the connector answered is left publishing, then swept and reconciled, never sent twice', async () => {
@@ -404,6 +435,36 @@ describe('a send held up between its checks and the connector', () => {
       await release();
       delete testReads.current;
     }
+  });
+});
+
+describe('a Meta channel', () => {
+  const TOKEN = 'EAAG-page-token-123';
+  /** A job on a Meta channel, with its login saved unless secret is false. No route makes a Meta channel yet. */
+  async function meta(secret = true) {
+    const s = await setup();
+    await withBrand(s.brand, async (tx) => {
+      await tx.update(publishChannels).set({ connector: 'meta', mode: 'api', externalId: 'page-1' }).where(eq(publishChannels.id, s.channel.id));
+      if (secret) await saveChannelSecret(tx, s.brand, s.channel.id, { token: TOKEN });
+    });
+    return s;
+  }
+
+  it('with no login blocks the job, marks the channel for reconnecting and sends nothing', async () => {
+    const { brand, channel, job } = await meta(false);
+    expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({ state: 'blocked', error: expect.stringMatching(/reconnect/) });
+    expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
+  });
+
+  it('no step output carries the token', async () => {
+    const { brand, job, key } = await meta();
+    mock.program(key, { result: 'timeout', posted: true }); // the send and a reconcile step both open the secret
+    const h = await DBOS.startWorkflow(sendInWorkflow)(brand, job.id);
+    await h.getResult();
+    expect(await read(brand, job.id)).toMatchObject({ state: 'published' });
+    expect(mock.reconciles).toHaveLength(1);
+    expect((await t.adminQuery(`select 1 from dbos.operation_outputs where workflow_uuid = $1`, [h.workflowID])).length).toBeGreaterThan(4);
+    expect(await t.adminQuery(`select output from dbos.operation_outputs where output like '%' || $1 || '%' or error like '%' || $1 || '%'`, [TOKEN])).toEqual([]);
   });
 });
 

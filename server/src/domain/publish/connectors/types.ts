@@ -21,13 +21,13 @@ export class ConnectorError extends Error {
 }
 
 export interface Connector {
-  id: 'manual' | 'mock';
+  id: 'manual' | 'mock' | 'meta';
   validateCredentials(): Promise<boolean>;
   listCapabilities(platform: string): Capabilities;
   /** Must be safe to call again with the same key: a repeated key is the same post, never a second one. */
   publish(req: PublishRequest, idempotencyKey: string): Promise<PublishResult>;
-  /** Looks for the post sent with this key. found 'unknown' when the platform cannot tell. */
-  reconcile(idempotencyKey: string): Promise<Reconciled>;
+  /** Looks for the post sent with this key; req is the post rebuilt from the draft, for a platform that matches by text. found 'unknown' when the platform cannot tell. */
+  reconcile(idempotencyKey: string, req: PublishRequest): Promise<Reconciled>;
   healthCheck(): Promise<boolean>;
   // The rest of §20.2. Absent ones answer a ConnectorError of kind unsupported, through op().
   connect?(): Promise<void>;
