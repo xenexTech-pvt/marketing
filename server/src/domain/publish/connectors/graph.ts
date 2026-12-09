@@ -1,4 +1,4 @@
-// Meta's Graph API: one call, its 30-second timeout and its errors as ConnectorError kinds. The token goes as the
+// Meta's Graph API: one call, its timeout (30 s unless the caller says) and its errors as ConnectorError kinds. The token goes as the
 // access_token parameter and never into an error message; nor do the login's app secret, code and user token.
 import { ConnectorError, type ConnectorErrorKind } from './types.ts';
 
@@ -23,6 +23,17 @@ function kindOf(code: unknown): ConnectorErrorKind | null {
   return null;
 }
 
+/** How long Meta says a rate limit lasts (x-business-use-case-usage, in minutes), in seconds; undefined when it does not say. */
+function regainSeconds(res: Response): number | undefined {
+  try {
+    const usage = JSON.parse(res.headers.get('x-business-use-case-usage') ?? '{}');
+    const minutes = Math.max(0, ...Object.values(usage).flat().map((u: any) => Number(u?.estimated_time_to_regain_access) || 0));
+    return minutes > 0 ? minutes * 60 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Calls the Graph API and answers its JSON; an empty token sends none. final marks the call that makes the post: there,
  * anything that may have posted (no answer, a timeout, a 5xx, is_transient, codes 1 and 2) is a timeout, so the job is
@@ -30,9 +41,9 @@ function kindOf(code: unknown): ConnectorErrorKind | null {
  */
 export async function graph(
   path: string,
-  o: { token: string; method?: 'GET' | 'POST'; params?: Record<string, string>; host?: 'graph' | 'graph-video'; final?: boolean },
+  o: { token: string; method?: 'GET' | 'POST'; params?: Record<string, string>; host?: 'graph' | 'graph-video'; final?: boolean; timeoutSeconds?: number },
 ): Promise<any> {
-  const { token, method = 'GET', host = 'graph', final = false } = o;
+  const { token, method = 'GET', host = 'graph', final = false, timeoutSeconds = 30 } = o;
   const params = new URLSearchParams(o.params);
   if (token) params.set('access_token', token);
   const url = `https://${host}.facebook.com/${GRAPH_VERSION}/${path}`;
@@ -40,10 +51,10 @@ export async function graph(
   let res: Response;
   try {
     res = await (testGraph.fetch ?? fetch)(method === 'GET' ? `${url}?${params}` : url, {
-      method, body: method === 'POST' ? params : undefined, signal: AbortSignal.timeout(30_000),
+      method, body: method === 'POST' ? params : undefined, signal: AbortSignal.timeout(timeoutSeconds * 1000),
     });
   } catch (e) {
-    throw transient(e instanceof Error && e.name === 'TimeoutError' ? 'Meta did not answer within 30 seconds' : 'Meta could not be reached');
+    throw transient(e instanceof Error && e.name === 'TimeoutError' ? `Meta did not answer within ${timeoutSeconds} seconds` : 'Meta could not be reached');
   }
   const body: any = await res.json().catch(() => null);
   if (res.ok && body) return body;
@@ -51,7 +62,7 @@ export async function graph(
   const secrets = [token, ...SECRET_PARAMS.map((k) => o.params?.[k] ?? '')];
   const message = typeof err?.message === 'string' ? secrets.reduce(redactToken, err.message) : `Meta answered HTTP ${res.status}`;
   const kind = kindOf(err?.code);
-  if (kind) throw new ConnectorError(kind, message);
+  if (kind) throw new ConnectorError(kind, message, kind === 'rate_limited' ? regainSeconds(res) : undefined);
   if (!err || res.status >= 500 || err.is_transient || err.code === 1 || err.code === 2) throw transient(message);
   throw new ConnectorError('unsupported', message);
 }

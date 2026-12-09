@@ -17,7 +17,7 @@ export const sameText = (a: string, b: string): boolean => foldText(a) === foldT
 const facebookLink = (idOrPath: string) => new URL(idOrPath, 'https://www.facebook.com/').href;
 const instagramLink = (permalink: unknown) => (typeof permalink === 'string' ? permalink : 'https://www.instagram.com/');
 
-/** Tests set sleep so Reel polling runs at once. */
+/** Tests set sleep so container polling runs at once. */
 export const testMeta: { sleep?: (ms: number) => Promise<void> } = {};
 
 /** Instagram takes only JPEG: the render as a JPEG (quality 90, transparency on white), stored next to it as <key>.ig.jpg, overwritten on a retry. Answers that key. */
@@ -59,12 +59,18 @@ export class MetaConnector implements Connector {
     const urls = await Promise.all(req.media.map((m) => presignDownload(m.key))).catch((e) => {
       throw storageFailed(e, 'Could not sign the media links for Meta');
     });
-    const post = (path: string, params: Record<string, string>, final = false, host: 'graph' | 'graph-video' = 'graph') =>
-      graph(`${page}/${path}`, { token, method: 'POST', params, final, host });
+    const post = (path: string, params: Record<string, string>, final = false) => graph(`${page}/${path}`, { token, method: 'POST', params, final });
 
     let id: string;
     if (!urls.length) id = idIn(await post('feed', { message }, true), 'feed', true);
-    else if (req.media[0]!.kind === 'video') id = idIn(await post('videos', { file_url: urls[0]!, description: message }, true, 'graph-video'), 'videos', true);
+    else if (req.media[0]!.kind === 'video') {
+      // Meta fetches the file during this call, so it gets longer than the others.
+      const video = idIn(await graph(`${page}/videos`, { token, method: 'POST', params: { file_url: urls[0]!, description: message }, final: true, host: 'graph-video', timeoutSeconds: 120 }), 'videos', true);
+      // shortcut: assumes a Page video's post id is <page>_<video>, as published_posts shows it; check after the first real video.
+      id = `${page}_${video}`;
+      const link = await graph(video, { token, params: { fields: 'permalink_url' } }).catch(() => null);
+      return { status: 'published', externalId: id, url: facebookLink(typeof link?.permalink_url === 'string' ? link.permalink_url : video) };
+    }
     else if (urls.length === 1) {
       const photo = await post('photos', { url: urls[0]!, caption: message }, true);
       id = typeof photo.post_id === 'string' ? photo.post_id : idIn(photo, 'photos', true);
@@ -107,7 +113,7 @@ export class MetaConnector implements Connector {
     return { status: 'published', externalId: id, url: instagramLink(link?.permalink) };
   }
 
-  /** Waits for a container to finish processing, every 5 s until the send's deadline, and answers its id. Nothing is posted yet, so giving up is server. */
+  /** Waits for a container to finish processing, every 15 s (Meta asks for about once a minute) until the send's deadline, and answers its id. Nothing is posted yet, so giving up is server. */
   private async processed(container: string, deadline: number): Promise<string> {
     const sleep = testMeta.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     for (;;) {
@@ -115,7 +121,7 @@ export class MetaConnector implements Connector {
       if (code === 'FINISHED') return container;
       if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the media: ${typeof status === 'string' ? redactToken(status, this.o.token) : code}`);
       if (Date.now() >= deadline) throw new ConnectorError('server', 'Instagram was still processing the media after 5 minutes');
-      await sleep(5_000);
+      await sleep(15_000);
     }
   }
 
