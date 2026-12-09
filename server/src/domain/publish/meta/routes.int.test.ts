@@ -6,6 +6,7 @@ import { createApp } from '../../../app.ts';
 import { config } from '../../../config.ts';
 import { withBrand } from '../../../db/tenant.ts';
 import { open } from '../../../secrets.ts';
+import { publishTick } from '../../../workflows/publish-run.ts';
 import { openChannelSecret } from '../channel-secrets.ts';
 import { GRAPH_VERSION, testGraph } from '../connectors/graph.ts';
 import { fakeReads } from '../fake-reads.ts';
@@ -320,6 +321,23 @@ describe('connecting Facebook and Instagram', () => {
 
     expect(calls).toEqual([]);
     expect(await channelCount(brand)).toBe(0);
+  });
+
+  it("an abandoned login loses its Page tokens once it expires: at the every-minute check for every brand, and at the brand's next connect", async () => {
+    const x = await t.makeBrand();
+    const y = await t.makeBrand();
+    const [a, fresh, c] = [await login(x), await login(x), await login(y)];
+    const expire = (...ids: string[]) => t.adminQuery(`update meta_logins set expires_at = now() - interval '1 minute' where id = any($1::uuid[])`, [ids]);
+    await expire(a, c);
+    await publishTick();
+    for (const id of [a, c]) expect(await loginRow(id)).toMatchObject({ status: 'used', sealed: null });
+    expect(await loginRow(fresh)).toMatchObject({ status: 'authorized', sealed: expect.any(String) });
+
+    const b = await login(x);
+    await expire(b);
+    await connect(x);
+    expect(await loginRow(b)).toMatchObject({ status: 'used', sealed: null });
+    expect(await loginRow(fresh)).toMatchObject({ status: 'authorized', sealed: expect.any(String) });
   });
 
   it('?error=access_denied from Meta redirects with meta_error', async () => {

@@ -3,16 +3,17 @@
 // dropped; Page tokens stay sealed, in the login until it is used and then in channel_secrets.
 import { randomBytes } from 'node:crypto';
 import type { z } from '@hono/zod-openapi';
-import { and, eq, gt } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, lt } from 'drizzle-orm';
 import { config } from '../../../config.ts';
 import type * as C from '../../../contracts/publish.ts';
 import { metaLogins, publishChannels } from '../../../db/schema/publish.ts';
-import { isUuid, withBrand, type Tx } from '../../../db/tenant.ts';
+import { isUuid, withBrand, withTenant, type Tx } from '../../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../../http/errors.ts';
 import { logger } from '../../../log.ts';
 import { open, seal } from '../../../secrets.ts';
 import { foldText } from '../../../text/normalise.ts';
 import { audit } from '../../audit/index.ts';
+import { listBrands } from '../../brands/index.ts';
 import { saveChannelSecret } from '../channel-secrets.ts';
 import { listChannels, safeLink, type Channel } from '../channels.ts';
 import { graph, GRAPH_VERSION } from '../connectors/graph.ts';
@@ -30,9 +31,22 @@ const aad = (loginId: string) => `meta-login:${loginId}`;
 const site = () => config.PUBLIC_URL!.replace(/\/+$/, '');
 const redirectUri = () => `${site()}/api/publish/meta/callback`;
 
+/** The brand's logins past their time drop their sealed Page tokens and can no longer be used. */
+const clearExpired = (tx: Tx, brandId: string) =>
+  tx.update(metaLogins).set({ status: 'used', sealed: null })
+    .where(and(eq(metaLogins.brandId, brandId), isNotNull(metaLogins.sealed), lt(metaLogins.expiresAt, new Date())));
+
+/** Every brand's expired logins, cleared; the every-minute check runs it. One brand failing never stops the others. */
+export async function clearExpiredLogins(): Promise<void> {
+  for (const b of await withTenant(listBrands)) {
+    await withBrand(b.id, (tx) => clearExpired(tx, b.id)).catch((err) => logger.error({ err, brandId: b.id }, 'publish: clearing expired Meta logins failed for one brand'));
+  }
+}
+
 /** A pending login and Meta's dialog for it. MetaUnavailable (503) without the Meta settings. */
 export async function startLogin(tx: Tx, brandId: string): Promise<{ url: string }> {
   metaReady();
+  await clearExpired(tx, brandId);
   const nonce = randomBytes(32).toString('hex');
   await tx.insert(metaLogins).values({ brandId, nonce, expiresAt: new Date(Date.now() + TTL) });
   const q = new URLSearchParams({ client_id: config.META_APP_ID!, redirect_uri: redirectUri(), state: `${brandId}.${nonce}`, response_type: 'code', config_id: config.META_CONFIG_ID! });
