@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { eq } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
 import { config } from '../../config.ts';
 import { publishChannels } from '../../db/schema/publish.ts';
@@ -10,6 +10,7 @@ import { logger } from '../../log.ts';
 import { publishTick, startSend } from '../../workflows/publish-run.ts';
 import { saveChannelSecret } from './channel-secrets.ts';
 import { createChannel, updateChannel } from './channels.ts';
+import { testGraph } from './connectors/graph.ts';
 import { ConnectorError, MockConnector, mockConnector, type Connector } from './connectors/index.ts';
 import { fakeReads } from './fake-reads.ts';
 import { getJob } from './jobs.ts';
@@ -450,6 +451,57 @@ describe('a Meta channel', () => {
     });
     return s;
   }
+  /** Meta's Graph API as a test needs it: answer() gives each call's answer; graphCalls records them. */
+  let graphCalls: { method: string; path: string }[] = [];
+  function fakeGraph(answer: (method: string, path: string) => { status: number; body: unknown }) {
+    graphCalls = [];
+    testGraph.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const c = { method: init?.method ?? 'GET', path: new URL(String(input)).pathname.replace(/^\/v[\d.]+\//, '') };
+      graphCalls.push(c);
+      const a = answer(c.method, c.path);
+      return new Response(JSON.stringify(a.body), { status: a.status });
+    }) as typeof fetch;
+  }
+  afterEach(() => {
+    testGraph.fetch = undefined;
+  });
+  const warnsFor = (warn: { mock: { calls: unknown[][] } }, jobId: string) => warn.mock.calls.filter(([o]) => (o as { jobId?: string }).jobId === jobId);
+
+  it("a refusal fails the job with Meta's own reason, logs it with its kind, and never the token", async () => {
+    const { brand, job } = await meta();
+    fakeGraph(() => ({ status: 400, body: { error: { code: 506, message: `Duplicate status message; access_token=${TOKEN}` } } }));
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      expect(await sendJob(brand, job.id, { reads: fake.reads, now: () => min(1) })).toMatchObject({
+        state: 'failed', retryable: false, error: 'The platform refused this post: Duplicate status message; access_token=[redacted]',
+      });
+      expect(warnsFor(warn, job.id).map(([o]) => o)).toEqual([expect.objectContaining({ kind: 'unsupported', message: expect.stringContaining('Duplicate status message') })]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("the reason goes through the connector's redactLogs before it is shown, logged or stored", async () => {
+    const { brand, job } = await setup();
+    const leaky: Connector = {
+      id: 'mock', validateCredentials: async () => true, healthCheck: async () => true, listCapabilities: mock.listCapabilities, reconcile: async () => ({ found: 'unknown' }),
+      publish: async () => { throw new ConnectorError('scope', `Missing permission for token ${TOKEN}`); },
+      redactLogs: (s) => s.replaceAll(TOKEN, '[redacted]'),
+    };
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      expect(await sendJob(brand, job.id, { reads: fake.reads, connector: leaky, now: () => min(1) })).toMatchObject({
+        state: 'failed', error: expect.stringContaining('Missing permission for token [redacted]'),
+      });
+      expect(warnsFor(warn, job.id).map(([o]) => o)).toEqual([expect.objectContaining({ kind: 'scope', message: 'Missing permission for token [redacted]' })]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(TOKEN);
+    } finally {
+      warn.mockRestore();
+    }
+    expect(JSON.stringify(await t.adminQuery(`select * from publish_jobs where id = $1`, [job.id]))).not.toContain(TOKEN);
+    expect(JSON.stringify(await t.adminQuery(`select * from audit_events where object_id = $1`, [job.id]))).not.toContain(TOKEN);
+  });
 
   it('with no login blocks the job, marks the channel for reconnecting and sends nothing', async () => {
     const { brand, channel, job } = await meta(false);

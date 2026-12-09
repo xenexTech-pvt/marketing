@@ -10,7 +10,8 @@ export type Outcome =
   | { type: 'channel_unavailable'; reason: string }
   | { type: 'manual' }
   | { type: 'sent'; externalId: string; url: string }
-  | { type: 'error'; kind: ConnectorErrorKind; retryAfterSeconds?: number }
+  /** message: the platform's own reason, already through the connector's redactLogs. */
+  | { type: 'error'; kind: ConnectorErrorKind; retryAfterSeconds?: number; message?: string }
   | { type: 'reconciled'; result: Reconciled }
   /** The send never finished: publishing for longer than a send can take. */
   | { type: 'stalled' }
@@ -41,13 +42,13 @@ export const isMissed = (dueAt: Date, now: Date) => now.getTime() - dueAt.getTim
 
 const MAX_RETRY_AFTER = 86_400;
 
-function onError(attempts: number, o: { kind: ConnectorErrorKind; retryAfterSeconds?: number }, maxAttempts: number): Next {
+function onError(attempts: number, o: { kind: ConnectorErrorKind; retryAfterSeconds?: number; message?: string }, maxAttempts: number): Next {
   const spent = attempts >= maxAttempts;
   switch (o.kind) {
     case 'auth':
       return { state: 'blocked', channelStatus: 'needs_reconnect', error: 'The platform refused the channel\'s login: reconnect the channel, then retry' };
     case 'scope':
-      return { state: 'failed', retryable: false, error: 'The channel lacks the permission to post this: post it by hand and confirm with its link' };
+      return { state: 'failed', retryable: false, error: `The channel lacks the permission to post this: post it by hand and confirm with its link${o.message ? ` (the platform said: ${o.message})` : ''}` };
     case 'rate_limited': {
       if (spent) return { state: 'failed', retryable: true, error: `Still rate limited by the platform after ${attempts} attempts` };
       const s = Number.isFinite(o.retryAfterSeconds) ? Math.round(o.retryAfterSeconds!) : 60;
@@ -59,7 +60,7 @@ function onError(attempts: number, o: { kind: ConnectorErrorKind; retryAfterSeco
     case 'timeout':
       return { state: 'unknown', error: 'The send timed out: it may have been posted. Nothing is sent again until that is known' };
     case 'unsupported':
-      return { state: 'failed', retryable: false, error: 'The platform does not support this post' };
+      return { state: 'failed', retryable: false, error: o.message ? `The platform refused this post: ${o.message}` : 'The platform does not support this post' };
   }
 }
 

@@ -1,6 +1,7 @@
 // The Meta connector: a Facebook Page or an Instagram business account, through the Graph API with the Page's token.
 // Built per send from the channel and its opened secret.
 import sharp from 'sharp';
+import { logger } from '../../../log.ts';
 import { getObject, presignDownload, putObject } from '../../../storage/index.ts';
 import { foldText } from '../../../text/normalise.ts';
 import { CAPABILITIES, type Platform } from '../capabilities.ts';
@@ -26,6 +27,12 @@ export async function jpegFor(key: string): Promise<string> {
   return jpg;
 }
 
+/** A storage or conversion failure before any Graph call: logged with its cause (no token is in play), then server. */
+function storageFailed(e: unknown, why: string): ConnectorError {
+  logger.warn({ cause: e instanceof Error ? e.message : String(e) }, `meta: ${why}`);
+  return new ConnectorError('server', why);
+}
+
 export class MetaConnector implements Connector {
   readonly id = 'meta' as const;
   private readonly o: { platform: 'facebook' | 'instagram'; accountId: string; token: string };
@@ -43,8 +50,8 @@ export class MetaConnector implements Connector {
     const message = postText(req);
     if (req.media.length > 1 && req.media.some((m) => m.kind === 'video')) throw new ConnectorError('unsupported', 'Facebook takes a video only on its own, not with other images or videos');
     // Signed before any call, so a failure here is known to have posted nothing.
-    const urls = await Promise.all(req.media.map((m) => presignDownload(m.key))).catch(() => {
-      throw new ConnectorError('server', 'Could not sign the media links for Meta');
+    const urls = await Promise.all(req.media.map((m) => presignDownload(m.key))).catch((e) => {
+      throw storageFailed(e, 'Could not sign the media links for Meta');
     });
     const post = (path: string, params: Record<string, string>, final = false, host: 'graph' | 'graph-video' = 'graph') =>
       graph(`${page}/${path}`, { token, method: 'POST', params, final, host });
@@ -70,8 +77,8 @@ export class MetaConnector implements Connector {
     const { accountId: ig, token } = this.o;
     if (!req.media.length) throw new ConnectorError('unsupported', 'Instagram takes no post without an image or a video');
     const caption = postText(req);
-    const urls = await Promise.all(req.media.map(async (m) => presignDownload(m.kind === 'image' ? await jpegFor(m.key) : m.key))).catch(() => {
-      throw new ConnectorError('server', 'Could not prepare the media links for Instagram');
+    const urls = await Promise.all(req.media.map(async (m) => presignDownload(m.kind === 'image' ? await jpegFor(m.key) : m.key))).catch((e) => {
+      throw storageFailed(e, 'Could not prepare the media links for Instagram');
     });
     const container = async (params: Record<string, string>): Promise<string> => (await graph(`${ig}/media`, { token, method: 'POST', params })).id;
 
@@ -100,7 +107,7 @@ export class MetaConnector implements Connector {
     for (;;) {
       const { status_code: code, status } = await graph(container, { token: this.o.token, params: { fields: 'status_code,status' } });
       if (code === 'FINISHED') return container;
-      if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the video: ${typeof status === 'string' ? status : code}`);
+      if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the video: ${typeof status === 'string' ? redactToken(status, this.o.token) : code}`);
       if (Date.now() >= deadline) throw new ConnectorError('server', 'Instagram was still processing the video after 5 minutes');
       await sleep(5_000);
     }

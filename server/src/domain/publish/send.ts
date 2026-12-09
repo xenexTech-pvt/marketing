@@ -194,7 +194,11 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
         return res.status === 'manual' ? { type: 'manual' } : { type: 'sent', externalId: res.externalId, url: res.url };
       } catch (e) {
         // Anything but a typed answer may have reached the platform: treat it as a timeout and reconcile.
-        if (e instanceof ConnectorError) return { type: 'error', kind: e.kind, retryAfterSeconds: e.retryAfterSeconds };
+        if (e instanceof ConnectorError) {
+          const message = gated.connector.redactLogs?.(e.message) ?? e.message; // the token never gets past here
+          logger.warn({ brandId, jobId, kind: e.kind, message }, 'publish: the platform did not take the post');
+          return { type: 'error', kind: e.kind, retryAfterSeconds: e.retryAfterSeconds, message };
+        }
         logger.error({ err: e, brandId, jobId }, 'publish: connector threw an untyped error');
         return { type: 'error', kind: 'timeout' };
       }

@@ -51,6 +51,11 @@ describe('nextState: the error table (§20.3) from publishing', () => {
   it('unsupported at send time fails, not retryable', () => {
     expect(nextState(at('publishing'), { type: 'error', kind: 'unsupported' }, MAX)).toMatchObject({ state: 'failed', retryable: false });
   });
+  it("a refusal shows the platform's own reason when it gave one", () => {
+    const message = 'Duplicate status message';
+    expect(nextState(at('publishing'), { type: 'error', kind: 'unsupported', message }, MAX)).toMatchObject({ state: 'failed', error: `The platform refused this post: ${message}` });
+    expect(nextState(at('publishing'), { type: 'error', kind: 'scope', message }, MAX).error).toMatch(new RegExp(`by hand.*${message}`));
+  });
   it('the gate or the channel saying no blocks with its reason; manual waits for the owner; sent publishes', () => {
     expect(nextState(at('publishing'), { type: 'gate_refused', reason: 'missed its time' }, MAX)).toEqual({ state: 'blocked', error: 'missed its time' });
     expect(nextState(at('publishing'), { type: 'channel_unavailable', reason: 'The channel is disabled' }, MAX)).toEqual({ state: 'blocked', error: 'The channel is disabled' });

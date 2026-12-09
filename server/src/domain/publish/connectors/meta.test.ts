@@ -7,7 +7,8 @@ vi.mock('../../../storage/index.ts', () => ({
 }));
 
 import sharp from 'sharp';
-import { getObject, putObject } from '../../../storage/index.ts';
+import { logger } from '../../../log.ts';
+import { getObject, presignDownload, putObject } from '../../../storage/index.ts';
 import { GRAPH_VERSION, testGraph } from './graph.ts';
 import { connectorFor } from './index.ts';
 import { MetaConnector, postText, testMeta } from './meta.ts';
@@ -340,10 +341,25 @@ describe('MetaConnector: Instagram publish', () => {
     expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('unsupported');
   });
 
-  it('a storage failure before any call is server', async () => {
-    vi.mocked(getObject).mockRejectedValueOnce(new Error('NoSuchKey'));
-    expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('server');
-    expect(calls).toHaveLength(0);
+  it('a storage failure before any call is server, and its cause is logged', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    try {
+      vi.mocked(getObject).mockRejectedValueOnce(new Error('NoSuchKey'));
+      expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('server');
+      vi.mocked(presignDownload).mockRejectedValueOnce(new Error('signer broke'));
+      expect(await kindOf(fb().publish(req([img('r/1.png')]), 'k1'))).toBe('server');
+      expect(calls).toHaveLength(0);
+      expect(warn.mock.calls.map(([o]) => o)).toEqual([expect.objectContaining({ cause: 'NoSuchKey' }), expect.objectContaining({ cause: 'signer broke' })]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("a container's ERROR status text never carries the token", async () => {
+    answer(ok({ id: 'c1' }), ok({ status_code: 'ERROR', status: `Error: could not fetch ?access_token=${TOKEN} (${TOKEN})` }));
+    const e = await ig().publish(igReq([vid('r/1.mp4')]), 'k1').catch((x) => x);
+    expect(e).toMatchObject({ kind: 'unsupported', message: expect.stringContaining('could not fetch') });
+    expect(e.message).not.toContain(TOKEN);
   });
 });
 
