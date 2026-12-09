@@ -36,6 +36,24 @@ describe('secrets', () => {
     expect(() => open(s.slice(0, i) + (s[i] === 'A' ? 'B' : 'A'), 'a')).toThrow();
   });
 
+  it('a changed tag or IV does not open, nor a tag cut short', () => {
+    const [v, iv, tag, ct] = seal('tok', 'a').split('.') as [string, string, string, string];
+    const flip = (b64: string) => {
+      const b = Buffer.from(b64, 'base64url');
+      b[0]! ^= 1;
+      return b.toString('base64url');
+    };
+    expect(() => open([v, iv, flip(tag), ct].join('.'), 'a')).toThrow();
+    expect(() => open([v, flip(iv), tag, ct].join('.'), 'a')).toThrow();
+    // The first 12 bytes of the right tag: GCM checks only as many bytes as it is given unless the length is pinned.
+    expect(() => open([v, iv, Buffer.from(tag, 'base64url').subarray(0, 12).toString('base64url'), ct].join('.'), 'a')).toThrow();
+  });
+
+  it('a malformed sealed string does not open', () => {
+    const s = seal('tok', 'a');
+    for (const bad of ['', 'tok', 'v1', 'v1.a.b', `v2.${s.slice(3)}`, s.split('.').slice(0, 3).join('.')]) expect(() => open(bad, 'a'), bad).toThrow();
+  });
+
   it('another key does not open', () => {
     const s = seal('tok', 'a');
     config.SECRETS_KEY = key();
