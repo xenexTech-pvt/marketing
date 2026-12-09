@@ -88,10 +88,10 @@ export class MetaConnector implements Connector {
     });
     const container = async (params: Record<string, string>): Promise<string> => idIn(await graph(`${ig}/media`, { token, method: 'POST', params }), 'media');
 
-    const deadline = Date.now() + 5 * 60_000; // one processing budget for the whole send, however many videos
+    const deadline = Date.now() + 5 * 60_000; // one processing budget for the whole send, however many containers
     let creation: string;
     if (urls.length === 1 && req.media[0]!.kind === 'image') creation = await container({ image_url: urls[0]!, caption });
-    else if (urls.length === 1) creation = await this.processed(await container({ media_type: 'REELS', video_url: urls[0]!, caption }), deadline);
+    else if (urls.length === 1) creation = await container({ media_type: 'REELS', video_url: urls[0]!, caption });
     else {
       const children: string[] = [];
       for (const [i, m] of req.media.entries())
@@ -100,20 +100,21 @@ export class MetaConnector implements Connector {
       for (const [i, m] of req.media.entries()) if (m.kind === 'video') await this.processed(children[i]!, deadline);
       creation = await container({ media_type: 'CAROUSEL', children: children.join(','), caption });
     }
+    creation = await this.processed(creation, deadline); // media_publish takes only a finished container
     const id = idIn(await graph(`${ig}/media_publish`, { token, method: 'POST', params: { creation_id: creation }, final: true }), 'media_publish', true);
     // The post is made: a failed link lookup must not fail the send, or it would be sent again.
     const link = await graph(id, { token, params: { fields: 'permalink' } }).catch(() => null);
     return { status: 'published', externalId: id, url: instagramLink(link?.permalink) };
   }
 
-  /** Waits for a video container to finish processing, every 5 s until the send's deadline, and answers its id. Nothing is posted yet, so giving up is server. */
+  /** Waits for a container to finish processing, every 5 s until the send's deadline, and answers its id. Nothing is posted yet, so giving up is server. */
   private async processed(container: string, deadline: number): Promise<string> {
     const sleep = testMeta.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     for (;;) {
       const { status_code: code, status } = await graph(container, { token: this.o.token, params: { fields: 'status_code,status' } });
       if (code === 'FINISHED') return container;
-      if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the video: ${typeof status === 'string' ? redactToken(status, this.o.token) : code}`);
-      if (Date.now() >= deadline) throw new ConnectorError('server', 'Instagram was still processing the video after 5 minutes');
+      if (code === 'ERROR' || code === 'EXPIRED') throw new ConnectorError('unsupported', `Instagram could not process the media: ${typeof status === 'string' ? redactToken(status, this.o.token) : code}`);
+      if (Date.now() >= deadline) throw new ConnectorError('server', 'Instagram was still processing the media after 5 minutes');
       await sleep(5_000);
     }
   }

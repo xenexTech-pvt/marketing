@@ -237,21 +237,23 @@ const igReq = (media: PublishRequest['media'] = []) => req(media, { platform: 'i
 const signed = (key: string) => `https://files.example/${key}?sig=1`;
 
 describe('MetaConnector: Instagram publish', () => {
-  it('posts one image as a container then publishes it', async () => {
-    answer(ok({ id: 'c1' }), ok({ id: 'm1' }), ok({ id: 'm1', permalink: 'https://www.instagram.com/p/AbC1/' }));
+  it('posts one image as a container, waits for it to finish, then publishes it', async () => {
+    answer(ok({ id: 'c1' }), ok({ status_code: 'IN_PROGRESS' }), ok({ status_code: 'FINISHED' }), ok({ id: 'm1' }), ok({ id: 'm1', permalink: 'https://www.instagram.com/p/AbC1/' }));
     expect(await ig().publish(igReq([img('r/1.png')]), 'k1')).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/p/AbC1/' });
-    expect(calls).toHaveLength(3);
+    expect(calls).toHaveLength(5);
     expect(calls[0]).toMatchObject({ host: 'graph.facebook.com', path: `${V}/ig1/media`, method: 'POST', params: { image_url: signed('r/1.png.ig.jpg'), caption: postText(req()), access_token: TOKEN } });
     expect(calls[0]!.params.media_type).toBeUndefined();
-    expect(calls[1]).toMatchObject({ path: `${V}/ig1/media_publish`, method: 'POST', params: { creation_id: 'c1' } });
-    expect(calls[2]).toMatchObject({ path: `${V}/m1`, method: 'GET', params: { fields: 'permalink' } });
+    for (const i of [1, 2]) expect(calls[i]).toMatchObject({ path: `${V}/c1`, method: 'GET', params: { fields: 'status_code,status' } });
+    expect(slept).toEqual([5000]);
+    expect(calls[3]).toMatchObject({ path: `${V}/ig1/media_publish`, method: 'POST', params: { creation_id: 'c1' } });
+    expect(calls[4]).toMatchObject({ path: `${V}/m1`, method: 'GET', params: { fields: 'permalink' } });
     // A failed link lookup after posting still answers published.
-    answer(ok({ id: 'c1' }), ok({ id: 'm1' }), fail({ code: 2, message: 'Service' }, 500));
+    answer(ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), ok({ id: 'm1' }), fail({ code: 2, message: 'Service' }, 500));
     expect(await ig().publish(igReq([img('r/1.png')]), 'k1')).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/' });
   });
 
   it('converts the PNG render to JPEG', async () => {
-    answer(ok({ id: 'c1' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/p/AbC1/' }));
+    answer(ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/p/AbC1/' }));
     await ig().publish(igReq([img('tenant/t/brand/b/snapshot/r1.png')]), 'k1');
     expect(getObject).toHaveBeenCalledWith('tenant/t/brand/b/snapshot/r1.png');
     expect(putObject).toHaveBeenCalledTimes(1);
@@ -262,18 +264,19 @@ describe('MetaConnector: Instagram publish', () => {
   });
 
   it('posts a carousel', async () => {
-    answer(ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ id: 'c3' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c4' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/p/AbC1/' }));
+    answer(ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ id: 'c3' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c4' }), ok({ status_code: 'FINISHED' }), ok({ id: 'm1' }), ok({ permalink: 'https://www.instagram.com/p/AbC1/' }));
     const res = await ig().publish(igReq([img('r/1.png'), vid('r/2.mp4'), img('r/3.png')]), 'k1');
     expect(res).toEqual({ status: 'published', externalId: 'm1', url: 'https://www.instagram.com/p/AbC1/' });
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
-      `POST ${V}/ig1/media`, `POST ${V}/ig1/media`, `POST ${V}/ig1/media`, `GET ${V}/c2`, `POST ${V}/ig1/media`, `POST ${V}/ig1/media_publish`, `GET ${V}/m1`,
+      `POST ${V}/ig1/media`, `POST ${V}/ig1/media`, `POST ${V}/ig1/media`, `GET ${V}/c2`, `POST ${V}/ig1/media`, `GET ${V}/c4`, `POST ${V}/ig1/media_publish`, `GET ${V}/m1`,
     ]);
     expect(calls[0]!.params).toEqual({ image_url: signed('r/1.png.ig.jpg'), is_carousel_item: 'true', access_token: TOKEN });
     expect(calls[1]!.params).toEqual({ media_type: 'VIDEO', video_url: signed('r/2.mp4'), is_carousel_item: 'true', access_token: TOKEN });
     expect(calls[2]!.params).toEqual({ image_url: signed('r/3.png.ig.jpg'), is_carousel_item: 'true', access_token: TOKEN });
     expect(calls[3]!.params.fields).toBe('status_code,status'); // the video child must finish processing before the carousel is made
     expect(calls[4]!.params).toEqual({ media_type: 'CAROUSEL', children: 'c1,c2,c3', caption: postText(req()), access_token: TOKEN });
-    expect(calls[5]!.params).toMatchObject({ creation_id: 'c4' });
+    expect(calls[5]!.params.fields).toBe('status_code,status'); // and the carousel container before it is published
+    expect(calls[6]!.params).toMatchObject({ creation_id: 'c4' });
     expect(vi.mocked(putObject).mock.calls.map((c) => c[0]).sort()).toEqual(['r/1.png.ig.jpg', 'r/3.png.ig.jpg']); // converted in parallel
   });
 
@@ -326,30 +329,30 @@ describe('MetaConnector: Instagram publish', () => {
     const transient = [fail({ code: 2, message: 'Service' }, 500), new TypeError('fetch failed'), timeout(), fail({ code: 1, message: 'Unknown' }), fail({ code: 100, message: 'x', is_transient: true })];
     const carousel = igReq([img('r/1.png'), vid('r/2.mp4')]);
     for (const a of transient) {
-      // Before media_publish: a container, a child, the child's status, the carousel container, the Reel's status.
+      // Before media_publish: a container and its status, a child, the child's status, the carousel container and its status, the Reel's status.
       for (const [media, before] of [
-        [[img('r/1.png')], []], [[vid('r/1.mp4')], []], [[vid('r/1.mp4')], [ok({ id: 'c1' })]],
+        [[img('r/1.png')], []], [[img('r/1.png')], [ok({ id: 'c1' })]], [[vid('r/1.mp4')], []], [[vid('r/1.mp4')], [ok({ id: 'c1' })]],
       ] as [PublishRequest['media'], Answer[]][]) {
         answers = [...before, a];
         expect(await kindOf(ig().publish(igReq(media), 'k1'))).toBe('server');
       }
-      for (const n of [0, 1, 2, 3]) {
-        answers = [...[ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' })].slice(0, n), a];
+      for (const n of [0, 1, 2, 3, 4]) {
+        answers = [...[ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c3' })].slice(0, n), a];
         expect(await kindOf(ig().publish(carousel, 'k1'))).toBe('server');
       }
       // media_publish itself, in every shape.
-      answers = [ok({ id: 'c1' }), a];
+      answers = [ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), a];
       expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('timeout');
       answers = [ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), a];
       expect(await kindOf(ig().publish(igReq([vid('r/1.mp4')]), 'k1'))).toBe('timeout');
-      answers = [ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c3' }), a];
+      answers = [ok({ id: 'c1' }), ok({ id: 'c2' }), ok({ status_code: 'FINISHED' }), ok({ id: 'c3' }), ok({ status_code: 'FINISHED' }), a];
       expect(await kindOf(ig().publish(carousel, 'k1'))).toBe('timeout');
     }
     // A 2xx from media_publish without an id may have posted: reconcile it, never record an undefined id.
-    answers = [ok({ id: 'c1' }), ok({})];
+    answers = [ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), ok({})];
     expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('timeout');
     // A plain refusal there keeps its kind.
-    answers = [ok({ id: 'c1' }), fail({ code: 9007, message: 'Media ID is not available' })];
+    answers = [ok({ id: 'c1' }), ok({ status_code: 'FINISHED' }), fail({ code: 9007, message: 'Media ID is not available' })];
     expect(await kindOf(ig().publish(igReq([img('r/1.png')]), 'k1'))).toBe('unsupported');
   });
 
