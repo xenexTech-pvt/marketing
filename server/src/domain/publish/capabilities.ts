@@ -2,7 +2,7 @@
 // lastVerified is the date a platform's connector was checked against the platform's docs, null until then.
 // Facebook (2026-12-09): the Graph version and Page endpoints; Meta's docs state no text or photo-count limit below these.
 // Instagram (2026-12-09): the content publishing endpoints, JPEG only, captions of at most 2200 characters; Meta takes up
-// to 20 carousel items, 10 is kept.
+// to 20 carousel items, 10 is kept. Its feed refuses 9:16 images: 9:16 is for Reels only (fit.ts, VIDEO_ONLY).
 
 export const platforms = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'whatsapp', 'email', 'website'] as const;
 export type Platform = (typeof platforms)[number];
