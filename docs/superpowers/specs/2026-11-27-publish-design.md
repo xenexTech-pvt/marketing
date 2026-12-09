@@ -30,6 +30,8 @@ Published: the post's link and ID are stored for the Results module
 
 A real connector, for Facebook or Instagram for example, is then a single file behind the same contract. It needs the owner's app credentials and the platform's review first.
 
+Update, 2026-12-09: the Meta connector (Facebook and Instagram) now exists; see `2026-12-09-meta-connector-design.md`. The line above about no credentials was true for this sprint.
+
 ## 3. In scope
 
 - **Channels.** The brand's accounts by platform, each with its mode (manual for now) and status. A capability table per platform holds text limits, accepted image shapes and media counts (§9.1), marked with the date it was last checked.
