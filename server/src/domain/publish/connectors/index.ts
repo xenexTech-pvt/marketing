@@ -1,10 +1,12 @@
 import type { ChannelSecret } from '../channel-secrets.ts';
 import type { Channel } from '../channels.ts';
 import { manualConnector } from './manual.ts';
+import { MetaConnector } from './meta.ts';
 import { MockConnector } from './mock.ts';
 import { ConnectorError, type Connector } from './types.ts';
 
 export { manualConnector } from './manual.ts';
+export { MetaConnector } from './meta.ts';
 export { MockConnector, type MockStep } from './mock.ts';
 export * from './types.ts';
 
@@ -21,7 +23,10 @@ export function connectorFor(
   if (channel.mode !== 'api') return manualConnector;
   if (apiConnector) return apiConnector;
   if (channel.connector === 'mock') return mockConnector;
-  // shortcut: there is no Meta connector yet, so a Meta channel blocks even with its secret; the connector replaces this.
-  if (channel.connector === 'meta') throw new ConnectorError('auth', 'The channel has no login: reconnect it');
+  if (channel.connector === 'meta') {
+    const { platform, externalId } = channel;
+    if (!secret?.token || !externalId || (platform !== 'facebook' && platform !== 'instagram')) throw new ConnectorError('auth', 'The channel has no login: reconnect it');
+    return new MetaConnector({ platform, accountId: externalId, token: secret.token });
+  }
   return manualConnector;
 }
