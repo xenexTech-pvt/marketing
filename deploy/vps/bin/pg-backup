@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Dump the Prachaar databases (marketing, marketing_dbos), kept 14 days. Installed at
+# /opt/marketing/bin/pg-backup. Runs nightly from /etc/cron.d/marketing-pg-backup
+# and from bin/deploy before each server migration.
+# Restore one database:
+#   docker exec -i marketing-postgres pg_restore -U marketing -d <db> --clean --if-exists < /var/backups/marketing/<stamp>/<db>.dump
+# Not covered: the SeaweedFS volume (uploads and renders), docker volume marketing_seaweedfs.
+set -euo pipefail
+
+root=/var/backups/marketing
+dir=$root/$(date +%Y%m%d-%H%M%S)
+mkdir -p -m 700 "$root" "$dir"
+for db in $(docker exec marketing-postgres psql -U marketing -d postgres -Atc "SELECT datname FROM pg_database WHERE datname IN ('marketing', 'marketing_dbos')"); do
+  docker exec marketing-postgres pg_dump -U marketing -Fc "$db" > "$dir/$db.dump.tmp"
+  mv "$dir/$db.dump.tmp" "$dir/$db.dump"
+done
+find "$root" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
+echo "$(date '+%F %T') wrote $dir ($(du -sh "$dir" | cut -f1))"

@@ -1,0 +1,45 @@
+# Prachaar data services, installed at /opt/marketing/compose.yml.
+# The pm2 apps run on the host and reach these on loopback; nginx exposes the S3 bucket path only.
+#   cd /opt/marketing && docker compose up -d
+name: marketing
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18 # same image as server/docker-compose.dev.yml
+    container_name: marketing-postgres
+    restart: unless-stopped
+    env_file: postgres.env # POSTGRES_PASSWORD of the owner role `marketing` (mode 600)
+    environment:
+      POSTGRES_USER: marketing
+      POSTGRES_DB: marketing
+    ports:
+      - "127.0.0.1:5438:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "marketing"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.55
+    container_name: marketing-seaweedfs
+    restart: unless-stopped
+    # s3.json (mode 600) holds the one identity; with identities set, unsigned requests are refused.
+    command: server -s3 -s3.config=/etc/seaweedfs/s3.json -dir=/data -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=1024
+    ports:
+      - "127.0.0.1:8334:8333"
+    volumes:
+      - seaweedfs:/data
+      - ./s3.json:/etc/seaweedfs/s3.json:ro
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+
+volumes:
+  postgres:
+  seaweedfs:

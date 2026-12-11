@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Build one Prachaar app into a fresh release dir, switch to it, health-check,
+# and roll back on failure. Installed at /opt/marketing/bin/deploy.
+#
+# Usage: deploy <web|server> <commit-sha> < source.tar.gz
+# The tarball is that repo folder as its root. By hand, from the repo root:
+#   git archive --format=tar.gz HEAD:server | ssh xenex /opt/marketing/bin/deploy server "$(git rev-parse HEAD)"
+#   git archive --format=tar.gz HEAD:web    | ssh xenex /opt/marketing/bin/deploy web    "$(git rev-parse HEAD)"
+# Deploy server before web when server/openapi.json changed.
+set -euo pipefail
+
+app=${1:-} sha=${2:-}
+if [[ ! $app =~ ^(web|server)$ || ! $sha =~ ^[0-9a-f]{40}$ ]]; then
+  echo "usage: deploy <web|server> <40-char sha> < source.tar.gz" >&2
+  exit 2
+fi
+
+base=/opt/marketing/$app
+# One lock for both apps: two builds at once can run the shared box out of memory.
+exec 9>/opt/marketing/.deploy.lock
+flock -w 1800 9 || { echo "timed out waiting for another deploy"; exit 3; }
+
+rel=$base/releases/$(date +%Y%m%d-%H%M%S)-${sha:0:7}
+mkdir -p "$rel"
+tar -xzf - -C "$rel"
+exec </dev/null
+echo "$sha" > "$rel/REVISION"
+cd "$rel"
+
+if [[ $app == web ]]; then
+  echo "==> pnpm install"
+  pnpm install --frozen-lockfile
+  echo "==> build"
+  SITE_URL=https://pr.xenextech.com NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=3072 pnpm build
+  # output: "standalone" leaves static assets and public/ out of the server bundle.
+  cp -r .next/static .next/standalone/.next/static
+  cp -r public .next/standalone/public
+  only=marketing-web port=3040 path=/
+else
+  ln -s "$base/shared/.env.production" .env # read by pnpm db:migrate and pnpm seed
+  echo "==> pnpm install"
+  pnpm install --frozen-lockfile --prod
+  /opt/marketing/bin/pg-backup # snapshot before the migration
+  echo "==> migrate"
+  pnpm db:migrate
+  pnpm seed # idempotent: the one tenant, TENANT_SLUG
+  only=marketing-api port=3041 path=/api/health
+fi
+
+prev=$(readlink "$base/current" || true)
+ln -sfn "$rel" "$base/current.tmp" && mv -T "$base/current.tmp" "$base/current"
+echo "==> reload $only"
+pm2 startOrReload /opt/marketing/ecosystem.config.js --only "$only" --update-env
+
+if curl -fsS -o /dev/null --retry 45 --retry-delay 2 --retry-connrefused "http://127.0.0.1:$port$path"; then
+  pm2 save >/dev/null
+  ls -1dt "$base"/releases/*/ | tail -n +4 | xargs -r rm -rf # keep the newest 3
+  echo "==> $app ${sha:0:7} is live"
+else
+  echo "==> health check failed on 127.0.0.1:$port$path"
+  if [[ -n $prev ]]; then
+    ln -sfn "$prev" "$base/current.tmp" && mv -T "$base/current.tmp" "$base/current"
+    pm2 startOrReload /opt/marketing/ecosystem.config.js --only "$only" --update-env
+    echo "==> rolled back to $(basename "$prev")"
+  fi
+  exit 1
+fi

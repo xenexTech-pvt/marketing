@@ -1,0 +1,2 @@
+# Installed at /etc/cron.d/marketing-pg-backup.
+5 3 * * * root /opt/marketing/bin/pg-backup >> /var/log/marketing/pg-backup.log 2>&1

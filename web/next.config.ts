@@ -5,7 +5,7 @@ import type { NextConfig } from "next";
 const API_URL = process.env.API_URL ?? `http://127.0.0.1:${process.env.API_PORT ?? "8000"}`;
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  output: "standalone", // the box runs .next/standalone/server.js under pm2 (deploy/vps)
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

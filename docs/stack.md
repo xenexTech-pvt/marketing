@@ -464,4 +464,7 @@ Where the built system differs from this document. The code and `docs/structure.
 | Whisper.cpp, Piper, Ollama, Nodemailer | Not installed | Not part of the first build; Studio leaves out voice and speech, Approve leaves out reminders (their designs) |
 | pgvector for brand-filtered retrieval | The pgvector image is used in `docker-compose.dev.yml`, but no table has a vector column | No module needed retrieval |
 | API on 127.0.0.1:3041, web on 3040 | Development defaults are API 8000 (`PORT`) and web 3000 (`web/playwright.config.ts`); production ports are set by `PORT` and `pnpm start -p` | Development only; production takes its port from `PORT` |
-| `deploy/vps/` with copies of what is installed on the box | Not in the repository yet | No deployment has been made |
+| `deploy/vps/` with copies of what is installed on the box | `deploy/vps/` holds them (see its README); deployed at pr.xenextech.com on 2026-12-11 | |
+| Postgres on 127.0.0.1:5436 | 127.0.0.1:5438 | CLiQ Campus took 5436 first |
+| Uploads go straight to R2 | SeaweedFS on the box (127.0.0.1:8334), bucket `prachaar-media` served at `https://pr.xenextech.com/prachaar-media/` | No new account or keys for the pilot; same origin, so no CORS. Move to R2 if the disk gets tight |
+| Better Auth guards the app | nginx basic auth on `/app` and `/api`; the landing page is public | There is no login yet (`docs/status.md`, section 4) |
