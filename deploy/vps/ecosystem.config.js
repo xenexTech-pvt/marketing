@@ -33,8 +33,10 @@ module.exports = {
       cwd: '/opt/marketing/server/current',
       script: 'src/main.ts', // Node runs the TypeScript directly (type stripping)
       interpreter: 'node', // pm2 would pick another runtime for .ts
-      // Absolute: cluster workers start in pm2's cwd, not the app's. Keeps the secrets out of pm2's dump.
-      node_args: '--env-file=/opt/marketing/server/shared/.env.production',
+      // --env-file is absolute: cluster workers start in pm2's cwd, not the app's; it keeps the secrets out of
+      // pm2's dump. strict: pm2 only logs an unhandled rejection, so a failed startup (main.ts's top-level await)
+      // would leave a worker alive that never listens; strict makes it exit and pm2 restart it.
+      node_args: '--env-file=/opt/marketing/server/shared/.env.production --unhandled-rejections=strict',
       max_memory_restart: '768M',
       ...common,
       // pm2 sets NODE_APP_INSTANCE per worker, which names its DBOS executor (api-0, api-1).
