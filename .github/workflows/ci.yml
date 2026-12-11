@@ -1,0 +1,115 @@
+# Checks every push and pull request; a push to main then deploys what changed to pr.xenextech.com.
+# Deploys go through a key pinned to /opt/marketing/bin/deploy on the box (deploy/vps/README.md);
+# without the VPS_* secrets a deploy job warns and skips. Run it by hand to check and deploy both apps.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      server: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.server == 'true' }}
+      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            server: ['server/**']
+            web: ['web/**']
+
+  server:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: server/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - name: Postgres and SeaweedFS
+        run: |
+          docker compose -f docker-compose.dev.yml up -d --wait
+          timeout 60 bash -c 'until curl -s -o /dev/null http://127.0.0.1:8333; do sleep 1; done'
+      - name: ffmpeg (production renders video with it)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm openapi:check
+      - run: pnpm test
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsc --noEmit
+      # The production build runs on the box during the deploy.
+
+  deploy-server:
+    needs: [changes, server]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-24.04
+    concurrency: deploy-server
+    env:
+      APP: server
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy server
+        env: &vps
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: &deploy |
+          if [ -z "$VPS_SSH_KEY" ]; then echo "::warning::VPS_SSH_KEY is not set: skipping the deploy"; exit 0; fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          git archive --format=tar.gz "HEAD:$APP" |
+            ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o BatchMode=yes "$VPS_USER@$VPS_HOST" "$APP" "$GITHUB_SHA"
+
+  # After the server, so a web build never reaches the box before the API it calls.
+  deploy-web:
+    needs: [changes, server, web, deploy-server]
+    # deploy-server counts as done when it succeeded, or when the server did not change at all.
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.changes.outputs.web == 'true' && needs.web.result == 'success'
+      && (needs.deploy-server.result == 'success' || (needs.deploy-server.result == 'skipped' && needs.server.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    concurrency: deploy-web
+    env:
+      APP: web
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy web
+        env: *vps
+        run: *deploy

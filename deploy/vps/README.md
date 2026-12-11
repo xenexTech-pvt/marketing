@@ -34,4 +34,6 @@ git archive --format=tar.gz HEAD:server | ssh xenex /opt/marketing/bin/deploy se
 git archive --format=tar.gz HEAD:web | ssh xenex /opt/marketing/bin/deploy web "$(git rev-parse HEAD)"
 ```
 
-The server deploy dumps both databases, runs `pnpm db:migrate` and `pnpm seed`, then reloads `marketing-api`. Each deploy health-checks and rolls back on failure. No CI deploy yet.
+The server deploy dumps both databases, runs `pnpm db:migrate` and `pnpm seed`, then reloads `marketing-api`. Each deploy health-checks and rolls back on failure.
+
+**CI** (`.github/workflows/ci.yml`): every push and pull request runs the checks of the app it touches (server: typecheck, `openapi:check`, `pnpm test` against the dev containers; web: `tsc --noEmit`). A push to `main` then runs the commands above for each changed app, server before web, through a key pinned to `/opt/marketing/bin/deploy` in root's `authorized_keys` (secrets `VPS_HOST`, `VPS_USER`, `VPS_KNOWN_HOSTS`, `VPS_SSH_KEY`). Run the workflow by hand (Actions, CI, Run workflow) to check and deploy both. The key was pinned with `bash docs/setup-ci-deploy-keys.sh marketing` from the xenex workspace; its private half is in `~/.ssh/marketing-ci/` on the devops Mac. Files in `deploy/vps/` are installed by hand, not by CI.
