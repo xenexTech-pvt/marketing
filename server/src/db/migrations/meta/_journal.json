@@ -57,6 +57,13 @@
       "when": 1797155789106,
       "tag": "0007_noisy_arclight",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797158050602,
+      "tag": "0008_clever_nighthawk",
+      "breakpoints": true
     }
   ]
 }

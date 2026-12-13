@@ -68,6 +68,14 @@ describe('generateImages', () => {
     expect(await t.adminQuery('select input_tokens, ok from cost_events')).toEqual([{ input_tokens: 2, ok: true }]);
   });
 
+  it('refuses to repeat a call whose attempt already has a cost row, before calling the provider', async () => {
+    const once = () => generateImages({ brandId: brand, runType: 'studio_picture', runId: 'run-1', prompt: 'p', aspectRatio: '1:1', count: 2, attempt: 'wf-1:0' });
+    await once();
+    await expect(once()).rejects.toThrow(expect.objectContaining({ retryable: true, message: expect.stringContaining('interrupted') }));
+    expect(mockImages.calls).toHaveLength(1);
+    expect(await t.adminQuery('select input_tokens from cost_events')).toEqual([{ input_tokens: 2 }]);
+  });
+
   it('imagesReady throws ImagesUnavailable when IMAGE_MODEL is unset, or an OpenRouter model has no key', () => {
     config.IMAGE_MODEL = undefined;
     expect(imagesReady).toThrow(ImagesUnavailable);

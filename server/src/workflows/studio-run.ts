@@ -73,10 +73,13 @@ export const studioPictureWorkflow = DBOS.registerWorkflow(
     try {
       const calls = await DBOS.runStep(async () => pictureCalls(count), { name: 'calls' });
       let made = 0;
-      // shortcut: a failed provider call is not repeated by itself (its outcome, and so its charge, may be unknown); the
-      // owner retries the run, which asks only for the pictures still missing.
-      for (let call = 0; call < calls; call++)
-        made += (await DBOS.runStep(() => makePictures(brandId, runId, draftId, slide, count, photoStyle, call), { name: `call-${call}` })).made;
+      // A failed provider call is not repeated by itself, and neither is one a crash interrupted: DBOS replays the step,
+      // and the replay finds the cost row of its attempt (this workflow and call) and fails the run retryably. The owner
+      // retries, which asks only for the pictures still missing.
+      for (let call = 0; call < calls; call++) {
+        const attempt = `${DBOS.workflowID}:${call}`;
+        made += (await DBOS.runStep(() => makePictures(brandId, runId, draftId, slide, count, photoStyle, call, attempt), { name: `call-${call}` })).made;
+      }
       await DBOS.runStep(
         () => setRunState(brandId, runId, made ? 'completed' : 'failed_retryable', made ? {} : { error: 'The image model sent back no pictures; retry' }),
         { name: 'finish' },

@@ -5982,7 +5982,21 @@
           "slides": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/StudioSlideText"
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/StudioSlideText"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "The slide's index in baseVersion, so its picture options follow it when slides are removed. Leave out for a new slide. Not stored."
+                    }
+                  }
+                }
+              ]
             },
             "maxItems": 10
           },
@@ -6042,7 +6056,11 @@
                   "type": "string"
                 },
                 "slide": {
-                  "type": "integer"
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "The slide, from 0, in the current version; null when the slide it was made for is gone."
                 },
                 "width": {
                   "type": "integer"

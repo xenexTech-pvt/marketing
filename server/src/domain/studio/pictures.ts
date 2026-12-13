@@ -79,16 +79,22 @@ export const pictureCalls = (count: number) => Math.ceil(count / imagesReady().m
 
 /**
  * One workflow step: one provider call for up to maxPerCall of the `count` pictures still wanted (call is its index). Keeps
- * each picture sharp can read, under the brand's prefix, and adds what it kept to the run's counts.pictures.
+ * each picture sharp can read, under the brand's prefix, and adds what it kept to the run's counts.pictures. `attempt` is
+ * the same when DBOS replays the step after a crash, so a replay is refused instead of paying and storing twice.
  */
 export async function makePictures(
-  brandId: string, runId: string, draftId: string, slide: number, count: number, photoStyle: string | undefined, call: number,
+  brandId: string, runId: string, draftId: string, slide: number, count: number, photoStyle: string | undefined, call: number, attempt: string,
 ): Promise<{ made: number }> {
-  const { brief, template, content, entry } = await withBrand(brandId, (tx) => assertPicturable(tx, brandId, draftId, slide));
+  const { brief, template, content, entry } = await withBrand(brandId, async (tx) => {
+    // A cancel can land before the workflow exists, where DBOS cannot stop it; no paid call once the run is not running.
+    const [run] = await tx.select({ state: studioRuns.state }).from(studioRuns).where(and(eq(studioRuns.id, runId), eq(studioRuns.brandId, brandId)));
+    if (run?.state !== 'running') throw new ConflictError('The run was cancelled');
+    return assertPicturable(tx, brandId, draftId, slide);
+  });
   const n = Math.min(entry.maxPerCall, count - call * entry.maxPerCall);
   if (n <= 0) return { made: 0 };
   const prompt = picturePrompt({ brief, photoStyle, template: template === 'offer' ? 'offer' : 'headline' });
-  const got = await generateImages({ brandId, runType: 'studio_picture', runId, prompt, aspectRatio: pictureRatio(content.ratios), count: n });
+  const got = await generateImages({ brandId, runType: 'studio_picture', runId, prompt, aspectRatio: pictureRatio(content.ratios), count: n, attempt });
   const each = got.providerCostUsd !== null && got.images.length ? String(Number((Number(got.providerCostUsd) / got.images.length).toFixed(6))) : null;
   return withBrand(brandId, async (tx) => {
     const tenant = await tenantOf(tx);
@@ -114,7 +120,7 @@ export async function makePictures(
   });
 }
 
-export type PictureView = { id: string; slide: number; width: number; height: number; assetId: string | null; inUse: boolean; createdAt: Date; objectKey: string };
+export type PictureView = { id: string; slide: number | null; width: number; height: number; assetId: string | null; inUse: boolean; createdAt: Date; objectKey: string };
 
 /** The draft's picture options, newest first; inUse when the current version shows the picture's asset on a slide. */
 export async function listPictures(tx: Tx, brandId: string, draftId: string): Promise<PictureView[]> {
@@ -147,7 +153,7 @@ export async function pictureAsset(tx: Tx, brandId: string, draftId: string, pic
     : [];
   if (!p) throw new NotFoundError('studio_picture', pictureId);
   if (p.assetId) return getAsset(tx, brandId, p.assetId);
-  if (!(await currentContent(tx, draftId, d.currentVersion)).slides[p.slide]) throw new ConflictError(`Slide ${p.slide + 1}, which this picture was made for, no longer exists`);
+  if (p.slide === null || !(await currentContent(tx, draftId, d.currentVersion)).slides[p.slide]) throw new ConflictError('The slide this picture was made for no longer exists');
   const ext = p.objectKey.slice(p.objectKey.lastIndexOf('.') + 1);
   const n = (await tx.select({ id: studioPictures.id }).from(studioPictures).where(and(eq(studioPictures.brandId, brandId), sql`${studioPictures.assetId} is not null`))).length + 1;
   const source = await saveGeneratedImage(tx, brandId, {

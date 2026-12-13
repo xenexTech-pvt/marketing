@@ -1,10 +1,10 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { CostConfirm, MoneyText, MutationError, RunProgress } from '@/components/app';
-import { api, unwrap, type Schemas } from '@/lib/api/client';
+import { api, unwrap, type Money, type Schemas } from '@/lib/api/client';
 import { cancelRun, fetchRun, picturesKey, retryRun, runKey, useAct, usePictures, type Template } from './lib';
 
 const COUNT = 3;
@@ -12,8 +12,8 @@ const COUNT = 3;
 type Props = {
   brandId: string;
   draftId: string;
-  /** The slide's index, from 0. */
-  slide: number;
+  /** The slide's index, from 0, in the saved version; none for a slide added in the form and not saved yet. */
+  slide: number | undefined;
   /** How the slide is named on screen: "slide 2", or "the image" on a single image. */
   label: string;
   template: Template;
@@ -36,10 +36,10 @@ export function SlidePictures({ brandId, draftId, slide, label, template, brief,
   const [runId, setRunId] = useState<string | null>(null);
   const list = usePictures(brandId, draftId);
   const estimate = useAct(brandId, () =>
-    unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/pictures/estimate', { params: { path: { brandId, id: draftId } }, body: { slide, count: COUNT } })),
+    unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/pictures/estimate', { params: { path: { brandId, id: draftId } }, body: { slide: slide ?? 0, count: COUNT } })),
   );
   const start = useAct(brandId, () =>
-    unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/pictures', { params: { path: { brandId, id: draftId } }, body: { slide, count: COUNT } })),
+    unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/pictures', { params: { path: { brandId, id: draftId } }, body: { slide: slide ?? 0, count: COUNT } })),
   );
   const use = useAct(brandId, (pictureId: string) =>
     unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/pictures/{pictureId}/asset', { params: { path: { brandId, id: draftId, pictureId } } })),
@@ -48,10 +48,10 @@ export function SlidePictures({ brandId, draftId, slide, label, template, brief,
   if (template === 'quote') return <p className="text-sm text-muted">A quote&apos;s photo is the person quoted, so it can&apos;t be generated.</p>;
 
   const why = !pictures?.available ? 'Picture generation is not set up on this server.'
-    : dirty ? 'Save your changes first: pictures are made from the saved brief.'
+    : dirty || slide === undefined ? 'Save your changes first: pictures are made from the saved brief.'
     : !brief.trim() ? `Write a picture brief for ${label} first.`
     : null;
-  const options = (list.data?.pictures ?? []).filter((p) => p.slide === slide);
+  const options = slide === undefined ? [] : (list.data?.pictures ?? []).filter((p) => p.slide === slide);
 
   return (
     <div className="grid gap-2">
@@ -78,7 +78,7 @@ export function SlidePictures({ brandId, draftId, slide, label, template, brief,
           Making {estimate.data.count} pictures for {label}. None goes on the slide until you pick it.
         </CostConfirm>
       ) : null}
-      {runId ? <PictureRun brandId={brandId} draftId={draftId} id={runId} onDone={() => setRunId(null)} /> : null}
+      {runId ? <PictureRun brandId={brandId} draftId={draftId} id={runId} perPicture={pictures?.perPicture ?? null} onDone={() => setRunId(null)} /> : null}
       {options.length ? (
         <ul aria-label={`Pictures for ${label}`} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {options.map((p, i) => {
@@ -102,13 +102,20 @@ export function SlidePictures({ brandId, draftId, slide, label, template, brief,
   );
 }
 
-/** Follows a picture run; when it ends the options and the assets are read again. */
-function PictureRun({ brandId, draftId, id, onDone }: { brandId: string; draftId: string; id: string; onDone: () => void }) {
+const times = (m: Money, n: number): Money => ({ npr: (Number(m.npr) * n).toFixed(2), usd: (Number(m.usd) * n).toFixed(4) });
+
+/**
+ * Follows a picture run; when it ends the options and the assets are read again. A run that brought fewer pictures than
+ * it asked for offers to make the rest, at their price: retrying asks only for those.
+ */
+function PictureRun({ brandId, draftId, id, perPicture, onDone }: { brandId: string; draftId: string; id: string; perPicture: Money | null; onDone: () => void }) {
   const key = runKey(brandId, id);
   const run = useQuery({ queryKey: key, queryFn: () => fetchRun(brandId, id) });
   const state = run.data?.state;
   const settled = !!state && state !== 'running' && state !== 'awaiting_approval';
   const client = useQueryClient();
+  const rest = useMutation({ mutationFn: () => retryRun(brandId, id), onSettled: () => client.invalidateQueries({ queryKey: key }) });
+  const missing = state === 'completed' ? (run.data?.counts.asked ?? 0) - (run.data?.counts.pictures ?? 0) : 0;
   useEffect(() => {
     if (!settled) return;
     client.invalidateQueries({ queryKey: picturesKey(brandId, draftId) });
@@ -117,9 +124,15 @@ function PictureRun({ brandId, draftId, id, onDone }: { brandId: string; draftId
   return (
     <div className="grid gap-2">
       <RunProgress queryKey={key} fetchRun={() => fetchRun(brandId, id)} onCancel={() => cancelRun(brandId, id)} onRetry={() => retryRun(brandId, id)} label="Making pictures" />
-      {state === 'completed' && (run.data?.counts.pictures ?? 0) < (run.data?.counts.asked ?? 0) ? (
-        <p className="text-sm text-muted">{run.data?.counts.pictures} of {run.data?.counts.asked} pictures arrived. Retry asks only for the rest.</p>
+      {missing > 0 ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm text-muted">{run.data?.counts.pictures} of {run.data?.counts.asked} pictures arrived.</p>
+          <button type="button" className="btn btn-secondary" disabled={rest.isPending} onClick={() => rest.mutate()}>
+            Make the missing {missing === 1 ? 'picture' : `${missing} pictures`}{perPicture ? <> (<MoneyText value={times(perPicture, missing)} />)</> : null}
+          </button>
+        </div>
       ) : null}
+      <MutationError error={rest.error} />
       {settled ? <button type="button" className="btn btn-quiet justify-self-start" onClick={onDone}>Dismiss</button> : null}
     </div>
   );

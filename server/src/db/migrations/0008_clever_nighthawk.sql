@@ -1,0 +1,1 @@
+ALTER TABLE "studio_pictures" ALTER COLUMN "slide" DROP NOT NULL;

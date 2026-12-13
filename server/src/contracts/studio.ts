@@ -60,7 +60,10 @@ export const Content = z
 export const ContentPatch = z
   .object({
     copies: z.array(Copy).max(10).openapi({ description: 'Replaces the copy of each language listed; languages not listed are kept.' }),
-    slides: z.array(SlideText).max(10), scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
+    slides: z.array(SlideText.extend({
+      from: z.number().int().min(0).optional().openapi({ description: "The slide's index in baseVersion, so its picture options follow it when slides are removed. Leave out for a new slide. Not stored." }),
+    })).max(10),
+    scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
     baseVersion: z.number().int().optional().openapi({ description: 'The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one.' }),
   })
   .partial()
@@ -193,7 +196,7 @@ export const PictureRequest = z
 export const PictureList = z
   .object({
     pictures: z.array(z.object({
-      id: z.string(), slide: z.number().int(), width: z.number().int(), height: z.number().int(),
+      id: z.string(), slide: z.number().int().nullable().openapi({ description: 'The slide, from 0, in the current version; null when the slide it was made for is gone.' }), width: z.number().int(), height: z.number().int(),
       url: z.string().openapi({ description: 'A presigned download URL.' }),
       assetId: z.string().nullable().openapi({ description: 'The asset made from it when it was picked.' }),
       inUse: z.boolean().openapi({ description: "True when the draft's current version shows it on a slide." }),

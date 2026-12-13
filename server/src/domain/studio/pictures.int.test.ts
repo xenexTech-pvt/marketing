@@ -1,15 +1,16 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import sharp from 'sharp';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { studioBrand } from '../../../test/fixtures/studio/setup.ts';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
-import { ImagesUnavailable, mockAi, mockImages } from '../../ai/index.ts';
+import { AiError, ImagesUnavailable, mockAi, mockImages } from '../../ai/index.ts';
 import { config } from '../../config.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { BudgetError, ConflictError, NotFoundError } from '../../http/errors.ts';
 import { brandPrefix, getObject } from '../../storage/index.ts';
 import { editDraft, getDraft, listDrafts } from './drafts.ts';
-import { estimatePictures, listPictures, pictureAsset } from './pictures.ts';
-import { getRun, retryRun, startGenerate, startPictures } from './runs.ts';
+import { estimatePictures, listPictures, makePictures, pictureAsset } from './pictures.ts';
+import { cancelRun, getRun, retryRun, startGenerate, startPictures } from './runs.ts';
 
 let t: TestDb;
 let stop: () => Promise<void>;
@@ -149,6 +150,71 @@ describe('picture runs', () => {
     await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d.id, { slides: [{ headline: 'One' }, { headline: 'Two' }] }, s.facts));
     const [p] = await pictures(s, d.id);
     await expect(withBrand(s.brand, (tx) => pictureAsset(tx, s.brand, d.id, p!.id))).rejects.toThrow('no longer exists');
+  });
+
+  it('pictures follow their slide when an earlier slide is removed, and leave every slide when nothing says where they went', async () => {
+    const three = [{ headline: 'One', picture: 'A loom' }, { headline: 'Two', picture: 'Tea gardens' }, { headline: 'Three', picture: 'A river' }];
+    const { s, d } = await drafted({ formats: ['carousel'], slides: three });
+    await wait(s.brand, (await startPictures(s.brand, d.id, 1, 1, s.facts)).runId);
+    await wait(s.brand, (await startPictures(s.brand, d.id, 2, 1, s.facts)).runId);
+    const madeFor = new Map((await pictures(s, d.id)).map((p) => [p.slide, p.id]));
+    // The editor says where each kept slide was in the version it started from; slide 1 is removed.
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d.id, { slides: [{ ...three[1]!, from: 1 }, { ...three[2]!, from: 2 }] }, s.facts));
+    const after = new Map((await pictures(s, d.id)).map((p) => [p.id, p.slide]));
+    expect(after.get(madeFor.get(1)!)).toBe(0);
+    expect(after.get(madeFor.get(2)!)).toBe(1);
+    expect((await withBrand(s.brand, (tx) => getDraft(tx, s.brand, d.id, s.facts))).content.slides[0]).not.toHaveProperty('from');
+    // A save that changes the slide count and gives no positions: no picture can be placed for sure, so none is.
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d.id, { slides: [{ headline: 'New first' }, three[1]!, three[2]!] }, s.facts));
+    expect((await pictures(s, d.id)).map((p) => p.slide)).toEqual([null, null]);
+    await expect(withBrand(s.brand, (tx) => pictureAsset(tx, s.brand, d.id, madeFor.get(1)!))).rejects.toThrow('no longer');
+  });
+
+  it('refuses to move slides while pictures are being made for the draft', async () => {
+    const three = [{ headline: 'One', picture: 'A loom' }, { headline: 'Two', picture: 'Tea gardens' }, { headline: 'Three', picture: 'A river' }];
+    const { s, d } = await drafted({ formats: ['carousel'], slides: three });
+    await t.adminQuery(
+      `insert into studio_runs (tenant_id, brand_id, kind, targets, state, counts) select tenant_id, id, 'picture', $2, 'running', '{"slide":2}' from brands where id = $1`,
+      [s.brand, JSON.stringify([d.id])],
+    );
+    const remove = { slides: [{ ...three[1]!, from: 1 }, { ...three[2]!, from: 2 }] };
+    await expect(withBrand(s.brand, (tx) => editDraft(tx, s.brand, d.id, remove, s.facts))).rejects.toThrow('wait for that run');
+    // Text edits that keep every slide in its place are fine.
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d.id, { slides: three.map((x, i) => ({ ...x, headline: `${x.headline}!`, from: i })) }, s.facts));
+  });
+
+  it('a cancel that lands while the run is starting stops it before any paid call', async () => {
+    const { s, d } = await drafted();
+    const start = DBOS.startWorkflow.bind(DBOS);
+    let runId = '';
+    const spy = vi.spyOn(DBOS, 'startWorkflow').mockImplementationOnce(((fn: never, o: { workflowID: string }) => async (...args: unknown[]) => {
+      runId = o.workflowID;
+      await cancelRun(s.brand, runId); // the owner's cancel arrives between the run row and the workflow
+      return (start(fn as never, o as never) as (...a: unknown[]) => Promise<unknown>)(...args);
+    }) as never);
+    try {
+      await startPictures(s.brand, d.id, 0, 3, s.facts);
+    } finally {
+      spy.mockRestore();
+    }
+    await DBOS.retrieveWorkflow(runId).getResult().catch(() => undefined);
+    expect(await withBrand(s.brand, (tx) => getRun(tx, s.brand, runId))).toMatchObject({ state: 'cancelled' });
+    expect(mockImages.calls).toEqual([]);
+    expect(await pictures(s, d.id)).toHaveLength(0);
+  });
+
+  it('a call replayed after a crash is not paid for again or stored twice', async () => {
+    const { s, d } = await drafted();
+    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 3, s.facts)).runId);
+    await t.adminQuery(`update studio_runs set state = 'running' where id = $1`, [run.id]);
+    const before = mockImages.calls.length;
+    await makePictures(s.brand, run.id, d.id, 0, 3, undefined, 0, 'wf-x:0');
+    const replay = makePictures(s.brand, run.id, d.id, 0, 3, undefined, 0, 'wf-x:0');
+    await expect(replay).rejects.toBeInstanceOf(AiError);
+    await expect(makePictures(s.brand, run.id, d.id, 0, 3, undefined, 0, 'wf-x:0')).rejects.toThrow('interrupted');
+    expect(mockImages.calls.length - before).toBe(1);
+    expect(await pictures(s, d.id)).toHaveLength(6);
+    expect((await withBrand(s.brand, (tx) => getRun(tx, s.brand, run.id))).counts.pictures).toBe(6);
   });
 
   it('answers 503 when IMAGE_MODEL is unset, after the brand check', async () => {

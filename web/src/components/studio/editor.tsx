@@ -19,7 +19,8 @@ const SCENES = { min: 1, max: 10 };
 const SENTENCES = { min: 1, max: 30 };
 type Form = {
   copies: { language: string; sentences: Sentence[]; hashtags: string; cta: string }[];
-  slides: Schemas['StudioSlideText'][];
+  /** from: the slide's index in the version the form started from (none for a new slide), so its pictures follow it. */
+  slides: NonNullable<Schemas['StudioContentPatch']['slides']>;
   scenes: Schemas['StudioScene'][];
   template: Template;
   ratios: Ratio[];
@@ -30,7 +31,7 @@ const toForm = (v: DraftView): Form => ({
     ...v.content.copies.map((c) => ({ language: c.language, sentences: c.sentences, hashtags: (c.hashtags ?? []).join(' '), cta: c.cta ?? '' })),
     ...v.missingLanguages.map((language) => ({ language, sentences: [{ text: '', claim: false, factIds: [] }], hashtags: '', cta: '' })),
   ],
-  slides: v.content.slides,
+  slides: v.content.slides.map((s, from) => ({ ...s, from })),
   scenes: v.content.scenes,
   template: v.content.template,
   ratios: v.content.ratios,
@@ -292,7 +293,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
               />
               <PhotoPick brandId={brandId} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} value={s.photoAssetId} onChange={(photoAssetId) => set('slides', upd(f.slides, i, { photoAssetId }))} />
               <SlidePictures
-                brandId={brandId} draftId={v.draft.id} slide={i} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} template={f.template}
+                brandId={brandId} draftId={v.draft.id} slide={s.from} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} template={f.template}
                 brief={s.picture ?? ''} dirty={dirty} value={s.photoAssetId} pictures={templates.data?.pictures}
                 onUse={(photoAssetId) => set('slides', upd(f.slides, i, { photoAssetId }))}
               />

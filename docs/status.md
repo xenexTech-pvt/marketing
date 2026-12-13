@@ -99,7 +99,6 @@ Every comment of the form `shortcut:` in the code.
 | `server/src/domain/brands/index.ts` (`uniqueSlug`) | Two brands created at the same instant with the same name can race to one slug; the unique index answers 409 and a retry succeeds |
 | `server/src/domain/knowledge/import/prompt.ts` | One source's text is cut at about 100,000 tokens; split long documents if that bites |
 | `server/src/ai/images.ts` (`generateImages`) | An image call that timed out or lost its connection may still have been charged by the provider, and is recorded at zero. Reconcile with the provider's usage, by generation id, if that gap proves real |
-| `server/src/workflows/studio-run.ts` (`studioPictureWorkflow`) | A failed image call is not repeated by itself, since its outcome and charge may be unknown; the owner retries the run, which asks only for the pictures still missing |
 | `server/src/domain/knowledge/palette/colour.ts` | Named colours, `lab()`, `lch()` and `color-mix()` are skipped when reading a site's palette, and only the first 4 linked stylesheets are read |
 | `server/src/domain/knowledge/import/site.ts` | An inline SVG logo and `og:image` are never logo candidates (no file, or usually a banner photo); a site whose logo is only inline SVG gets none, and the owner uploads it |
 | `server/src/domain/sources/fetch.ts` (`politeWait`) | Per-host pacing is per-process memory, so several API processes each keep their own pace. Move it to a DBOS queue rate limit when fetching runs on more than one process |

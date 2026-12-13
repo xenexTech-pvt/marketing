@@ -94,8 +94,9 @@ export const studioPictures = pgTable(
     id: id(),
     ...brandColumns,
     draftId: uuid('draft_id').notNull(),
-    /** The slide's index, from 0, when the picture was made. */
-    slide: integer('slide').notNull(),
+    /** The slide's index, from 0, in the draft's current version: an edit that moves slides moves it, and null means the
+     *  slide it was made for is gone (or an edit gave no way to tell where it went). */
+    slide: integer('slide'),
     runId: uuid('run_id').notNull(),
     /** The slide's brief, and the whole prompt the image model was sent. */
     brief: text('brief').notNull(),

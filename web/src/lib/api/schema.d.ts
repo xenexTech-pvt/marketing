@@ -9207,7 +9207,10 @@ export interface components {
         StudioContentPatch: {
             /** @description Replaces the copy of each language listed; languages not listed are kept. */
             copies?: components["schemas"]["StudioCopy"][];
-            slides?: components["schemas"]["StudioSlideText"][];
+            slides?: (components["schemas"]["StudioSlideText"] & {
+                /** @description The slide's index in baseVersion, so its picture options follow it when slides are removed. Leave out for a new slide. Not stored. */
+                from?: number;
+            })[];
             scenes?: components["schemas"]["StudioScene"][];
             template?: components["schemas"]["StudioTemplate"];
             ratios?: components["schemas"]["StudioRatio"][];
@@ -9224,7 +9227,8 @@ export interface components {
             /** @description Newest first. */
             pictures: {
                 id: string;
-                slide: number;
+                /** @description The slide, from 0, in the current version; null when the slide it was made for is gone. */
+                slide: number | null;
                 width: number;
                 height: number;
                 /** @description A presigned download URL. */
