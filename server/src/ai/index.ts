@@ -9,21 +9,18 @@ import { tenantOf, withBrand } from '../db/tenant.ts';
 import { estimateCost, recordCost, remainingMonthlyCap } from '../domain/costs/index.ts';
 import { BudgetError } from '../http/errors.ts';
 import { estimateTokens, type AiPart } from './estimate.ts';
+import { AiError } from './errors.ts';
 import { mockModel } from './mock.ts';
 import { modelEntry } from './registry.ts';
 
 export { estimateTokens, type AiPart } from './estimate.ts';
+export { AiError } from './errors.ts';
 export { dataBlock, dataJson } from './blocks.ts';
 export { mockAi } from './mock.ts';
+export { generateImages, imagesReady, ImagesUnavailable, picturePrice, type GeneratedImage, type ImageModelEntry } from './images.ts';
+export { mockImages } from './images-mock.ts';
+export { imageModelEntry } from './registry.ts';
 
-export class AiError extends Error {
-  readonly retryable: boolean;
-  constructor(message: string, retryable: boolean) {
-    super(message);
-    this.name = 'AiError';
-    this.retryable = retryable;
-  }
-}
 
 const DEFAULT_MAX_OUTPUT = 8192;
 

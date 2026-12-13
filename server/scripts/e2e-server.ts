@@ -23,6 +23,7 @@ Object.assign(process.env, {
   PORT: port,
   AI_MODEL: 'mock',
   SEARCH_PROVIDER: 'mock',
+  IMAGE_MODEL: 'mock',
   DATABASE_ADMIN_URL: inDb(admin),
   DATABASE_URL: inDb(app),
   DBOS_SYSTEM_DATABASE_URL: inDb(admin),

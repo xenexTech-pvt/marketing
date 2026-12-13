@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react';
 import { Async, BackLink, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
+import { SlidePictures } from './pictures';
 import { Preview } from './preview';
 import { CHECK_LABEL, LANGUAGE_LABEL, NO_COST, cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useDraft, useTemplates, whyUnavailable, type Asset, type DraftView, type Ratio, type Template } from './lib';
 import { label } from '@/lib/labels';
@@ -18,7 +19,8 @@ const SCENES = { min: 1, max: 10 };
 const SENTENCES = { min: 1, max: 30 };
 type Form = {
   copies: { language: string; sentences: Sentence[]; hashtags: string; cta: string }[];
-  slides: Schemas['StudioSlideText'][];
+  /** from: the slide's index in the version the form started from (none for a new slide), so its pictures follow it. */
+  slides: NonNullable<Schemas['StudioContentPatch']['slides']>;
   scenes: Schemas['StudioScene'][];
   template: Template;
   ratios: Ratio[];
@@ -29,7 +31,7 @@ const toForm = (v: DraftView): Form => ({
     ...v.content.copies.map((c) => ({ language: c.language, sentences: c.sentences, hashtags: (c.hashtags ?? []).join(' '), cta: c.cta ?? '' })),
     ...v.missingLanguages.map((language) => ({ language, sentences: [{ text: '', claim: false, factIds: [] }], hashtags: '', cta: '' })),
   ],
-  slides: v.content.slides,
+  slides: v.content.slides.map((s, from) => ({ ...s, from })),
   scenes: v.content.scenes,
   template: v.content.template,
   ratios: v.content.ratios,
@@ -284,7 +286,17 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
                 <label className="label" htmlFor={`badge-${i}`}>{f.slides.length > 1 ? `Badge, slide ${i + 1}` : 'Badge'}</label>
                 <input id={`badge-${i}`} className="input" lang={v.languages[0]} value={s.badge ?? ''} onChange={(e) => set('slides', upd(f.slides, i, { badge: e.target.value }))} />
               </div>
+              <Area
+                label={f.slides.length > 1 ? `Picture brief, slide ${i + 1}` : 'Picture brief'} value={s.picture ?? ''} lang={v.languages[0]} maxLength={300}
+                hint="What a generated picture behind the words shows: the scene, its light and mood. Never published."
+                onChange={(t) => set('slides', upd(f.slides, i, { picture: t }))}
+              />
               <PhotoPick brandId={brandId} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} value={s.photoAssetId} onChange={(photoAssetId) => set('slides', upd(f.slides, i, { photoAssetId }))} />
+              <SlidePictures
+                brandId={brandId} draftId={v.draft.id} slide={s.from} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} template={f.template}
+                brief={s.picture ?? ''} dirty={dirty} value={s.photoAssetId} pictures={templates.data?.pictures}
+                onUse={(photoAssetId) => set('slides', upd(f.slides, i, { photoAssetId }))}
+              />
             </div>
           ))}
           {v.draft.kind === 'carousel' ? (
@@ -381,15 +393,25 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
   );
 }
 
-function Area({ label, value, onChange, lang }: { label: string; value: string; onChange: (t: string) => void; lang?: string }) {
+function Area({ label, value, onChange, lang, hint, maxLength }: { label: string; value: string; onChange: (t: string) => void; lang?: string; hint?: string; maxLength?: number }) {
   const id = `a-${label.replace(/\W+/g, '-')}`;
   return (
     <div className="field">
       <label className="label" htmlFor={id}>{label}</label>
       {/* field-sizing grows the box with its text, so long Devanagari lines are never clipped */}
-      <textarea id={id} lang={lang} rows={1} value={value} onChange={(e) => onChange(e.target.value)} className="input field-sizing-content h-auto min-h-10 resize-y py-2 leading-normal" />
+      <textarea
+        id={id} lang={lang} rows={1} value={value} maxLength={maxLength} aria-describedby={hint ? `${id}-hint` : undefined}
+        onChange={(e) => onChange(e.target.value)} className="input field-sizing-content h-auto min-h-10 resize-y py-2 leading-normal"
+      />
+      {hint ? <p id={`${id}-hint`} className="hint">{hint}</p> : null}
     </div>
   );
+}
+
+const generated = (a: Asset) => !!a.source.meta.generated;
+/** Says a picture was made by an image model, wherever it is offered. */
+function AiTag() {
+  return <span className="rounded-full bg-[color-mix(in_oklab,var(--theme-highlight)_26%,transparent)] px-2 py-0.5 text-xs font-medium whitespace-nowrap">AI-generated</span>;
 }
 
 /** A photo for one slide, from the brand's assets. Only an asset with a live licence can be picked; the others say why not. */
@@ -405,6 +427,7 @@ function PhotoPick({ brandId, label, value, onChange }: { brandId: string; label
       <div className="flex flex-wrap items-center gap-2">
         <span className="label">Photo for {label}</span>
         {value ? <span className="text-sm break-all">{chosen ? name(chosen) : 'An asset of this brand'}</span> : <span className="text-sm text-muted">None</span>}
+        {chosen && generated(chosen) ? <AiTag /> : null}
         <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={() => setOpen(!open)}><ImageIcon className="size-4" aria-hidden />{value ? 'Change photo' : 'Choose a photo'}<span className="sr-only"> for {label}</span></button>
         {value ? <button type="button" className="btn btn-quiet" onClick={() => onChange(undefined)}>Remove photo<span className="sr-only"> from {label}</span></button> : null}
       </div>
@@ -422,7 +445,7 @@ function PhotoPick({ brandId, label, value, onChange }: { brandId: string; label
                     <img src={a.source.downloadUrl} alt="" className="size-12 shrink-0 rounded object-cover" />
                   ) : null}
                   <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
-                    <p className="font-medium break-all">{name(a)}</p>
+                    <p className="font-medium break-all">{name(a)} {generated(a) ? <AiTag /> : null}</p>
                     {why ? <p className="text-xs text-danger">Unavailable: {why}</p> : <p className="text-xs text-muted">Licence: {a.rights.licence}</p>}
                   </div>
                   <button type="button" className="btn btn-secondary" disabled={!!why || a.id === value} onClick={() => { onChange(a.id); setOpen(false); }}>

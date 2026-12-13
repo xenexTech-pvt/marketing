@@ -21,7 +21,7 @@ export const LANGUAGE_LABEL: Record<string, string> = { en: 'English', ne: 'рдир
 export const CHECK_LABEL: Record<Schemas['StudioCheck'], string> = {
   unverified_number: 'Number not in a cited fact', prohibited_word: 'Prohibited word', too_long: 'Caption too long', missing_cta: 'No call to action',
   expired_fact: 'Cited fact expired', no_rights: 'No licence for an asset', text_overflow: 'Text does not fit', not_rendered: 'Not rendered',
-  low_contrast: 'Low contrast', many_hashtags: 'Many hashtags',
+  low_contrast: 'Low contrast', many_hashtags: 'Many hashtags', ai_picture: 'AI-generated picture',
 };
 
 // ---- queries ----------------------------------------------------------------------------------
@@ -41,6 +41,15 @@ export const useDraft = (b: string, id: string) =>
 
 export const useTemplates = (b: string) =>
   useQuery({ queryKey: [...root(b), 'templates'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/studio/templates', { params: p(b) })), staleTime: 3_600_000 });
+
+export type Picture = Schemas['StudioPictureList']['pictures'][number];
+export const picturesKey = (b: string, draftId: string) => [...root(b), 'pictures', draftId] as const;
+/** The picture options made for a draft's slides, newest first. */
+export const usePictures = (b: string, draftId: string) =>
+  useQuery({
+    queryKey: picturesKey(b, draftId),
+    queryFn: () => unwrap(api.GET('/api/brands/{brandId}/studio/drafts/{id}/pictures', { params: { path: { brandId: b, id: draftId } } })),
+  });
 
 export const useAssets = (b: string) =>
   useQuery({ queryKey: [...root(b), 'assets'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/assets', { params: p(b) })) });

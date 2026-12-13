@@ -6,6 +6,7 @@ import type { ApprovedFact, Money } from '../contracts/common.ts';
 import { studioRuns, type StudioCounts } from '../db/schema/studio.ts';
 import { withBrand } from '../db/tenant.ts';
 import { generateOne, type ItemResult } from '../domain/studio/generate.ts';
+import { makePictures, pictureCalls } from '../domain/studio/pictures.ts';
 import { pendingRenderers, renderDraft } from '../domain/studio/rendering.ts';
 import { isFinal, runError } from './index.ts';
 
@@ -61,4 +62,32 @@ export const studioWorkflow = DBOS.registerWorkflow(
     }
   },
   { name: 'studioRun' },
+);
+
+/**
+ * A picture run: one step per provider call, so the pictures of a call that succeeded are kept when a later one fails
+ * (the cap running out, an outage) and a retry asks only for the rest. Completed when any picture was made.
+ */
+export const studioPictureWorkflow = DBOS.registerWorkflow(
+  async (brandId: string, runId: string, draftId: string, slide: number, count: number, photoStyle: string | undefined): Promise<void> => {
+    try {
+      const calls = await DBOS.runStep(async () => pictureCalls(count), { name: 'calls' });
+      let made = 0;
+      // A failed provider call is not repeated by itself, and neither is one a crash interrupted: DBOS replays the step,
+      // and the replay finds the cost row of its attempt (this workflow and call) and fails the run retryably. The owner
+      // retries, which asks only for the pictures still missing.
+      for (let call = 0; call < calls; call++) {
+        const attempt = `${DBOS.workflowID}:${call}`;
+        made += (await DBOS.runStep(() => makePictures(brandId, runId, draftId, slide, count, photoStyle, call, attempt), { name: `call-${call}` })).made;
+      }
+      await DBOS.runStep(
+        () => setRunState(brandId, runId, made ? 'completed' : 'failed_retryable', made ? {} : { error: 'The image model sent back no pictures; retry' }),
+        { name: 'finish' },
+      );
+    } catch (e) {
+      await DBOS.runStep(() => setRunState(brandId, runId, isFinal(e) ? 'failed_final' : 'failed_retryable', { error: runError(e).slice(0, 500) }), { name: 'fail' }).catch(() => {});
+      throw e;
+    }
+  },
+  { name: 'studioPictureRun' },
 );

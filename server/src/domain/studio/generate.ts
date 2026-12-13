@@ -24,7 +24,7 @@ const Answer = z.object({
     hashtags: z.array(z.string()).nullish(), cta: z.string().nullish(),
   })),
   // claim is optional on a card so an answer without it is still a draft; such a card counts as no claim and its numbers are still checked.
-  slides: z.array(z.object({ headline: z.string(), subline: z.string().nullish(), badge: z.string().nullish(), claim: z.boolean().nullish(), factIds: z.array(z.string()).nullish() })).nullish(),
+  slides: z.array(z.object({ headline: z.string(), subline: z.string().nullish(), badge: z.string().nullish(), picture: z.string().nullish(), claim: z.boolean().nullish(), factIds: z.array(z.string()).nullish() })).nullish(),
   scenes: z.array(z.object({
     onScreenText: z.string(), voiceover: z.string().nullish(), shot: z.string().nullish(), seconds: z.number().nullish(), claim: z.boolean().nullish(), factIds: z.array(z.string()).nullish(),
   })).nullish(),
@@ -45,7 +45,7 @@ Rules:
 9. Do not repeat the call to action in the caption: it is posted right after the caption.
 10. Write the brand's name exactly as given in brand.name, in every language and in hashtags, unless an approved fact gives its spelling in that language.
 11. A hashtag names a topic, a place or the brand; it never states a claim, an offer, a guarantee or a regulator (never NoCollateral, LowestPrice or GovernmentApproved).
-12. For a static post give one slide, for a carousel two to ten slides, and for a video two to six scenes; each with short on-screen text taken from the facts. Mark each slide and scene claim and cite its factIds by the same rule as a sentence. Give no slides or scenes for a text post.
+12. For a static post give one slide, for a carousel two to ten slides, and for a video two to six scenes; each with short on-screen text taken from the facts. Mark each slide and scene claim and cite its factIds by the same rule as a sentence. Give no slides or scenes for a text post. For each slide also give picture: a brief of at most 300 characters for a photograph to sit behind the slide's words, saying the scene, its light and its mood. In a brief never name or show a product, an app or a screen, a logo, the brand's name, any text or a real person, and make no claim.
 13. If the data is not enough, write less instead of guessing.`;
 
 // A `<` inside data could close a block early; JSON keeps it as an escape.
@@ -121,7 +121,7 @@ function buildContent(item: Item, languages: string[], answer: Answer, facts: Ap
   }
   const backing = (s: { claim?: boolean | null; factIds?: string[] | null }) => ({ claim: !!s.claim, factIds: (s.factIds ?? []).slice(0, 20) });
   const slides = composeSlides((kind === 'static' ? (answer.slides ?? []).slice(0, 1) : kind === 'carousel' ? (answer.slides ?? []).slice(0, 10) : [])
-    .map((s) => ({ headline: cut(s.headline, 600), ...(optional(s.subline, 600) ? { subline: optional(s.subline, 600)! } : {}), ...(optional(s.badge, 100) ? { badge: optional(s.badge, 100)! } : {}), ...backing(s) }))
+    .map((s) => ({ headline: cut(s.headline, 600), ...(optional(s.subline, 600) ? { subline: optional(s.subline, 600)! } : {}), ...(optional(s.badge, 100) ? { badge: optional(s.badge, 100)! } : {}), ...(optional(s.picture, 300) ? { picture: optional(s.picture, 300)! } : {}), ...backing(s) }))
     .filter((s) => s.headline), facts);
   const scenes = composeScenes((kind === 'video' ? (answer.scenes ?? []).slice(0, 10) : [])
     .map((s) => ({ onScreenText: cut(s.onScreenText, 600), voiceover: cut(s.voiceover, 1000), shot: cut(s.shot, 500), seconds: Math.min(15, Math.max(1, Number.isFinite(s.seconds) ? s.seconds! : 3)), ...backing(s) }))

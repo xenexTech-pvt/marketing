@@ -18,7 +18,37 @@ const models: Record<string, ModelEntry> = {
   'serper:places': { provider: 'serper', modelId: 'places', inUsdPerM: '1000', outUsdPerM: '0' },
   'mock:web': { provider: 'mock', modelId: 'web', inUsdPerM: '1000', outUsdPerM: '0' },
   'mock:places': { provider: 'mock', modelId: 'places', inUsdPerM: '1000', outUsdPerM: '0' },
+  // Image models, priced as one input "token" per picture: USD 0.03 a picture is 30000 per million. Keyed `image:<IMAGE_MODEL>`.
+  // qwen/qwen-image-3 was USD 0.03 a picture at 1K or 2K on OpenRouter on 2026-12-13; check it against the model's page before changing.
+  'image:openrouter:qwen/qwen-image-3': { provider: 'openrouter', modelId: 'qwen/qwen-image-3', inUsdPerM: '30000', outUsdPerM: '0' },
+  'image:mock': { provider: 'mock', modelId: 'image', inUsdPerM: '30000', outUsdPerM: '0' },
+  'image:mock-single': { provider: 'mock', modelId: 'image-single', inUsdPerM: '30000', outUsdPerM: '0' },
 };
+
+/**
+ * An image model IMAGE_MODEL may name. `licence` is the line a picked picture's asset records as its licence: write it
+ * after reading the model's terms, and set `commercialUse` only when those terms allow it. `costKey` prices its calls.
+ */
+export type ImageModelEntry = {
+  provider: 'openrouter' | 'mock'; modelId: string; maxPerCall: number; resolution?: string; licence: string; commercialUse?: boolean; costKey: string;
+};
+
+const imageModels: Record<string, Omit<ImageModelEntry, 'costKey'>> = {
+  // OpenRouter's terms (6.1) leave the rights in an output to each model's own terms; Alibaba Cloud's terms for this model
+  // were not reviewed when this entry was added, so commercialUse is not claimed. Read them before the pilot relies on it.
+  'openrouter:qwen/qwen-image-3': {
+    provider: 'openrouter', modelId: 'qwen/qwen-image-3', maxPerCall: 6, resolution: '2K',
+    licence: "AI-generated with Qwen Image 3 (Alibaba Cloud) through OpenRouter; the rights in it follow the model provider's terms",
+  },
+  mock: { provider: 'mock', modelId: 'image', maxPerCall: 4, licence: 'Test picture', commercialUse: true },
+  'mock-single': { provider: 'mock', modelId: 'image-single', maxPerCall: 1, licence: 'Test picture', commercialUse: true },
+};
+
+export function imageModelEntry(name: string): ImageModelEntry {
+  const entry = imageModels[name];
+  if (!entry) throw new Error(`Unknown image model "${name}": add it to src/ai/registry.ts`);
+  return { ...entry, costKey: `image:${name}` };
+}
 
 export function modelEntry(model: string): ModelEntry {
   const entry = models[model];

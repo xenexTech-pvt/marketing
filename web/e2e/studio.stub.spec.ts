@@ -64,10 +64,10 @@ const visualView = (o: Record<string, any> = {}) => {
 };
 const sized = () => [0, 1, 2].flatMap((i) => [render('1:1', 1080, 1080, i), render('9:16', 1080, 1920, i)]);
 
-type World = { calls: string[]; bodies: any[]; overview: any; draft: any; runs: any[]; assets: any[] };
+type World = { calls: string[]; bodies: any[]; overview: any; draft: any; runs: any[]; assets: any[]; pictures: any[]; offer: any; short?: boolean };
 
 async function stub(page: Page, init: Partial<World> & { failOverview?: boolean; failDraft?: boolean } = {}) {
-  const w: World = { calls: [], bodies: [], overview: overview(), draft: view(), runs: [], assets: [], ...init };
+  const w: World = { calls: [], bodies: [], overview: overview(), draft: view(), runs: [], assets: [], pictures: [], offer: { available: true, perPicture: money('4.65') }, ...init };
   await page.route('https://img.test/**', (r) =>
     r.request().url().endsWith('.mp4') ? r.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(0) }) : r.fulfill({ status: 200, contentType: 'image/png', body: PNG }),
   );
@@ -90,6 +90,7 @@ async function stub(page: Page, init: Partial<World> & { failOverview?: boolean;
       return send({
         templates: [{ name: 'headline', label: 'Headline', description: 'A big line of text' }, { name: 'offer', label: 'Offer', description: 'A badge and a price' }, { name: 'quote', label: 'Quote', description: 'A customer quote' }],
         ratios: [{ ratio: '1:1', width: 1080, height: 1080, label: 'Square' }, { ratio: '4:5', width: 1080, height: 1350, label: 'Portrait' }, { ratio: '9:16', width: 1080, height: 1920, label: 'Story' }, { ratio: '16:9', width: 1920, height: 1080, label: 'Wide' }],
+        pictures: w.offer,
       });
     }
     if (path === '/studio/drafts/estimate') return send({ estimate: money('18'), remaining: money('960'), count: body.planItemIds.length });
@@ -113,13 +114,33 @@ async function stub(page: Page, init: Partial<World> & { failOverview?: boolean;
       w.draft = { ...w.draft, draft: { ...w.draft.draft, status: 'ready', readyVersion: w.draft.version.version, readyAt: NOW } };
       return send(w.draft);
     }
+    if (path === '/studio/drafts/d-1/pictures/estimate') return send({ estimate: money('13.95'), remaining: money('960'), count: body.count ?? 3 });
+    if (path === '/studio/drafts/d-1/pictures' && m === 'POST') {
+      w.runs = [run({ id: 'run-p', kind: 'picture', targets: ['d-1'], estimate: money('13.95'), counts: { slide: body.slide, asked: body.count ?? 3, pictures: 0 } })];
+      return send(w.runs[0], 201);
+    }
+    if (path === '/studio/drafts/d-1/pictures') return send({ pictures: w.pictures });
+    if ((x = path.match(/^\/studio\/drafts\/d-1\/pictures\/([\w-]+)\/asset$/))) {
+      const n = w.pictures.findIndex((p) => p.id === x![1]) + 1;
+      const a = asset(`a-${x[1]}`, `AI picture ${n}.png`, { variant: 'generated', rights: { licence: 'AI-generated with Qwen Image 3' }, source: { id: `s-${x[1]}`, kind: 'upload', uri: `generated:${x[1]}`, meta: { filename: `AI picture ${n}.png`, generated: { model: 'mock' } }, downloadUrl: IMG } });
+      w.assets = [...w.assets, a];
+      w.pictures = w.pictures.map((p) => (p.id === x![1] ? { ...p, assetId: a.id } : p));
+      return send(a);
+    }
+    if ((x = path.match(/^\/studio\/runs\/([\w-]+)\/retry$/))) {
+      const r = w.runs.find((r) => r.id === x![1])!;
+      Object.assign(r, { state: 'running', polled: false, retried: true });
+      return send(r);
+    }
     if ((x = path.match(/^\/studio\/runs\/([\w-]+)$/))) {
       const r = w.runs.find((r) => r.id === x![1]) ?? run({ id: x![1], state: 'completed' });
       // The first poll is still running; the next one finishes and the results appear.
       if (r.polled) {
         r.state = 'completed';
-        r.counts = r.kind === 'generate' ? { drafted: r.targets.length, failed: 0 } : { rendered: 6 };
-        if (r.kind === 'generate') w.overview = { ...w.overview, items: w.overview.items.map((i: any) => (r.targets.includes(i.item.id) ? { ...i, draft: card('d-9', { kind: i.item.kind }) } : i)) };
+        const got = r.kind === 'picture' && w.short && !r.retried ? r.counts.asked - 1 : r.counts.asked;
+        r.counts = r.kind === 'generate' ? { drafted: r.targets.length, failed: 0 } : r.kind === 'picture' ? { ...r.counts, pictures: got } : { rendered: 6 };
+        if (r.kind === 'picture') w.pictures = Array.from({ length: got }, (_, i) => ({ id: `p-${i + 1}`, slide: r.counts.slide, width: 1080, height: 1350, url: IMG, assetId: null, inUse: false, createdAt: NOW }));
+        else if (r.kind === 'generate') w.overview = { ...w.overview, items: w.overview.items.map((i: any) => (r.targets.includes(i.item.id) ? { ...i, draft: card('d-9', { kind: i.item.kind }) } : i)) };
         else w.draft = { ...w.draft, renders: sized(), findings: [], blockingCount: 0, canMarkReady: true, cannotMarkReadyReason: null };
       }
       r.polled = true;
@@ -491,4 +512,100 @@ test('on a phone the editor fits the screen: the header buttons wrap, every hash
   const size = await box.evaluate((el) => ({ scroll: el.scrollHeight, client: el.clientHeight }));
   expect(size.scroll).toBeLessThanOrEqual(size.client + 1);
   await expect(page.getByRole('navigation', { name: 'Product' }).getByRole('link', { name: 'Studio' })).toBeInViewport({ ratio: 1 });
+});
+
+test('generates pictures for a slide: price first, then options, and the chosen one goes in the form', async ({ page }) => {
+  const w = await stub(page, { draft: visualView() });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByText(/NPR 4\.65.* a picture/).first()).toBeVisible();
+  await page.getByLabel('Picture brief, slide 1').fill('Morning mist over terraced tea gardens, calm, room at the bottom');
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Version 2, written by you')).toBeVisible();
+  expect(lastPatch(w).slides[0].picture).toBe('Morning mist over terraced tea gardens, calm, room at the bottom');
+  await page.getByRole('button', { name: 'Generate pictures for slide 1' }).click();
+  const confirm = page.getByRole('region', { name: 'Confirm the cost' });
+  await expect(confirm).toContainText('Making 3 pictures for slide 1');
+  await expect(confirm).toContainText('13.95');
+  await confirm.getByRole('button', { name: 'Confirm and start' }).click();
+  expect(w.bodies.find((b) => b.m === 'POST' && b.path === '/studio/drafts/d-1/pictures')!.body).toEqual({ slide: 0, count: 3 });
+  await expect(page.getByRole('img', { name: 'Option 3 for slide 1' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(3);
+  await page.getByRole('button', { name: 'Use this picture option 2 for slide 1' }).click();
+  await expect(page.getByText('AI picture 2.png')).toBeVisible();
+  await expect(page.getByText(/^Unsaved changes/)).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Version 3, written by you')).toBeVisible();
+  expect(lastPatch(w).slides[0].photoAssetId).toBe('a-p-2');
+});
+
+test('Generate waits for a saved brief', async ({ page }) => {
+  const draft = visualView();
+  await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', picture: 'Tea gardens at dawn' }, { headline: 'B' }, { headline: 'C' }] } } });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  const generate = page.getByRole('button', { name: 'Generate pictures for slide 1' });
+  await expect(generate).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Generate pictures for slide 2' })).toBeDisabled();
+  await expect(page.getByText('Write a picture brief for slide 2 first.')).toBeVisible();
+  await page.getByLabel('Picture brief, slide 1').fill('Tea gardens at dusk');
+  await expect(generate).toBeDisabled();
+  await expect(page.getByText('Save your changes first: pictures are made from the saved brief.').first()).toBeVisible();
+});
+
+test('a quote slide offers no Generate and says why', async ({ page }) => {
+  const draft = visualView();
+  await stub(page, { draft: { ...draft, content: { ...draft.content, template: 'quote' } } });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByRole('button', { name: /^Generate pictures/ })).toHaveCount(0);
+  await expect(page.getByText("A quote's photo is the person quoted, so it can't be generated.").first()).toBeVisible();
+});
+
+test('says when picture generation is not set up', async ({ page }) => {
+  const draft = visualView();
+  await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', picture: 'Tea gardens at dawn' }, { headline: 'B' }] } }, offer: { available: false, perPicture: null } });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByRole('button', { name: 'Generate pictures for slide 1' })).toBeDisabled();
+  await expect(page.getByText('Picture generation is not set up on this server.').first()).toBeVisible();
+});
+
+test('the photo picker tags an AI-generated asset', async ({ page }) => {
+  const gen = asset('a-gen', 'AI picture 1.png', { variant: 'generated', source: { id: 's-gen', kind: 'upload', uri: 'generated:s-gen', meta: { filename: 'AI picture 1.png', generated: { model: 'mock' } }, downloadUrl: IMG } });
+  await stub(page, { draft: visualView(), assets: [asset('a-ok', 'shawl.jpg'), gen] });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await page.getByRole('button', { name: 'Choose a photo for slide 1' }).click();
+  const list = page.getByRole('group', { name: 'Photos for slide 1' });
+  await expect(list.getByRole('listitem').filter({ hasText: 'AI picture 1.png' })).toContainText('AI-generated');
+  await expect(list.getByRole('listitem').filter({ hasText: 'shawl.jpg' })).not.toContainText('AI-generated');
+});
+
+test('after a slide is removed, the pictures of the slides after it follow them, and a picked one goes on the right slide', async ({ page }) => {
+  const draft = visualView();
+  const slides = [{ headline: 'One', picture: 'A loom' }, { headline: 'Two', picture: 'Tea gardens' }, { headline: 'Three', picture: 'A river' }];
+  const pictures = [{ id: 'p-two', slide: 1, width: 1080, height: 1350, url: IMG, assetId: null, inUse: false, createdAt: NOW }];
+  const w = await stub(page, { draft: { ...draft, content: { ...draft.content, slides } }, pictures });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByRole('img', { name: 'Option 1 for slide 2' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove slide 1' }).click();
+  await expect(page.getByRole('img', { name: 'Option 1 for slide 1' })).toBeVisible();
+  await expect(page.getByRole('img', { name: /for slide 2$/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use this picture option 1 for slide 1' }).click();
+  await expect(page.getByText('AI picture 1.png')).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Version 2, written by you')).toBeVisible();
+  const sent = lastPatch(w).slides;
+  expect(sent.map((s: any) => [s.headline, s.from, s.photoAssetId])).toEqual([['Two', 1, 'a-p-two'], ['Three', 2, undefined]]);
+});
+
+test('a run that brought fewer pictures than asked offers to make the rest, at their price', async ({ page }) => {
+  const draft = visualView();
+  const w = await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', picture: 'Tea gardens at dawn' }, { headline: 'B' }] } }, short: true });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await page.getByRole('button', { name: 'Generate pictures for slide 1' }).click();
+  await page.getByRole('button', { name: 'Confirm and start' }).click();
+  await expect(page.getByText('2 of 3 pictures arrived.')).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(2);
+  const rest = page.getByRole('button', { name: /^Make the missing picture/ });
+  await expect(rest).toContainText('NPR 4.65');
+  await rest.click();
+  expect(w.calls).toContain('POST /studio/runs/run-p/retry');
+  await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(3);
 });

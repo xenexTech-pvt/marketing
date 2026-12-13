@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { studioBrand, SUN } from '../../../test/fixtures/studio/setup.ts';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
 import { createApp } from '../../app.ts';
-import { mockAi } from '../../ai/index.ts';
+import { mockAi, mockImages } from '../../ai/index.ts';
+import { config } from '../../config.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { getDraft } from './drafts.ts';
 import { getRun, startGenerate } from './runs.ts';
@@ -36,7 +37,10 @@ afterAll(async () => {
   await stop();
   await t.close();
 });
-afterEach(() => mockAi.reset());
+afterEach(() => {
+  mockAi.reset();
+  mockImages.reset();
+});
 
 describe('studio API', () => {
   it("answers 404 and audits a denied event for brand B's draft, run and render through brand A", async () => {
@@ -62,6 +66,46 @@ describe('studio API', () => {
     expect((await call('GET', `${base}/overview?weekStart=${SUN}`)).body).toMatchObject({ items: [] });
     expect((await call('GET', `/brands/${b.brand}/studio/drafts/${draft.id}`)).status).toBe(200);
     expect((await call('GET', `${base}/drafts/not-an-id`)).status).toBe(404);
+  });
+
+  it('picture estimate, start, list and asset round trip, and 404 through another brand', async () => {
+    const s = await studioBrand(t, { formats: ['carousel'] });
+    mockAi.queue({ ...answer(s.price.id), slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn' }, { headline: 'Hand-woven' }] });
+    await settle(s.brand, (await startGenerate(s.brand, s.itemIds, s.facts)).runId);
+    const id = (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [s.brand]))[0]!.id;
+    const base = `/brands/${s.brand}/studio/drafts/${id}/pictures`;
+    const est = await call('POST', `${base}/estimate`, { slide: 0 });
+    expect(est).toMatchObject({ status: 200, body: { estimate: { usd: '0.0900' }, count: 3 } });
+    expect(est.body.remaining.npr).toBeTruthy();
+    expect((await call('POST', `${base}/estimate`, { slide: 0, count: 5 })).status).toBe(400);
+    expect((await call('POST', `${base}/estimate`, { slide: 1 })).status).toBe(409); // slide 2 has no brief
+    const run = await call('POST', base, { slide: 0, count: 2 });
+    expect(run).toMatchObject({ status: 201, body: { kind: 'picture', counts: { slide: 0, asked: 2 } } });
+    expect(await settle(s.brand, run.body.id)).toMatchObject({ state: 'completed', counts: { pictures: 2 } });
+    const list = await call('GET', base);
+    expect(list.status).toBe(200);
+    expect(list.body.pictures).toHaveLength(2);
+    expect(list.body.pictures[0]).toMatchObject({ slide: 0, width: 8, height: 8, assetId: null, inUse: false, url: expect.stringContaining('http') });
+    expect(list.body.pictures[0]).not.toHaveProperty('objectKey');
+    const asset = await call('POST', `${base}/${list.body.pictures[0].id}/asset`);
+    expect(asset).toMatchObject({ status: 200, body: { kind: 'photo', variant: 'generated', licensed: true } });
+    await call('PATCH', `/brands/${s.brand}/studio/drafts/${id}`, { slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn', photoAssetId: asset.body.id }, { headline: 'Hand-woven' }] });
+    expect((await call('GET', base)).body.pictures.find((p: { id: string }) => p.id === list.body.pictures[0].id)).toMatchObject({ assetId: asset.body.id, inUse: true });
+    const other = await t.makeBrand();
+    expect((await call('GET', `/brands/${other}/studio/drafts/${id}/pictures`)).status).toBe(404);
+    expect((await call('POST', `/brands/${other}/studio/drafts/${id}/pictures/${list.body.pictures[0].id}/asset`)).status).toBe(404);
+  });
+
+  it('templates says whether pictures are available, and their price', async () => {
+    const s = await t.makeBrand();
+    expect((await call('GET', `/brands/${s}/studio/templates`)).body.pictures).toEqual({ available: true, perPicture: { usd: '0.0300', npr: expect.any(String) } });
+    const saved = config.IMAGE_MODEL;
+    config.IMAGE_MODEL = undefined;
+    try {
+      expect((await call('GET', `/brands/${s}/studio/templates`)).body.pictures).toEqual({ available: false, perPicture: null });
+    } finally {
+      config.IMAGE_MODEL = saved;
+    }
   });
 
   it('overview for a week with no approved plan says so and lists no items', async () => {

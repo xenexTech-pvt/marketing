@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import {
-  studioDrafts, studioRuns, studioVersions, type DraftContent, type DraftKind, type LeftOut, type RenderRecord,
+  studioDrafts, studioPictures, studioRuns, studioVersions, type DraftContent, type DraftKind, type LeftOut, type RenderRecord, type StoredSlide,
 } from '../../db/schema/studio.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
@@ -67,7 +67,7 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
   const channel = item?.channel ?? v.content.channel;
   const findings = checkDraft({
     kind: d.kind, channel, content: v.content, renders: v.renders, version: v.version, facts, prohibited: prohibitedOf(facts),
-    assetsWithRights: new Set(env.usable.keys()), kit: env.kit,
+    assetsWithRights: new Set(env.usable.keys()), kit: env.kit, generatedAssets: env.generated,
   });
   const blocking = findings.filter((f) => f.blocking);
   const cited = new Set(citedIds(v.content));
@@ -107,7 +107,7 @@ export async function invalidateReady(tx: Tx, brandId: string, d: Draft, reason:
   await audit(tx, { brandId, actor: 'operator', action: 'approval_invalidated', objectType: 'studio_draft', objectId: d.id, objectVersion: d.readyVersion ?? d.currentVersion, result: 'ok', reason });
 }
 
-type Edit = Partial<Pick<DraftContent, 'copies' | 'slides' | 'scenes' | 'template' | 'ratios'>> & { baseVersion?: number };
+type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios'>> & { slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
 
 /** An owner edit: a new version with no renders. Copy, slides and scenes go through the caption's rule, so an unknown fact id is stripped and an unbacked claim is left out. */
 export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: Edit, facts: ApprovedFact[]): Promise<Draft> {
@@ -137,13 +137,22 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
       else next.copies.push(copy);
     });
   }
+  // Where each slide of the current version goes in the new one (old index → new index, or null when removed), so the
+  // picture options made for a slide follow it.
+  let moved: Map<number, number | null> | null = null;
   if (edit.slides) {
     if (d.kind !== 'static' && d.kind !== 'carousel') throw new ValidationError(`A ${d.kind} draft has no slides`);
     if (d.kind === 'static' && edit.slides.length > 1) throw new ValidationError('A static draft has one slide');
     if (d.kind === 'carousel' && edit.slides.length < 2) throw new ValidationError('A carousel has 2 to 10 slides');
     for (const s of edit.slides) if (s.photoAssetId && !env.assetIds.has(s.photoAssetId)) throw new NotFoundError('asset', s.photoAssetId);
+    const froms = edit.slides.flatMap((s) => (s.from === undefined ? [] : [s.from]));
+    if (froms.some((f) => f >= cur.content.slides.length) || new Set(froms).size !== froms.length) throw new ValidationError("A slide's from is not a slide of the base version");
     const r = composeSlides(edit.slides, facts);
-    next.slides = r.kept;
+    next.slides = r.kept.map(({ from: _from, ...s }) => s);
+    const old = cur.content.slides.length;
+    // With positions, a kept slide's pictures go where it went; without any, only a save that keeps the count keeps them.
+    moved = new Map(Array.from({ length: old }, (_, i) => [i, froms.length ? null : r.kept.length === old ? i : null]));
+    r.kept.forEach((s, j) => { if (s.from !== undefined) moved!.set(s.from, j); });
     leftNow += r.leftOut.length;
     leftOut = cardsLeftOut(r.leftOut);
   }
@@ -162,6 +171,16 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
   const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
   // Sending back the kept text leaves nothing out, which would empty the stored list: such a save changes nothing.
   if (isDeepStrictEqual(plain(next), plain(cur.content)) && (!leftNow || isDeepStrictEqual(plain(leftOut), plain(cur.leftOut)))) return d;
+  const shifts = moved ? [...moved].filter(([i, j]) => i !== j) : [];
+  if (shifts.length) {
+    // A picture run reads its slide by index when each call starts; moving slides under it would make pictures for another one.
+    const running = await tx.select({ targets: studioRuns.targets }).from(studioRuns)
+      .where(and(eq(studioRuns.brandId, brandId), eq(studioRuns.kind, 'picture'), eq(studioRuns.state, 'running')));
+    if (running.some((r) => r.targets.includes(d.id))) throw new ConflictError('Pictures are being made for this draft; wait for that run before removing a slide');
+    const cases = sql.join(shifts.map(([i, j]) => sql`when ${i}::int then ${j}::int`), sql` `);
+    await tx.update(studioPictures).set({ slide: sql`case ${studioPictures.slide} ${cases} else ${studioPictures.slide} end` })
+      .where(and(eq(studioPictures.brandId, brandId), eq(studioPictures.draftId, d.id), isNotNull(studioPictures.slide)));
+  }
   const version = d.currentVersion + 1;
   await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, origin: 'owner', content: next, leftOut, renders: [] });
   await tx.update(studioDrafts).set({ currentVersion: version }).where(eq(studioDrafts.id, d.id));

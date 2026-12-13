@@ -31,7 +31,7 @@ Tests never call a paid model: `vitest.config.ts` forces `AI_MODEL=mock`.
 
 - **Brand data:** every query on a brand-owned table runs inside `withBrand(brandId, tx => …)` (`server/src/db/tenant.ts`). Row-level security reads the setting it makes; outside it you see no rows. Every brand-owned table declares `brandPolicies`.
 - **Module boundaries:** read another module only through its `index.ts`. Approve, Publish and Home each have one place for what they read from another module (`approve/studio.ts`, `publish/reads.ts`, Home's `readers`).
-- **Models:** every model call goes through `extract` in `server/src/ai`. It checks the monthly cap, prices, records the cost and gives the model no tools. Never import an AI SDK or call a provider elsewhere.
+- **Models:** every model call goes through `extract`, and every image call through `generateImages`, in `server/src/ai`. They check the monthly cap, price, record the cost and give the model no tools. Never import an AI SDK or call a provider elsewhere.
 - **Publishing:** anything that publishes calls `validApproval` (`domain/approve`) and sends nothing without an approval. Never retry a send whose outcome is unknown.
 - **Facts:** use `approvedFacts`, never the facts table, to read what a brand has approved. A fact needs a source and a quote that `verifyQuote` finds in the source.
 - **Migrations are generated:** change `server/src/db/schema/`, then `pnpm db:generate`. Never write or edit a migration by hand. Grants and functions Drizzle cannot express go in `server/src/db/setup.ts`. Do not use `drizzle-kit push`: it drops RLS clauses.

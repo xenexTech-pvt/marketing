@@ -17,6 +17,13 @@ const render = (o: Partial<RenderRecord> = {}): RenderRecord => ({ ratio: '1:1',
 describe('checkDraft', () => {
   it('passes a clean post', () => expect(run()).toEqual([]));
 
+  it('ai_picture is advice only, once per slide whose photo is generated', () => {
+    const slides = content({}, { slides: [{ headline: 'One', photoAssetId: 'gen' }, { headline: 'Two', photoAssetId: 'own' }] });
+    const f = run({ kind: 'carousel', content: slides, assetsWithRights: new Set(['gen', 'own']), generatedAssets: new Set(['gen']) });
+    expect(only(f, 'ai_picture')).toEqual([{ check: 'ai_picture', blocking: false, where: 'slide 1', message: 'Slide 1 has an AI-generated picture' }]);
+    expect(only(f, 'no_rights')).toEqual([]);
+  });
+
   it('unverified_number (blocking): 15% and 24 pass when the fact has both, 24 fails when it has only 15', () => {
     expect(only(run({ content: sent('15% off until 24 October') }), 'unverified_number')).toEqual([]);
     const f = run({ content: sent('15% off until 24 October'), facts: [fact(F1, 'offer', '15% off')] });

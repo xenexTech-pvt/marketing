@@ -40,6 +40,7 @@ export const SlideText = z
     subline: z.string().trim().max(600).optional(),
     badge: z.string().trim().max(100).optional(),
     photoAssetId: z.string().optional().openapi({ description: 'An asset of this brand with a licence recorded; any other id is refused with 404.' }),
+    picture: z.string().trim().max(300).optional().openapi({ description: "The brief an image model is given for this slide's picture. Never published." }),
     ...cardBacking,
   })
   .openapi('StudioSlideText');
@@ -59,7 +60,10 @@ export const Content = z
 export const ContentPatch = z
   .object({
     copies: z.array(Copy).max(10).openapi({ description: 'Replaces the copy of each language listed; languages not listed are kept.' }),
-    slides: z.array(SlideText).max(10), scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
+    slides: z.array(SlideText.extend({
+      from: z.number().int().min(0).optional().openapi({ description: "The slide's index in baseVersion, so its picture options follow it when slides are removed. Leave out for a new slide. Not stored." }),
+    })).max(10),
+    scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
     baseVersion: z.number().int().optional().openapi({ description: 'The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one.' }),
   })
   .partial()
@@ -79,7 +83,7 @@ export const LeftOut = z
   })
   .openapi('StudioLeftOut');
 export const Check = z
-  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags'])
+  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags', 'ai_picture'])
   .openapi('StudioCheck');
 export const Finding = z
   .object({ check: Check, blocking: z.boolean(), where: z.string().openapi({ example: 'caption en' }), message: z.string() })
@@ -96,7 +100,7 @@ export const Render = z
 export const RunState = z.enum(['running', 'awaiting_approval', 'completed', 'failed_retryable', 'failed_final', 'cancelled']).openapi('StudioRunState');
 export const StudioRun = z
   .object({
-    id: z.string(), kind: z.enum(['generate', 'render']), targets: z.array(z.string()).openapi({ description: 'Plan item ids (generate) or the draft id (render).' }),
+    id: z.string(), kind: z.enum(['generate', 'render', 'picture']), targets: z.array(z.string()).openapi({ description: 'Plan item ids (generate), or the draft id (render, picture).' }),
     state: RunState,
     error: z.string().nullable().openapi({ description: 'On a failed run its reason. A completed render run can carry a plain note, such as the video engine being unavailable while the images were kept.' }),
     startedAt: iso.nullable(), finishedAt: iso.nullable(), estimate: orNull(StudioMoney), actual: orNull(StudioMoney),
@@ -105,6 +109,9 @@ export const StudioRun = z
         drafted: z.number().int().optional(), failed: z.number().int().optional(), rendered: z.number().int().optional(),
         failures: z.array(z.object({ planItemId: z.string(), message: z.string() })).optional().openapi({ description: 'Items whose model call failed; retry redoes only these.' }),
         missingLanguages: z.array(z.object({ planItemId: z.string(), languages: z.array(z.string()) })).optional().openapi({ description: 'Brand languages the model returned no copy for; the draft is still stored.' }),
+        slide: z.number().int().optional().openapi({ description: 'A picture run: the slide, from 0, the pictures are for.' }),
+        asked: z.number().int().optional().openapi({ description: 'A picture run: how many pictures were asked for.' }),
+        pictures: z.number().int().optional().openapi({ description: 'A picture run: how many arrived. Retry asks for the rest.' }),
       })
       .openapi('StudioRunCounts'),
     createdAt: iso,
@@ -173,5 +180,27 @@ export const TemplateList = z
   .object({
     templates: z.array(z.object({ name: Template, label: z.string(), description: z.string() })),
     ratios: z.array(z.object({ ratio: Ratio, width: z.number().int(), height: z.number().int(), label: z.string() })),
+    pictures: z
+      .object({ available: z.boolean(), perPicture: orNull(StudioMoney) })
+      .openapi({ description: 'Whether this server can generate pictures (IMAGE_MODEL is set), and the price of one.' }),
   })
   .openapi('StudioTemplateList');
+
+// ---------- pictures
+export const PictureRequest = z
+  .object({
+    slide: z.number().int().min(0).openapi({ description: 'The slide, from 0. Its saved picture brief is what the model is given.' }),
+    count: z.number().int().min(1).max(4).optional().openapi({ description: 'How many pictures to make; 3 when left out.' }),
+  })
+  .openapi('StudioPictureRequest');
+export const PictureList = z
+  .object({
+    pictures: z.array(z.object({
+      id: z.string(), slide: z.number().int().nullable().openapi({ description: 'The slide, from 0, in the current version; null when the slide it was made for is gone.' }), width: z.number().int(), height: z.number().int(),
+      url: z.string().openapi({ description: 'A presigned download URL.' }),
+      assetId: z.string().nullable().openapi({ description: 'The asset made from it when it was picked.' }),
+      inUse: z.boolean().openapi({ description: "True when the draft's current version shows it on a slide." }),
+      createdAt: iso,
+    })).openapi({ description: 'Newest first.' }),
+  })
+  .openapi('StudioPictureList');

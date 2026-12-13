@@ -39,6 +39,12 @@ export async function logoKeys(tx: Tx, brandId: string): Promise<string[]> {
   return (await selectAssets(tx, brandId)).filter((a) => a.kind === 'logo').map((a) => a.objectKey);
 }
 
+export async function getAsset(tx: Tx, brandId: string, id: string): Promise<AssetOut> {
+  const [a] = isUuid(id) ? await selectAssets(tx, brandId, id) : [];
+  if (!a) throw new NotFoundError('asset', id);
+  return out(a);
+}
+
 /** Registers a completed upload of this brand as an asset, with its rights. */
 export async function createAsset(
   tx: Tx, brandId: string, i: { sourceId: string; kind: Kind; variant?: string | null; rights?: AssetRights },

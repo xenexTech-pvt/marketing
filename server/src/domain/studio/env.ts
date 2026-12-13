@@ -12,6 +12,8 @@ export type Env = {
   usable: Map<string, { kind: string; sourceId: string }>;
   /** Every asset id of the brand, usable or not. */
   assetIds: Set<string>;
+  /** Assets made from a picture an image model generated (their source carries meta.generated). */
+  generated: Set<string>;
 };
 
 export const normLang = (l: string) => l.trim().toLowerCase();
@@ -32,6 +34,7 @@ export async function loadEnv(tx: Tx, brandId: string, now = new Date()): Promis
     kit: { colours: { primary: role('primary') ?? '#1f2937', text: role('text') ?? '#141414', background: role('background') ?? '#ffffff', ...(accent ? { accent } : {}) } },
     usable: new Map(assets.filter(live).map((a) => [a.id, { kind: a.kind, sourceId: a.sourceId }])),
     assetIds: new Set(assets.map((a) => a.id)),
+    generated: new Set(assets.filter((a) => !!a.source.meta.generated).map((a) => a.id)),
   };
 }
 

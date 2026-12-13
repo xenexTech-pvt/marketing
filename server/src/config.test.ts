@@ -29,6 +29,14 @@ describe('config', () => {
     expect(() => parseConfig({ ...prod, AI_MODEL: 'openrouter:anthropic/claude-opus-5.5' })).toThrow('set OPENROUTER_API_KEY ');
   });
 
+  it('refuses in production a mock image model and an OpenRouter image model without its key', () => {
+    expect(parseConfig(prod).IMAGE_MODEL).toBeUndefined();
+    expect(() => parseConfig({ ...prod, IMAGE_MODEL: 'mock' })).toThrow('set IMAGE_MODEL ');
+    expect(() => parseConfig({ ...prod, IMAGE_MODEL: 'mock-single' })).toThrow('set IMAGE_MODEL ');
+    expect(() => parseConfig({ ...prod, IMAGE_MODEL: 'openrouter:qwen/qwen-image-3' })).toThrow('set OPENROUTER_API_KEY ');
+    expect(parseConfig({ ...prod, IMAGE_MODEL: 'openrouter:qwen/qwen-image-3', OPENROUTER_API_KEY: 'k' }).IMAGE_MODEL).toBe('openrouter:qwen/qwen-image-3');
+  });
+
   it('refuses the mock search provider in production', () => {
     expect(() => parseConfig({ ...prod, SEARCH_PROVIDER: 'mock' })).toThrow('SEARCH_PROVIDER');
   });
