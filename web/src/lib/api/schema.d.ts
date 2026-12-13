@@ -5463,6 +5463,259 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/studio/drafts/{id}/pictures/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StudioPictureRequest"];
+                };
+            };
+            responses: {
+                /** @description The price of the pictures and what is left of this month's AI budget */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioEstimate"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/studio/drafts/{id}/pictures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioPictureList"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StudioPictureRequest"];
+                };
+            };
+            responses: {
+                /** @description Started. Makes picture options from the slide's saved brief; none is put on the slide. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioRun"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/studio/drafts/{id}/pictures/{pictureId}/asset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                    pictureId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The picture as a brand asset, marked AI-generated. Put its id on the slide with PATCH to use it. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Asset"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/studio/drafts/{id}/ready": {
         parameters: {
             query?: never;
@@ -8711,8 +8964,8 @@ export interface components {
         StudioRun: {
             id: string;
             /** @enum {string} */
-            kind: "generate" | "render";
-            /** @description Plan item ids (generate) or the draft id (render). */
+            kind: "generate" | "render" | "picture";
+            /** @description Plan item ids (generate), or the draft id (render, picture). */
             targets: string[];
             state: components["schemas"]["StudioRunState"];
             /** @description On a failed run its reason. A completed render run can carry a plain note, such as the video engine being unavailable while the images were kept. */
@@ -8757,6 +9010,12 @@ export interface components {
                 planItemId: string;
                 languages: string[];
             }[];
+            /** @description A picture run: the slide, from 0, the pictures are for. */
+            slide?: number;
+            /** @description A picture run: how many pictures were asked for. */
+            asked?: number;
+            /** @description A picture run: how many arrived. Retry asks for the rest. */
+            pictures?: number;
         };
         StudioTemplateList: {
             templates: {
@@ -8770,6 +9029,11 @@ export interface components {
                 height: number;
                 label: string;
             }[];
+            /** @description Whether this server can generate pictures (IMAGE_MODEL is set), and the price of one. */
+            pictures: {
+                available: boolean;
+                perPicture: components["schemas"]["StudioMoney"] | null;
+            };
         };
         /** @enum {string} */
         StudioTemplate: "headline" | "offer" | "quote";
@@ -8885,6 +9149,8 @@ export interface components {
             badge?: string;
             /** @description An asset of this brand with a licence recorded; any other id is refused with 404. */
             photoAssetId?: string;
+            /** @description The brief an image model is given for this slide's picture. Never published. */
+            picture?: string;
             /** @description As on a sentence: a card marked claim is kept only while it cites at least one approved fact. */
             claim?: boolean;
             factIds?: string[];
@@ -8924,7 +9190,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        StudioCheck: "unverified_number" | "prohibited_word" | "too_long" | "missing_cta" | "expired_fact" | "no_rights" | "text_overflow" | "not_rendered" | "low_contrast" | "many_hashtags";
+        StudioCheck: "unverified_number" | "prohibited_word" | "too_long" | "missing_cta" | "expired_fact" | "no_rights" | "text_overflow" | "not_rendered" | "low_contrast" | "many_hashtags" | "ai_picture";
         StudioRender: {
             ratio: components["schemas"]["StudioRatio"];
             width: number;
@@ -8947,6 +9213,32 @@ export interface components {
             ratios?: components["schemas"]["StudioRatio"][];
             /** @description The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one. */
             baseVersion?: number;
+        };
+        StudioPictureRequest: {
+            /** @description The slide, from 0. Its saved picture brief is what the model is given. */
+            slide: number;
+            /** @description How many pictures to make; 3 when left out. */
+            count?: number;
+        };
+        StudioPictureList: {
+            /** @description Newest first. */
+            pictures: {
+                id: string;
+                slide: number;
+                width: number;
+                height: number;
+                /** @description A presigned download URL. */
+                url: string;
+                /** @description The asset made from it when it was picked. */
+                assetId: string | null;
+                /** @description True when the draft's current version shows it on a slide. */
+                inUse: boolean;
+                /**
+                 * @description ISO 8601 timestamp
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                createdAt: string;
+            }[];
         };
         ApproveSummary: {
             counts: components["schemas"]["ApproveCounts"];

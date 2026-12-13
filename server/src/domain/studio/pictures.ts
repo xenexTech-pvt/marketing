@@ -114,15 +114,17 @@ export async function makePictures(
   });
 }
 
-export type PictureView = { id: string; slide: number; width: number; height: number; assetId: string | null; createdAt: Date; objectKey: string };
+export type PictureView = { id: string; slide: number; width: number; height: number; assetId: string | null; inUse: boolean; createdAt: Date; objectKey: string };
 
-/** The draft's picture options, newest first. */
+/** The draft's picture options, newest first; inUse when the current version shows the picture's asset on a slide. */
 export async function listPictures(tx: Tx, brandId: string, draftId: string): Promise<PictureView[]> {
-  await getDraftRow(tx, brandId, draftId);
-  return tx.select({
+  const d = await getDraftRow(tx, brandId, draftId);
+  const shown = new Set((await currentContent(tx, draftId, d.currentVersion)).slides.flatMap((s) => (s.photoAssetId ? [s.photoAssetId] : [])));
+  const rows = await tx.select({
     id: studioPictures.id, slide: studioPictures.slide, width: studioPictures.width, height: studioPictures.height,
     assetId: studioPictures.assetId, createdAt: studioPictures.createdAt, objectKey: studioPictures.objectKey,
   }).from(studioPictures).where(and(eq(studioPictures.brandId, brandId), eq(studioPictures.draftId, draftId))).orderBy(desc(studioPictures.id));
+  return rows.map((r) => ({ ...r, inUse: !!r.assetId && shown.has(r.assetId) }));
 }
 
 const licenceOf = (model: string) => {

@@ -67,6 +67,8 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/studio/drafts/estimate': { planItemIds: ['$item'] },
   'POST /api/brands/:brandId/studio/drafts': { planItemIds: ['$item'] },
   'PATCH /api/brands/:brandId/studio/drafts/:id': { slides: [{ headline: 'New', photoAssetId: '$asset' }] },
+  'POST /api/brands/:brandId/studio/drafts/:id/pictures/estimate': { slide: 0 },
+  'POST /api/brands/:brandId/studio/drafts/:id/pictures': { slide: 0 },
   'POST /api/brands/:brandId/approve/queue/:draftId/approve': { payloadHash: HASH },
   'POST /api/brands/:brandId/approve/queue/:draftId/reject': { payloadHash: HASH, reason: 'No' },
   'POST /api/brands/:brandId/approve/bulk-approve': { items: [{ draftId: '$draft', payloadHash: HASH }] },
@@ -94,7 +96,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin', pictures: 'picture',
   'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
 };
 
@@ -187,6 +189,11 @@ async function seed(brand: string): Promise<Ids> {
     [t.tenantId, brand, ids.draft, JSON.stringify(CONTENT)],
   );
   ids.studioRun = await one(`insert into studio_runs (tenant_id, brand_id, kind, targets, state) values ($1, $2, 'render', $3, 'completed') returning id`, [JSON.stringify([ids.draft])]);
+  ids.picture = await one(
+    `insert into studio_pictures (tenant_id, brand_id, draft_id, slide, run_id, brief, prompt, provider, model, object_key, sha256, width, height, mime)
+     values ($1, $2, $3, 0, $4, 'B', 'P', 'mock', 'mock', 'k.png', 'x', 8, 8, 'image/png') returning id`,
+    [ids.draft, ids.studioRun],
+  );
   ids.job = await one(
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,

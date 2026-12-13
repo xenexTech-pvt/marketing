@@ -5090,7 +5090,8 @@
             "type": "string",
             "enum": [
               "generate",
-              "render"
+              "render",
+              "picture"
             ]
           },
           "targets": {
@@ -5098,7 +5099,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Plan item ids (generate) or the draft id (render)."
+            "description": "Plan item ids (generate), or the draft id (render, picture)."
           },
           "state": {
             "$ref": "#/components/schemas/StudioRunState"
@@ -5248,6 +5249,18 @@
               ]
             },
             "description": "Brand languages the model returned no copy for; the draft is still stored."
+          },
+          "slide": {
+            "type": "integer",
+            "description": "A picture run: the slide, from 0, the pictures are for."
+          },
+          "asked": {
+            "type": "integer",
+            "description": "A picture run: how many pictures were asked for."
+          },
+          "pictures": {
+            "type": "integer",
+            "description": "A picture run: how many arrived. Retry asks for the rest."
           }
         }
       },
@@ -5301,11 +5314,35 @@
                 "label"
               ]
             }
+          },
+          "pictures": {
+            "type": "object",
+            "properties": {
+              "available": {
+                "type": "boolean"
+              },
+              "perPicture": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/StudioMoney"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "available",
+              "perPicture"
+            ],
+            "description": "Whether this server can generate pictures (IMAGE_MODEL is set), and the price of one."
           }
         },
         "required": [
           "templates",
-          "ratios"
+          "ratios",
+          "pictures"
         ]
       },
       "StudioTemplate": {
@@ -5729,6 +5766,11 @@
             "type": "string",
             "description": "An asset of this brand with a licence recorded; any other id is refused with 404."
           },
+          "picture": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "The brief an image model is given for this slide's picture. Never published."
+          },
           "claim": {
             "type": "boolean",
             "description": "As on a sentence: a card marked claim is kept only while it cites at least one approved fact."
@@ -5881,7 +5923,8 @@
           "text_overflow",
           "not_rendered",
           "low_contrast",
-          "many_hashtags"
+          "many_hashtags",
+          "ai_picture"
         ]
       },
       "StudioRender": {
@@ -5967,6 +6010,84 @@
           }
         },
         "description": "Every change makes a new version (origin owner), clears the renders of the new version and sets a ready draft back to draft. Claims citing no approved fact move to leftOut."
+      },
+      "StudioPictureRequest": {
+        "type": "object",
+        "properties": {
+          "slide": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The slide, from 0. Its saved picture brief is what the model is given."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "How many pictures to make; 3 when left out."
+          }
+        },
+        "required": [
+          "slide"
+        ]
+      },
+      "StudioPictureList": {
+        "type": "object",
+        "properties": {
+          "pictures": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "slide": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A presigned download URL."
+                },
+                "assetId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The asset made from it when it was picked."
+                },
+                "inUse": {
+                  "type": "boolean",
+                  "description": "True when the draft's current version shows it on a slide."
+                },
+                "createdAt": {
+                  "type": "string",
+                  "example": "2026-11-27T06:00:00.000Z",
+                  "description": "ISO 8601 timestamp"
+                }
+              },
+              "required": [
+                "id",
+                "slide",
+                "width",
+                "height",
+                "url",
+                "assetId",
+                "inUse",
+                "createdAt"
+              ]
+            },
+            "description": "Newest first."
+          }
+        },
+        "required": [
+          "pictures"
+        ]
       },
       "ApproveSummary": {
         "type": "object",
@@ -13992,6 +14113,304 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StudioRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/studio/drafts/{id}/pictures/estimate": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioPictureRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The price of the pictures and what is left of this month's AI budget",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioEstimate"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/studio/drafts/{id}/pictures": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioPictureRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Started. Makes picture options from the slide's saved brief; none is put on the slide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "studio"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioPictureList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/studio/drafts/{id}/pictures/{pictureId}/asset": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "pictureId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The picture as a brand asset, marked AI-generated. Put its id on the slide with PATCH to use it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
                 }
               }
             }

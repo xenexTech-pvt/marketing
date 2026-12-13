@@ -1,16 +1,19 @@
 import { createRoute, z } from '@hono/zod-openapi';
+import { imagesReady, picturePrice } from '../../ai/index.ts';
+import { Asset } from '../../contracts/knowledge.ts';
 import * as C from '../../contracts/studio.ts';
 import { ratios, templates } from '../../db/schema/studio.ts';
-import { withBrand } from '../../db/tenant.ts';
+import { tenantOf, withBrand } from '../../db/tenant.ts';
 import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { errorResponse as E, createRouter, json } from '../../http/router.ts';
-import { presignDownload } from '../../storage/index.ts';
+import { brandPrefix, presignDownload, underPrefix } from '../../storage/index.ts';
 import { remainingMonthlyCap } from '../costs/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { editDraft, getDraft, markReady, type DraftView, type StudioRunRow } from './drafts.ts';
 import { estimateDrafts } from './generate.ts';
 import { overview } from './overview.ts';
-import { latestRun, cancelRun, getRun, retryRun, startGenerate, startRender } from './runs.ts';
+import { estimatePictures, listPictures, PICTURE_COUNT, pictureAsset } from './pictures.ts';
+import { latestRun, cancelRun, getRun, retryRun, startGenerate, startPictures, startRender } from './runs.ts';
 import { SIZES } from '../../render/index.ts';
 
 const tags = ['studio'];
@@ -49,6 +52,17 @@ const viewOf = async (brandId: string, f: (tx: Parameters<Parameters<typeof with
   return toView(v, brandId, run);
 };
 
+const PictureParams = BrandItemParams.extend({ pictureId: z.string().openapi({ param: { name: 'pictureId', in: 'path' } }) });
+/** Whether pictures can be made here, and the price of one; never throws. */
+const pictureOffer = () => {
+  try {
+    imagesReady();
+    return { available: true, perPicture: picturePrice(1) };
+  } catch {
+    return { available: false, perPicture: null };
+  }
+};
+
 const LABELS = { headline: ['Headline', 'A large headline with an optional subline and badge.'], offer: ['Offer', 'A badge-led layout for prices and offers.'], quote: ['Quote', 'A quotation or proof point.'] } as const;
 const RATIO_LABELS = { '1:1': 'Square', '4:5': 'Portrait', '9:16': 'Story and short video', '16:9': 'Landscape video' } as const;
 
@@ -69,6 +83,7 @@ export const routes = createRouter()
       return c.json({
         templates: templates.map((name) => ({ name, label: LABELS[name][0], description: LABELS[name][1] })),
         ratios: ratios.map((ratio) => ({ ratio, ...SIZES[ratio], label: RATIO_LABELS[ratio] })),
+        pictures: pictureOffer(),
       }, 200);
     },
   )
@@ -109,6 +124,51 @@ export const routes = createRouter()
       const { brandId, id } = c.req.valid('param');
       const { runId } = await startRender(brandId, id);
       return c.json(await runOf(brandId, runId), 201);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/drafts/{id}/pictures/estimate`, tags, request: { params: BrandItemParams, ...body(C.PictureRequest) },
+      responses: { 200: json(C.Estimate, "The price of the pictures and what is left of this month's AI budget"), 400: E, 404: E, 409: E, 503: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { slide, count = PICTURE_COUNT.default } = c.req.valid('json');
+      const estimate = await estimatePictures(brandId, id, slide, count);
+      return c.json({ estimate, remaining: await withBrand(brandId, (tx) => remainingMonthlyCap(tx)), count }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/drafts/{id}/pictures`, tags, request: { params: BrandItemParams, ...body(C.PictureRequest) },
+      responses: { 201: json(C.StudioRun, "Started. Makes picture options from the slide's saved brief; none is put on the slide."), 400: E, 402: E, 404: E, 409: E, 503: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { slide, count = PICTURE_COUNT.default } = c.req.valid('json');
+      const { runId } = await startPictures(brandId, id, slide, count, await facts(brandId));
+      return c.json(await runOf(brandId, runId), 201);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'get', path: `${P}/drafts/{id}/pictures`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.PictureList), 404: E } }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { list, prefix } = await withBrand(brandId, async (tx) => ({ list: await listPictures(tx, brandId, id), prefix: brandPrefix(await tenantOf(tx), brandId) }));
+      const pictures = await Promise.all(list.filter((p) => underPrefix(prefix, p.objectKey)).map(async ({ objectKey, createdAt, ...p }) => ({
+        ...p, url: await presignDownload(objectKey), createdAt: createdAt.toISOString(),
+      })));
+      return c.json({ pictures }, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/drafts/{id}/pictures/{pictureId}/asset`, tags, request: { params: PictureParams },
+      responses: { 200: json(Asset, 'The picture as a brand asset, marked AI-generated. Put its id on the slide with PATCH to use it.'), 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id, pictureId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => pictureAsset(tx, brandId, id, pictureId)), 200);
     },
   )
   .openapi(
