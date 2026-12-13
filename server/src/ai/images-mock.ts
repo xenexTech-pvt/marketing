@@ -2,7 +2,8 @@ import sharp from 'sharp';
 import type { Ratio } from '../render/index.ts';
 import type { GeneratedImage } from './openrouter-images.ts';
 
-const answers: (GeneratedImage[] | Error)[] = [];
+type Answer = GeneratedImage[] | Error | Promise<GeneratedImage[]>;
+const answers: Answer[] = [];
 
 /** An 8x8 PNG in a colour of its own, so each mock picture has its own checksum. */
 async function picture(n: number): Promise<GeneratedImage> {
@@ -13,11 +14,11 @@ async function picture(n: number): Promise<GeneratedImage> {
 let made = 0;
 
 /**
- * The image provider behind IMAGE_MODEL=mock (and mock-single). Each call takes the next queued answer (pictures, or an
- * Error to throw); with nothing queued it answers `count` valid PNGs. Tests only.
+ * The image provider behind IMAGE_MODEL=mock (and mock-single). Each call takes the next queued answer (pictures, a
+ * promise of them, to hold a call, or an Error to throw); with nothing queued it answers `count` valid PNGs. Tests only.
  */
 export const mockImages = {
-  queue(...r: (GeneratedImage[] | Error)[]): void {
+  queue(...r: Answer[]): void {
     answers.push(...r);
   },
   calls: [] as { prompt: string; aspectRatio: Ratio; count: number }[],
@@ -29,7 +30,7 @@ export const mockImages = {
     mockImages.calls.push({ prompt, aspectRatio, count });
     const next = answers.shift();
     if (next instanceof Error) throw next;
-    const images = next ?? (await Promise.all(Array.from({ length: count }, () => picture(++made))));
+    const images = (await next) ?? (await Promise.all(Array.from({ length: count }, () => picture(++made))));
     return { images, costUsd: null };
   },
 };

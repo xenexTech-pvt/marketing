@@ -119,6 +119,26 @@ export async function saveSiteImage(tx: Tx, brandId: string, url: string): Promi
 }
 
 /**
+ * Stores a picture an image model made as a ready upload the owner chose, in an object of its own. meta.generated says
+ * which model made it and from what, as a logo found on the brand's site carries meta.foundOnSite.
+ */
+export async function saveGeneratedImage(
+  tx: Tx, brandId: string, i: { bytes: Uint8Array; mime: string; ext: string; filename: string; capturedAt: Date; generated: Record<string, unknown> },
+): Promise<Source> {
+  const id = await newId(tx);
+  const key = objectKey(await tenantOf(tx), brandId, 'upload', id, i.ext);
+  await putObject(key, i.bytes, i.mime);
+  const [row] = await tx
+    .insert(sources)
+    .values({
+      id, brandId, kind: 'upload', uri: `generated:${id}`, mime: i.mime, checksum: sha256(i.bytes), capturedAt: i.capturedAt, objectKey: key, trust: 'owner',
+      meta: { filename: i.filename, bytes: i.bytes.byteLength, status: 'ready', generated: i.generated },
+    })
+    .returning(columns);
+  return row!;
+}
+
+/**
  * Registers an upload and returns a presigned URL to PUT it to. The object key holds IDs only;
  * the file name is kept in meta.filename. The file is checked when the upload is completed.
  */

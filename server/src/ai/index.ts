@@ -19,6 +19,7 @@ export { dataBlock, dataJson } from './blocks.ts';
 export { mockAi } from './mock.ts';
 export { generateImages, imagesReady, ImagesUnavailable, picturePrice, type GeneratedImage, type ImageModelEntry } from './images.ts';
 export { mockImages } from './images-mock.ts';
+export { imageModelEntry } from './registry.ts';
 
 
 const DEFAULT_MAX_OUTPUT = 8192;
