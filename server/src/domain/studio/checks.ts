@@ -5,7 +5,7 @@ import { contrast } from '../knowledge/index.ts';
 import type { BrandKit } from '../../render/index.ts';
 
 export type Finding = {
-  check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags';
+  check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags' | 'ai_picture';
   blocking: boolean; where: string; message: string;
 };
 
@@ -60,6 +60,8 @@ const captionOf = (c: DraftContent['copies'][number]) => c.sentences.map((s) => 
 export function checkDraft(i: {
   kind: DraftKind; channel: string; content: DraftContent; renders: RenderRecord[]; version: number; facts: ApprovedFact[];
   prohibited: string[]; assetsWithRights: Set<string>; kit: BrandKit; now?: Date;
+  /** Assets an image model generated: a slide that uses one says so, for the owner and the approver. */
+  generatedAssets?: Set<string>;
 }): Finding[] {
   void i.version; // renders are stored on the version row, so they already are this version's
   const out: Finding[] = [];
@@ -114,6 +116,7 @@ export function checkDraft(i: {
 
   c.slides.forEach((s, n) => {
     if (s.photoAssetId && !i.assetsWithRights.has(s.photoAssetId)) add('no_rights', true, `slide ${n + 1}`, 'The photo has no licence recorded, or its licence has expired');
+    if (s.photoAssetId && i.generatedAssets?.has(s.photoAssetId)) add('ai_picture', false, `slide ${n + 1}`, `Slide ${n + 1} has an AI-generated picture`);
   });
   for (const id of new Set(i.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))))
     if (!i.assetsWithRights.has(id)) add('no_rights', true, 'renders', 'The logo in the renders has no licence recorded, or its licence has expired');

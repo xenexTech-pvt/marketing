@@ -89,7 +89,8 @@ export async function retryRun(brandId: string, runId: string, facts: ApprovedFa
       .where(and(eq(studioRuns.id, runId), eq(studioRuns.state, r.state))).returning({ id: studioRuns.id });
     if (!moved) throw new ConflictError('This run is already being retried');
     await audit(tx, { brandId, actor: 'operator', action: 'studio.run.retry', objectType: 'studio_run', objectId: runId, result: 'ok' });
-    return { run: r, targets };
+    if (r.kind === 'picture') throw new ConflictError('Picture runs cannot be retried yet'); // replaced by the picture retry (plan task 4)
+    return { run: { ...r, kind: r.kind }, targets };
   });
   await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: workflowId })(brandId, runId, run.kind, targets, run.kind === 'generate' ? facts : []);
 }

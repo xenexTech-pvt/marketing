@@ -67,7 +67,7 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
   const channel = item?.channel ?? v.content.channel;
   const findings = checkDraft({
     kind: d.kind, channel, content: v.content, renders: v.renders, version: v.version, facts, prohibited: prohibitedOf(facts),
-    assetsWithRights: new Set(env.usable.keys()), kit: env.kit,
+    assetsWithRights: new Set(env.usable.keys()), kit: env.kit, generatedAssets: env.generated,
   });
   const blocking = findings.filter((f) => f.blocking);
   const cited = new Set(citedIds(v.content));

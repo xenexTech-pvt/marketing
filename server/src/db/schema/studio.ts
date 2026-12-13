@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { brandColumns, brandPolicies, runColumns } from './core.ts';
 
 const id = () => uuid('id').primaryKey().default(sql`uuidv7()`);
@@ -15,7 +15,8 @@ export type TemplateName = (typeof templates)[number];
 export type StoredSentence = { text: string; claim: boolean; factIds: string[] };
 export type StoredCopy = { language: string; sentences: StoredSentence[]; hashtags: string[]; cta: string };
 // claim and factIds work as on a sentence; a slide or scene stored before they were recorded has neither.
-export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string; claim?: boolean; factIds?: string[] };
+// picture is the brief an image model is given for the slide's picture; it is never published.
+export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string; picture?: string; claim?: boolean; factIds?: string[] };
 export type StoredScene = { onScreenText: string; voiceover: string; shot: string; seconds: number; claim?: boolean; factIds?: string[] };
 export type DraftContent = {
   copies: StoredCopy[]; slides: StoredSlide[]; scenes: StoredScene[]; template: TemplateName; ratios: Ratio[];
@@ -32,6 +33,10 @@ export type StudioCounts = {
   rendered?: number;
   failures?: { planItemId: string; message: string }[];
   missingLanguages?: { planItemId: string; languages: string[] }[];
+  /** A picture run: the slide it is for, how many pictures it asked for, and how many have arrived. */
+  slide?: number;
+  asked?: number;
+  pictures?: number;
 };
 
 export const studioDrafts = pgTable(
@@ -71,8 +76,8 @@ export const studioRuns = pgTable(
   {
     id: id(),
     ...brandColumns,
-    kind: text('kind', { enum: ['generate', 'render'] }).notNull(),
-    /** Plan item ids for a generate run, the draft id for a render run. */
+    kind: text('kind', { enum: ['generate', 'render', 'picture'] }).notNull(),
+    /** Plan item ids for a generate run, the draft id for a render or picture run. */
     targets: jsonb('targets').$type<string[]>().notNull().default([]),
     counts: jsonb('counts').$type<StudioCounts>().notNull().default({}),
     workflowId: text('workflow_id'),
@@ -80,4 +85,34 @@ export const studioRuns = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('studio_runs_brand').on(t.brandId, t.createdAt), ...brandPolicies('studio_runs')],
+);
+
+/** A picture an image model made for one slide of a draft. It becomes a brand asset only when the owner picks it. */
+export const studioPictures = pgTable(
+  'studio_pictures',
+  {
+    id: id(),
+    ...brandColumns,
+    draftId: uuid('draft_id').notNull(),
+    /** The slide's index, from 0, when the picture was made. */
+    slide: integer('slide').notNull(),
+    runId: uuid('run_id').notNull(),
+    /** The slide's brief, and the whole prompt the image model was sent. */
+    brief: text('brief').notNull(),
+    prompt: text('prompt').notNull(),
+    provider: text('provider').notNull(),
+    model: text('model').notNull(),
+    generationId: text('generation_id'),
+    /** What the provider said the call cost, shared over the pictures it returned; null when it did not say. */
+    providerCostUsd: numeric('provider_cost_usd', { precision: 14, scale: 6 }),
+    objectKey: text('object_key').notNull(),
+    sha256: text('sha256').notNull(),
+    width: integer('width').notNull(),
+    height: integer('height').notNull(),
+    mime: text('mime').notNull(),
+    /** The asset made from it when the owner picked it. */
+    assetId: uuid('asset_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('studio_pictures_draft').on(t.brandId, t.draftId), ...brandPolicies('studio_pictures')],
 );

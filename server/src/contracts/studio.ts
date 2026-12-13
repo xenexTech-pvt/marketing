@@ -40,6 +40,7 @@ export const SlideText = z
     subline: z.string().trim().max(600).optional(),
     badge: z.string().trim().max(100).optional(),
     photoAssetId: z.string().optional().openapi({ description: 'An asset of this brand with a licence recorded; any other id is refused with 404.' }),
+    picture: z.string().trim().max(300).optional().openapi({ description: "The brief an image model is given for this slide's picture. Never published." }),
     ...cardBacking,
   })
   .openapi('StudioSlideText');
@@ -79,7 +80,7 @@ export const LeftOut = z
   })
   .openapi('StudioLeftOut');
 export const Check = z
-  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags'])
+  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags', 'ai_picture'])
   .openapi('StudioCheck');
 export const Finding = z
   .object({ check: Check, blocking: z.boolean(), where: z.string().openapi({ example: 'caption en' }), message: z.string() })
@@ -96,7 +97,7 @@ export const Render = z
 export const RunState = z.enum(['running', 'awaiting_approval', 'completed', 'failed_retryable', 'failed_final', 'cancelled']).openapi('StudioRunState');
 export const StudioRun = z
   .object({
-    id: z.string(), kind: z.enum(['generate', 'render']), targets: z.array(z.string()).openapi({ description: 'Plan item ids (generate) or the draft id (render).' }),
+    id: z.string(), kind: z.enum(['generate', 'render', 'picture']), targets: z.array(z.string()).openapi({ description: 'Plan item ids (generate), or the draft id (render, picture).' }),
     state: RunState,
     error: z.string().nullable().openapi({ description: 'On a failed run its reason. A completed render run can carry a plain note, such as the video engine being unavailable while the images were kept.' }),
     startedAt: iso.nullable(), finishedAt: iso.nullable(), estimate: orNull(StudioMoney), actual: orNull(StudioMoney),
