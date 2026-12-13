@@ -73,6 +73,8 @@ export const studioPictureWorkflow = DBOS.registerWorkflow(
     try {
       const calls = await DBOS.runStep(async () => pictureCalls(count), { name: 'calls' });
       let made = 0;
+      // shortcut: a failed provider call is not repeated by itself (its outcome, and so its charge, may be unknown); the
+      // owner retries the run, which asks only for the pictures still missing.
       for (let call = 0; call < calls; call++)
         made += (await DBOS.runStep(() => makePictures(brandId, runId, draftId, slide, count, photoStyle, call), { name: `call-${call}` })).made;
       await DBOS.runStep(

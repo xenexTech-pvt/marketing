@@ -63,6 +63,8 @@ export async function generateImages(o: {
           ? await mockImages.run(o.prompt, o.aspectRatio, n)
           : await openrouterImages({ apiKey: config.OPENROUTER_API_KEY!, modelId: entry.modelId, prompt: o.prompt, aspectRatio: o.aspectRatio, count: n, ...(entry.resolution ? { resolution: entry.resolution } : {}) });
     } catch (e) {
+      // shortcut: a call that timed out or lost its connection may still have been charged by the provider, and is
+      // recorded here at zero. Reconcile with the provider's usage (the generation id) if that gap proves real.
       await withBrand(o.brandId, (tx) => recordCost(tx, { ...cost, inputTokens: 0, outputTokens: 0, ok: false }));
       throw e;
     }

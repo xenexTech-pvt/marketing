@@ -13,7 +13,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Brand | `knowledge` | 5 / 6 | `brand/` (facts, review, sources, visual identity, brand book with readiness answered in place and drafts of the hard fields; a JSON template of every field to download, fill in and upload) | `brand.spec.ts`, `brand.stub.spec.ts` |
 | Research | `research` (with `discovery/`) | 8 / 7 | `research/` (competitors, find competitors, opportunities, battlecards) | `research.spec.ts`, `research.stub.spec.ts`, `discover.stub.spec.ts` |
 | Plan | `plan` | 2 / 5 | `plan/` (calendar, campaigns, settings) | `plan.spec.ts`, `plan.stub.spec.ts` |
-| Studio | `studio`, `render/` | 2 / 4, plus 1 render test | `studio/` (dashboard, draft editor) | `studio.spec.ts`, `studio.stub.spec.ts` |
+| Studio | `studio`, `render/` | 3 / 5, plus 1 render test | `studio/` (dashboard, draft editor, slide pictures) | `studio.spec.ts`, `studio.stub.spec.ts` |
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
 | Publish | `publish` | 2 / 5 | `publish/` (calendar, channels, jobs, settings) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
@@ -48,7 +48,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Plan | Experiments and paid media plans | They belong with Results and Ads |
 | Plan | Drag and drop on the calendar | Items are moved by editing their day |
 | Studio | Voice, music, sound effects, subtitles from speech | They need Piper, whisper.cpp and a rights registry for audio; videos have no sound |
-| Studio | AI-generated images and video, actors, UGC, product-URL import | Paid providers and synthetic-media rights; templates come first |
+| Studio | AI-generated video, pictures for video scenes, editing a picture or giving the model a reference image, actors, UGC, product-URL import | Pictures for static and carousel slides are built (an image model behind the template's words, made on request, priced first, picked by the owner, marked AI-generated); the rest needs more providers and synthetic-media rights |
 | Studio | A timeline editor, a choice of transitions, motion graphics | `docs/stack.md` says not to build an editor; every cut is the same short crossfade |
 | Studio | Long-form formats (blog, email, landing page) as their own kinds | They get a `post` draft |
 | Studio | A separate media worker process | Renders run in the API process |
@@ -74,6 +74,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Platform connectors beyond Meta | `manual`, `mock` and `meta` exist in `domain/publish/connectors/`; no route creates a mock channel. Meta has never run against Meta's real API (no app yet), and its app is not through review |
 | Inbox | No code |
 | A live run on the production model | `ai/registry.ts` lists `anthropic:claude-opus-5-5` and two models through OpenRouter's Anthropic-compatible endpoint. Only the free OpenRouter model has been run live (section 1); the Anthropic key path has never been called. `vitest.config.ts` and the e2e server force `AI_MODEL=mock`, so no test makes a paid call |
+| A live picture from an image model | `ai/openrouter-images.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `IMAGE_MODEL=mock`. No picture has been made through OpenRouter. The price of `openrouter:qwen/qwen-image-3` in `ai/registry.ts` (USD 0.03 a picture) was read from OpenRouter on 2026-12-13, and whether the answer's `usage.cost` is in USD is unverified. OpenRouter leaves the rights in an output to each model's own terms; Alibaba Cloud's terms for this model have not been read, so a picked picture's licence line does not claim commercial use. Read them before the pilot posts one |
 | A Serper key and a live search | `search/serper.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `SEARCH_PROVIDER=mock`. No query has been sent to Serper, and the two prices in `ai/registry.ts` (`serper:web`, `serper:places`, each USD 1 per 1,000 queries) are placeholders until they are set from the account's rates |
 
 ## 4. Before the server is exposed to the internet or to a second tenant
@@ -97,6 +98,8 @@ Every comment of the form `shortcut:` in the code.
 | `server/src/domain/research/watch/prompts.ts` | A page longer than 40,000 characters is cut for the model; the quote check still reads the whole text |
 | `server/src/domain/brands/index.ts` (`uniqueSlug`) | Two brands created at the same instant with the same name can race to one slug; the unique index answers 409 and a retry succeeds |
 | `server/src/domain/knowledge/import/prompt.ts` | One source's text is cut at about 100,000 tokens; split long documents if that bites |
+| `server/src/ai/images.ts` (`generateImages`) | An image call that timed out or lost its connection may still have been charged by the provider, and is recorded at zero. Reconcile with the provider's usage, by generation id, if that gap proves real |
+| `server/src/workflows/studio-run.ts` (`studioPictureWorkflow`) | A failed image call is not repeated by itself, since its outcome and charge may be unknown; the owner retries the run, which asks only for the pictures still missing |
 | `server/src/domain/knowledge/palette/colour.ts` | Named colours, `lab()`, `lch()` and `color-mix()` are skipped when reading a site's palette, and only the first 4 linked stylesheets are read |
 | `server/src/domain/knowledge/import/site.ts` | An inline SVG logo and `og:image` are never logo candidates (no file, or usually a banner photo); a site whose logo is only inline SVG gets none, and the owner uploads it |
 | `server/src/domain/sources/fetch.ts` (`politeWait`) | Per-host pacing is per-process memory, so several API processes each keep their own pace. Move it to a DBOS queue rate limit when fetching runs on more than one process |
@@ -132,7 +135,7 @@ Limits of Research that have no `shortcut:` comment:
 
 ## 6. What a deployment must set
 
-Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=production` the API refuses to start while a database URL, an S3 value or the model key is unset or a development value, or `AI_MODEL` or `SEARCH_PROVIDER` is `mock`.
+Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=production` the API refuses to start while a database URL, an S3 value or the model key is unset or a development value, or `AI_MODEL`, `SEARCH_PROVIDER` or `IMAGE_MODEL` is `mock`.
 
 | Variable | For | Production |
 |---|---|---|
@@ -145,7 +148,8 @@ Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=produ
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Storage credentials | Must set; `dev` is refused |
 | `AI_MODEL` | `mock`, or a model in `ai/registry.ts` (default `anthropic:claude-opus-5-5`) | `mock` is refused |
 | `ANTHROPIC_API_KEY` | The provider key | Must set while `AI_MODEL` starts with `anthropic:` |
-| `OPENROUTER_API_KEY` | The key for a model named `openrouter:…` | Must set while `AI_MODEL` starts with `openrouter:` |
+| `OPENROUTER_API_KEY` | The key for a model named `openrouter:…` | Must set while `AI_MODEL` or `IMAGE_MODEL` starts with `openrouter:` |
+| `IMAGE_MODEL` | The image model behind Studio's "Generate pictures", from `imageModels` in `ai/registry.ts` (`openrouter:qwen/qwen-image-3`, or `mock`) | Optional: unset turns picture generation off (the button says so, the routes answer 503). `mock` is refused. Pictures share `AI_MONTHLY_CAP_NPR` |
 | `SEARCH_PROVIDER` | `serper` or `mock` (default `serper`) | `serper`; `mock` is refused |
 | `SERPER_API_KEY` | Serper.dev key for competitor search | Needed to find competitors; without it starting a search answers 503 (suggesting keywords still works). Before the first live run, set the price of each endpoint in `server/src/ai/registry.ts` (`serper:web`, `serper:places`) from the account's rate: a Maps query may cost more credits than a web query |
 | `AI_MONTHLY_CAP_NPR` | The tenant's AI spend cap per calendar month (UTC); default 5000 | Set deliberately |
