@@ -58,6 +58,22 @@ describe('generate', () => {
     expect(ds[0]).toMatchObject({ day: expect.stringMatching(/^2026-11-/), pillar: 'product', campaignId: null, factIds: [s.price.id], assetIds: [] });
   });
 
+  it("stores the model's picture brief on each slide, cut to 300 characters, and tells the model the brief rules", async () => {
+    const s = await studioBrand(t, { formats: ['carousel', 'short_video'] });
+    const long = `Mist over terraced tea gardens ${'and soft light '.repeat(30)}`;
+    mockAi.queue(
+      answer(s, { slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn' }, { headline: 'Hand-woven', picture: long }] }),
+      answer(s, { scenes: [{ onScreenText: 'Pashmina', voiceover: 'v', shot: 's', seconds: 2, picture: 'A loom' }] }),
+    );
+    await gen(s);
+    const ds = await drafts(s);
+    const slides = ds.find((d) => d.kind === 'carousel')!.content.slides;
+    expect(slides[0]!.picture).toBe('Tea gardens at dawn');
+    expect(slides[1]!.picture).toBe(long.trim().slice(0, 300));
+    expect(ds.find((d) => d.kind === 'video')!.content.scenes[0]).not.toHaveProperty('picture');
+    expect(mockAi.calls[0]!.system).toContain('In a brief never name or show a product');
+  });
+
   it('stores a claim that cites nothing in left_out, and strips a fact id the model invented', async () => {
     const s = await studioBrand(t, { formats: ['text'] });
     mockAi.queue(answer(s, { copies: [{ language: 'en', sentences: [
