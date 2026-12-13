@@ -12,6 +12,8 @@ const schema = z.object({
   AI_MODEL: z.string().default('anthropic:claude-opus-5-5'),
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
+  // The image model behind Studio's "Generate pictures" (src/ai/registry.ts). Unset, picture generation is off (503).
+  IMAGE_MODEL: z.string().optional(),
   // Web and Maps search for competitor discovery (src/search). Without a key, Find competitors answers 503.
   SEARCH_PROVIDER: z.enum(['serper', 'mock']).default('serper'),
   SERPER_API_KEY: z.string().optional(),
@@ -38,7 +40,7 @@ type Config = z.infer<typeof schema>;
 const DEV_ONLY = ['DATABASE_URL', 'DATABASE_ADMIN_URL', 'DBOS_SYSTEM_DATABASE_URL', 'S3_ENDPOINT', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
 const DEV_PASSWORDS = new Set(['', 'marketing', 'marketing_app', 'dev']);
 
-/** Parses the environment. With NODE_ENV=production it refuses the development defaults, the mock model, the mock search provider and a missing key. */
+/** Parses the environment. With NODE_ENV=production it refuses the development defaults, the mock models, the mock search provider and a missing key. */
 export function parseConfig(env: Record<string, string | undefined>): Config {
   const c = schema.parse(env);
   if (env.NODE_ENV !== 'production') return c;
@@ -48,7 +50,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   if (c.AI_MODEL === 'mock') unsafe.push('AI_MODEL');
   if (c.SEARCH_PROVIDER === 'mock') unsafe.push('SEARCH_PROVIDER');
   if (c.AI_MODEL.startsWith('anthropic:') && !c.ANTHROPIC_API_KEY) unsafe.push('ANTHROPIC_API_KEY');
-  if (c.AI_MODEL.startsWith('openrouter:') && !c.OPENROUTER_API_KEY) unsafe.push('OPENROUTER_API_KEY');
+  if (c.IMAGE_MODEL?.startsWith('mock')) unsafe.push('IMAGE_MODEL');
+  if ((c.AI_MODEL.startsWith('openrouter:') || c.IMAGE_MODEL?.startsWith('openrouter:')) && !c.OPENROUTER_API_KEY) unsafe.push('OPENROUTER_API_KEY');
   const meta = ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID', 'PUBLIC_URL', 'SECRETS_KEY'] as const;
   if (meta.slice(0, 3).some((k) => c[k])) unsafe.push(...meta.filter((k) => !c[k]));
   if (unsafe.length) throw new Error(`NODE_ENV=production: set ${unsafe.join(', ')} (unset, a development value, or a development password)`);
