@@ -42,6 +42,15 @@ export const useDraft = (b: string, id: string) =>
 export const useTemplates = (b: string) =>
   useQuery({ queryKey: [...root(b), 'templates'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/studio/templates', { params: p(b) })), staleTime: 3_600_000 });
 
+export type Picture = Schemas['StudioPictureList']['pictures'][number];
+export const picturesKey = (b: string, draftId: string) => [...root(b), 'pictures', draftId] as const;
+/** The picture options made for a draft's slides, newest first. */
+export const usePictures = (b: string, draftId: string) =>
+  useQuery({
+    queryKey: picturesKey(b, draftId),
+    queryFn: () => unwrap(api.GET('/api/brands/{brandId}/studio/drafts/{id}/pictures', { params: { path: { brandId: b, id: draftId } } })),
+  });
+
 export const useAssets = (b: string) =>
   useQuery({ queryKey: [...root(b), 'assets'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/assets', { params: p(b) })) });
 
