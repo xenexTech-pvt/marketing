@@ -69,7 +69,7 @@ Picture brief  [ Morning light over terraced tea gardens, mist in the valley, ca
 
 - **Picture brief.** Filled in by the model when the draft is made. A draft made before this feature has an empty brief, which the owner writes. Generating needs a brief.
 - **Generate pictures.** It opens the existing cost confirmation: how many pictures, their price and what is left of the month's budget. Confirming starts a run, which shows progress like other Studio runs. The options appear under the slide.
-- **Use this picture.** It sets the slide's photo, as "Choose a photo" does today, and the draft then needs a render, as after any photo change. Earlier options stay listed for that slide and can be picked later at no cost. "Generate pictures" again makes three more, priced again.
+- **Use this picture.** It makes the picture a brand asset, then puts it on the slide in the form, exactly as "Choose a photo" does today. Saving makes the new version, and the draft then needs a render, as after any photo change. (Designer's call: the server does not write the version itself, so unsaved edits in the form are never lost.) Earlier options stay listed for that slide and can be picked later at no cost. "Generate pictures" again makes three more, priced again.
 - **Choose a photo** lists every picked AI picture with an "AI-generated" tag, so it can go on another slide or post for free.
 - **Quote slides** (the `quote` template, used for proof posts) have no Generate button. Their photo is drawn as the avatar of the person quoted, so a generated face would be a fake customer. The editor says so in one line.
 - **Not set up.** When the server has no image model set, the button is disabled and says picture generation is not set up on this server.
@@ -138,9 +138,9 @@ Make the schema changes in `server/src/db/schema/` and generate the migration wi
 | Change | Detail |
 |---|---|
 | New table `studio_pictures` | Brand-scoped, with `brandPolicies`. Columns: `draft_id`, `slide` (index), `run_id`, `brief` and `prompt` (as sent), `provider`, `model`, `generation_id`, `provider_cost_usd` (nullable), `object_key`, `sha256`, `width`, `height`, `mime`, `asset_id` (null until picked), `created_at` |
-| `studio_runs.kind` | Gains `picture`. Targets are `[draftId]`. The run also records which slide it is for and how many pictures it asked for |
-| `sources.kind` | Gains `generated`. A picked picture becomes a source row with `trust: owner`, with its provenance in `meta`: provider, model, generation id, picture id and run id |
-| `assets` | No new column. A picked picture is `kind: photo`, `variant: generated`. `createAsset` accepts a `generated` source as well as a completed upload |
+| `studio_runs.kind` | Gains `picture`. Targets are `[draftId]`. Its `counts` record which slide it is for, how many pictures it asked for and how many arrived (`slide`, `asked`, `pictures`), so no new column is needed |
+| `sources` | No new kind (designer's call, following site logos, which are `upload` sources with `meta.foundOnSite`). A picked picture becomes a ready `upload` source with `trust: owner` and `meta.generated` holding the provider, model, generation id, picture id and run id |
+| `assets` | No new column. A picked picture is `kind: photo`, `variant: generated`, made through `createAsset` |
 | `StoredSlide` | Gains `picture?: string`, the brief. Editing it is a content edit like any other, so it makes a new version (designer's call: the brief belongs to the slide, and keeping it in the content keeps it in the version history) |
 | `ai/registry.ts` | Image model entries: provider, model id, price per picture, the most pictures per call, resolution and licence line |
 | Config | `IMAGE_MODEL`: unset turns pictures off, and the routes answer 503 `images_unavailable`. `mock` is for tests and is refused in production. A model named `openrouter:…` needs `OPENROUTER_API_KEY` |
@@ -154,7 +154,8 @@ Every route goes in `server/src/isolation.int.test.ts`. Regenerate `server/opena
 | `POST /brands/{brandId}/studio/drafts/{id}/pictures/estimate` `{ slide, count? }` | Price and budget left. `count` defaults to 3 and can be 1 to 4 | 404 for another brand's draft; 409 when the slide cannot have one; 503 when not set up |
 | `POST /brands/{brandId}/studio/drafts/{id}/pictures` `{ slide, count? }` | Starts a `picture` run (201) | 402 over the cap; 409 for a text post, a video, a quote slide, an empty brief, or a picture run already running for that slide; 503 when not set up |
 | `GET /brands/{brandId}/studio/drafts/{id}/pictures` | The draft's options per slide, newest first, with presigned URLs and whether each is in use | 404 |
-| `POST /brands/{brandId}/studio/drafts/{id}/pictures/{pictureId}/use` | Makes the picture an asset (once; picking it again reuses the asset) and sets the slide's photo in a new version. Returns the draft view | 404 for a picture of another draft or brand; 409 when that slide no longer exists |
+| `POST /brands/{brandId}/studio/drafts/{id}/pictures/{pictureId}/asset` | Makes the picture an asset (once; asking again returns the same asset) and returns it. The editor then sets the slide's photo as "Choose a photo" does | 404 for a picture of another draft or brand; 409 when that slide no longer exists |
+| `GET /brands/{brandId}/studio/templates` (existing) | Gains `pictures: { available, perPicture }`, so the editor can say when generation is not set up and what one picture costs | |
 
 Run state, cancel and retry use the existing `/studio/runs/{id}` routes.
 
@@ -163,7 +164,7 @@ Run state, cancel and retry use the existing `/studio/runs/{id}` routes.
 - A copy run on a static plan item stores a picture brief on its slide. The copy prompt forbids products, screens, logos, text and real people in a brief.
 - The estimate for 3 pictures is 3 times the registry price. Starting is refused with 402 over the cap, and with 409 on a quote slide, a text post or an empty brief.
 - With the mock provider, a run stores 3 pictures under the brand's prefix and writes its cost rows. It changes nothing on the slide.
-- "Use" creates one asset with source kind `generated` and the model's licence line. It sets the slide's photo in a new version and puts a ready draft back to draft. Using the same picture twice creates no second asset.
+- Making a picture an asset creates one asset with `source.meta.generated` and the model's licence line. Asking twice creates no second asset. Saving the slide with it makes a new version and puts a ready draft back to draft, as any photo change does.
 - A rendered slide with a generated picture passes `no_rights` and shows the non-blocking `ai_picture` check.
 - Brand B cannot list, generate or use brand A's pictures (isolation test).
 - With `IMAGE_MODEL` unset, the routes answer 503 and the editor says picture generation is not set up. Production refuses `IMAGE_MODEL=mock`.
