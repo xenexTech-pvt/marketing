@@ -420,8 +420,8 @@ function PhotoPick({ brandId, label, value, onChange }: { brandId: string; label
   const assets = useAssets(brandId);
   const photos = (assets.data ?? []).filter((a) => a.kind === 'photo' || a.kind === 'other');
   const chosen = (assets.data ?? []).find((a) => a.id === value);
-  const name = (a: Asset) => String(a.source.meta.filename ?? a.variant ?? a.source.uri);
-  const isImage = (a: Asset) => /\.(png|jpe?g|webp)$/i.test(name(a));
+  const name = (a: Asset) => a.name;
+  const isImage = (a: Asset) => /\.(png|jpe?g|webp)$/i.test(String(a.source.meta.filename ?? ''));
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -435,7 +435,7 @@ function PhotoPick({ brandId, label, value, onChange }: { brandId: string; label
         <div role="group" aria-label={`Photos for ${label}`} className="grid gap-2 rounded-md border border-line p-2">
           {assets.isPending ? <p className="text-sm text-muted">Loading the brand’s assets…</p> : null}
           {assets.isError ? <p role="alert" className="text-sm text-danger">The assets could not be loaded: {assets.error.message}</p> : null}
-          {assets.data && photos.length === 0 ? <p className="text-sm text-muted">The brand has no photos yet. Add one on the <Link className="underline" href={`/app/b/${brandId}/brand/sources`}>Sources</Link> screen, with its licence.</p> : null}
+          {assets.data && photos.length === 0 ? <p className="text-sm text-muted">The brand has no photos yet. Add one on the <Link className="underline" href={`/app/b/${brandId}/assets`}>Assets</Link> screen, with its licence.</p> : null}
           <ul className="grid gap-2 sm:grid-cols-2">
             {photos.map((a) => {
               const why = whyUnavailable(a);
@@ -446,7 +446,7 @@ function PhotoPick({ brandId, label, value, onChange }: { brandId: string; label
                   ) : null}
                   <div className="grid min-w-0 flex-1 gap-0.5 text-sm">
                     <p className="font-medium break-all">{name(a)} {generated(a) ? <AiTag /> : null}</p>
-                    {why ? <p className="text-xs text-danger">Unavailable: {why}</p> : <p className="text-xs text-muted">Licence: {a.rights.licence}</p>}
+                    {why ? <p className="text-xs text-danger">Unavailable: {why}</p> : <p className="text-xs text-muted">Licence: {a.rights.licence}{a.rightsView.state === 'expiring' ? `. ${a.rightsView.reason}` : ''}</p>}
                   </div>
                   <button type="button" className="btn btn-secondary" disabled={!!why || a.id === value} onClick={() => { onChange(a.id); setOpen(false); }}>
                     {a.id === value ? 'In use' : 'Use'}<span className="sr-only"> {name(a)} for {label}</span>

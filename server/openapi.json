@@ -1667,8 +1667,35 @@
             ],
             "example": "white on transparent"
           },
+          "name": {
+            "type": "string",
+            "description": "The library name; the file name when none was given."
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brand_kit",
+              "product",
+              "campaigns",
+              "customer_content",
+              "licensed",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rights": {
             "$ref": "#/components/schemas/AssetRights"
+          },
+          "rightsView": {
+            "$ref": "#/components/schemas/RightsView"
           },
           "licensed": {
             "type": "boolean",
@@ -1676,6 +1703,34 @@
           },
           "source": {
             "$ref": "#/components/schemas/FactSource"
+          },
+          "proof": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "downloadUrl": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "downloadUrl"
+            ]
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -1686,9 +1741,15 @@
           "sourceId",
           "kind",
           "variant",
+          "name",
+          "folder",
+          "tags",
           "rights",
+          "rightsView",
           "licensed",
           "source",
+          "proof",
+          "archivedAt",
           "createdAt"
         ]
       },
@@ -1749,6 +1810,53 @@
           }
         }
       },
+      "RightsView": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/RightsState"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "daysLeft": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "blocked",
+          "reason",
+          "expiresAt",
+          "daysLeft"
+        ]
+      },
+      "RightsState": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "expiring",
+          "missing",
+          "no_consent",
+          "expired"
+        ],
+        "description": "missing, no_consent and expired block every use; expiring still allows it."
+      },
       "AssetCreate": {
         "type": "object",
         "properties": {
@@ -1767,6 +1875,34 @@
           },
           "rights": {
             "$ref": "#/components/schemas/AssetRights"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brand_kit",
+              "product",
+              "campaigns",
+              "customer_content",
+              "licensed",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -1790,9 +1926,107 @@
           },
           "rights": {
             "$ref": "#/components/schemas/AssetRights"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brand_kit",
+              "product",
+              "campaigns",
+              "customer_content",
+              "licensed",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 20
           }
         },
         "description": "`rights` replaces the stored rights."
+      },
+      "AssetLibrary": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "archived": {
+                "type": "integer"
+              },
+              "byState": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "byFolder": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "archived",
+              "byState",
+              "byFolder"
+            ],
+            "description": "Over every live asset of the brand, whatever the filters."
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ]
+      },
+      "AssetFolder": {
+        "type": "string",
+        "enum": [
+          "brand_kit",
+          "product",
+          "campaigns",
+          "customer_content",
+          "licensed"
+        ]
+      },
+      "AssetProofAttach": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "description": "Attaches a completed upload as the proof. On a photo of people it records the consent."
       },
       "Palette": {
         "type": "object",
@@ -10289,6 +10523,262 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/library": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Matches name, tags, owner, licence and file name."
+            },
+            "required": false,
+            "description": "Matches name, tags, owner, licence and file name.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AssetFolder"
+            },
+            "required": false,
+            "name": "folder",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/RightsState"
+            },
+            "required": false,
+            "description": "missing, no_consent and expired block every use; expiring still allows it.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no",
+                "only"
+              ],
+              "description": "Archived assets are left out unless this is `only`."
+            },
+            "required": false,
+            "description": "Archived assets are left out unless this is `only`.",
+            "name": "archived",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLibrary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/assets/{id}/proof": {
+      "post": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetProofAttach"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/assets/{id}/archive": {
+      "post": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/assets/{id}/restore": {
+      "post": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
                 }
               }
             }

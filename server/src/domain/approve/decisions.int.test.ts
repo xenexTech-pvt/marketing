@@ -141,6 +141,27 @@ describe('approve decisions', () => {
     expect(await gate(b, d)).toBeNull();
   });
 
+  it('drops the approval when a cited asset licence ends, or the asset is archived', async () => {
+    const b = await t.makeBrand();
+    const [src] = await t.adminQuery(
+      `insert into sources (tenant_id, brand_id, kind, uri, mime, checksum, object_key, trust) values ($1, $2, 'upload', 'x', 'image/png', 'c', 'k', 'owner') returning id`,
+      [t.tenantId, b],
+    );
+    const [asset] = await t.adminQuery(`insert into assets (tenant_id, brand_id, source_id, kind, rights) values ($1, $2, $3, 'photo', $4) returning id`,
+      [t.tenantId, b, src.id, JSON.stringify({ licence: 'Stock licence', expiresAt: new Date(Date.now() + 86_400_000).toISOString() })]);
+    const d = studio.put(b, { factIds: [F1], assetIds: [asset.id] });
+    await ok(b, d);
+    expect(await gate(b, d)).not.toBeNull();
+    expect(await state(b, d)).toBe('approved');
+    await t.adminQuery(`update assets set rights = jsonb_set(rights, '{expiresAt}', to_jsonb((now() - interval '1 minute')::text)) where id = $1`, [asset.id]);
+    expect(await gate(b, d)).toBeNull();
+    expect(await state(b, d)).toBe('invalid');
+    await t.adminQuery(`update assets set rights = jsonb_set(rights, '{expiresAt}', to_jsonb((now() + interval '1 day')::text)) where id = $1`, [asset.id]);
+    expect(await gate(b, d)).not.toBeNull();
+    await t.adminQuery(`update assets set archived_at = now() where id = $1`, [asset.id]);
+    expect(await gate(b, d)).toBeNull();
+  });
+
   it('(review focus 1) stores one decision when two approvals of one draft race; the other is refused', async () => {
     const b = await t.makeBrand();
     const d = studio.put(b);

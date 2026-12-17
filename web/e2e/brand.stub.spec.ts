@@ -211,7 +211,7 @@ async function stubApi(page: Page, st: State) {
       return ok({
         sections: catalogue.map((s) => ({ key: s.key, label: s.label, facts: approved.filter((f) => f.section === s.key) })),
         palette: pal(st), competitors: st.competitors, readiness: readiness(st),
-        assets: [{ id: 'logo-1', sourceId: 'lf', kind: 'logo', variant: 'full colour', rights: {}, licensed: true, source: { id: 'lf', kind: 'upload', uri: 'logo.png', meta: { filename: 'logo.png' }, downloadUrl: '/stub-storage/logo.png' }, createdAt: '2026-11-20T10:00:00Z' }],
+        assets: [{ id: 'logo-1', sourceId: 'lf', kind: 'logo', variant: 'full colour', rights: {}, licensed: true, name: 'logo.png', folder: null, tags: [], proof: null, archivedAt: null, rightsView: { state: 'ok', blocked: false, reason: null, expiresAt: null, daysLeft: null }, source: { id: 'lf', kind: 'upload', uri: 'logo.png', meta: { filename: 'logo.png' }, downloadUrl: '/stub-storage/logo.png' }, createdAt: '2026-11-20T10:00:00Z' }],
       });
     }
 
