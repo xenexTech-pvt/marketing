@@ -15,7 +15,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Plan | `plan` | 2 / 5 | `plan/` (calendar, campaigns, settings) | `plan.spec.ts`, `plan.stub.spec.ts` |
 | Studio | `studio`, `render/` | 3 / 5, plus 1 render test | `studio/` (dashboard, draft editor, slide pictures) | `studio.spec.ts`, `studio.stub.spec.ts` |
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
-| Publish | `publish` | 2 / 5 | `publish/` (calendar, channels, jobs, settings) | `publish.spec.ts`, `publish.stub.spec.ts` |
+| Publish | `publish` | 2 / 5 | `publish/` (week and month calendar, channels, jobs, settings with spacing and quiet days, Pause all) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
@@ -63,6 +63,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Publish | Platform analytics | They come with real connectors and Results |
 | Publish | Evergreen recycling | Needs performance data |
 | Publish | Reddit, Pinterest | Plan does not offer them |
+| Publish | Add a slot (a draft slot made by hand), and keeping two posts closer than the spacing with a reason | The calendar shows approved drafts only; a post too close to another is refused, and the owner lowers the spacing or moves one |
 
 ## 3. Not built at all
 
@@ -114,6 +115,7 @@ Limits the live run of 2026-11-30 found, which no check enforces:
 | Hashtags (`studio/generate.ts`, rule 11) | Only the prompt forbids a claim in a hashtag. The free model still wrote `#CollateralFree` with no fact behind it; numbers in hashtags are checked, words are not. The approver has to read them |
 | The brand's name and the quality of Nepali (`studio/generate.ts`, rules 7 and 10) | Prompt rules only. The free model wrote weak Nepali (non-words, mixed forms) and once spelt the name in Devanagari; neither is checked |
 | `prohibited_word` (`studio/checks.ts`) | It fires only when the copy repeats a prohibited claim word for word. The brand book now writes prohibited claims as whole sentences, so the check rarely fires; the claims still reach the model as voice rules |
+| Pause all (`publish_settings.paused`) | While paused nothing is listed or claimed for sending, but scheduling still works. A post whose time passes while paused goes out on resume unless it is then over 24 hours late (then blocked). The spacing rule counts every job that is not cancelled, failed or blocked, across channels; the same draft on several channels is one post |
 | An approval's life against the planned day | An approval lasts `maxAgeDays` (14 by default). A post planned for a later day cannot be scheduled until it is approved again; the scheduling form says so, and `/publish/schedulable` still lists the draft as fitting |
 | The free model's quota | OpenRouter allows a free model a fixed number of requests a day (50 without credits). A week's plan and its drafts use about 8; the run fails with a plain message when the quota is used up and can be retried after 00:00 UTC |
 | Estimates on a model that thinks | An estimate leaves out `thinkingTokens` (the `shortcut:` in `ai/index.ts`) and the live input was about 45% above the estimate. Both models that have a price have no thinking allowance, and the output cap is most of an estimate, so this matters only once a paid thinking model is added |

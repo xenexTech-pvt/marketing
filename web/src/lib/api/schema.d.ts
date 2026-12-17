@@ -7329,7 +7329,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["PublishSettings"];
+                    "application/json": components["schemas"]["PublishSettingsInput"];
                 };
             };
             responses: {
@@ -7363,6 +7363,56 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PublishPause"];
+                };
+            };
+            responses: {
+                /** @description The settings, with paused as set */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishSettings"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9650,6 +9700,12 @@ export interface components {
             windowEnd: number;
             /** @description Sends tried on server errors and rate limits before the job fails. */
             maxAttempts: number;
+            /** @description Minutes kept between any two posts of the brand, on any channel. 0 turns the rule off. A post closer than this to another is refused (409). */
+            minSpacingMinutes: number;
+            /** @description Weekdays, 0 Sunday to 6 Saturday in the brand's timezone, when nothing may be scheduled (400). Not all seven. */
+            quietDays: number[];
+            /** @description Pause all: nothing is sent while true. Scheduling still works. Set by POST /publish/pause, not by PUT /publish/settings. */
+            paused: boolean;
         };
         PublishSchedulableDraft: {
             draftId: string;
@@ -9770,6 +9826,20 @@ export interface components {
             posted: boolean;
             /** @description Required when posted is true. */
             url?: string;
+        };
+        /** @description A field left out keeps its value. */
+        PublishSettingsInput: {
+            windowStart: number;
+            windowEnd: number;
+            /** @description Sends tried on server errors and rate limits before the job fails. */
+            maxAttempts: number;
+            /** @description Minutes kept between any two posts of the brand, on any channel. 0 turns the rule off. A post closer than this to another is refused (409). */
+            minSpacingMinutes?: number;
+            /** @description Weekdays, 0 Sunday to 6 Saturday in the brand's timezone, when nothing may be scheduled (400). Not all seven. */
+            quietDays?: number[];
+        };
+        PublishPause: {
+            paused: boolean;
         };
         PublishMetaConnect: {
             /** @description Meta's login dialog: send the browser there. It comes back to the Channels screen with ?meta=<login id> or ?meta_error=<reason>. */

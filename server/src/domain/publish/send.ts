@@ -34,8 +34,9 @@ export async function dueJobs(now: Date): Promise<DueJob[]> {
   const out: DueJob[] = [];
   for (const b of (await withTenant(listBrands)).filter((b) => b.status === 'active')) {
     try {
-      const rows = await withBrand(b.id, (tx) =>
-        tx.select({ id: publishJobs.id, idempotencyKey: publishJobs.idempotencyKey, attempts: publishJobs.attempts, dueAt: due.mapWith(publishJobs.scheduledAt) })
+      const rows = await withBrand(b.id, async (tx) =>
+        // Pause all: a paused brand's jobs wait, and go out when it resumes unless they are then over 24 hours late (state.ts blocks those).
+        (await getSettings(tx, b.id)).paused ? [] : tx.select({ id: publishJobs.id, idempotencyKey: publishJobs.idempotencyKey, attempts: publishJobs.attempts, dueAt: due.mapWith(publishJobs.scheduledAt) })
           .from(publishJobs)
           .where(and(eq(publishJobs.brandId, b.id), eq(publishJobs.state, 'scheduled'), lte(due, now)))
           .orderBy(asc(due))
@@ -55,7 +56,9 @@ export async function dueJobs(now: Date): Promise<DueJob[]> {
  */
 async function claim(tx: Tx, brandId: string, jobId: string, token: string, now: Date): Promise<{ dueAt: string } | null> {
   if (await deferRetry(tx, brandId, jobId, now)) return null;
-  const [row] = await tx
+  // Pause all, switched on after the due list was made: no new claim. A claim this worker already holds is still found below.
+  const paused = (await getSettings(tx, brandId)).paused;
+  const [row] = paused ? [] : await tx
     .update(publishJobs)
     .set({ state: 'publishing', workflowId: token, claimedAt: now, attempts: sql`${publishJobs.attempts} + 1` })
     .where(and(eq(publishJobs.id, jobId), eq(publishJobs.brandId, brandId), eq(publishJobs.state, 'scheduled'), lte(due, now)))

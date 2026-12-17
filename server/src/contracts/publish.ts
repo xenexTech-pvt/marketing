@@ -77,8 +77,13 @@ export const Settings = z
   .object({
     windowStart: z.number().int().min(0).max(23), windowEnd: z.number().int().min(1).max(24),
     maxAttempts: z.number().int().min(1).max(5).openapi({ description: 'Sends tried on server errors and rate limits before the job fails.' }),
+    minSpacingMinutes: z.number().int().min(0).max(720).openapi({ description: 'Minutes kept between any two posts of the brand, on any channel. 0 turns the rule off. A post closer than this to another is refused (409).' }),
+    quietDays: z.array(z.number().int().min(0).max(6)).openapi({ description: 'Weekdays, 0 Sunday to 6 Saturday in the brand\'s timezone, when nothing may be scheduled (400). Not all seven.' }),
+    paused: z.boolean().openapi({ description: 'Pause all: nothing is sent while true. Scheduling still works. Set by POST /publish/pause, not by PUT /publish/settings.' }),
   })
   .openapi('PublishSettings', { description: 'A post may be scheduled from windowStart:00 up to, not including, windowEnd:00 in the brand\'s timezone. windowStart is before windowEnd.' });
+export const SettingsInput = Settings.omit({ paused: true }).partial({ minSpacingMinutes: true, quietDays: true }).openapi('PublishSettingsInput', { description: 'A field left out keeps its value.' });
+export const PauseInput = z.object({ paused: z.boolean() }).openapi('PublishPause');
 
 // ---------- jobs
 export const JobActions = z

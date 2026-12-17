@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { Async, MutationError, PageHeader, StateBlock, useBrandId, WeekNav } from '@/components/app';
 import { api, errorMessage, unwrap, type Schemas } from '@/lib/api/client';
 import { JobBadge, useAct, useJobs, useSchedulable } from './lib';
-import { addDays, dayKey, formatYmd, timeLabel, wallToIso, weekStartOf } from '@/lib/time';
+import { addDays, dayKey, formatYmd, timeLabel, WEEKDAYS, wallToIso, weekStartOf } from '@/lib/time';
 import { useSettings as usePlanSettings } from '@/components/plan/lib';
 import { label } from '@/lib/labels';
+import { PausedBanner, PauseButton } from './pause';
 
 type Schedulable = Schemas['PublishSchedulable'];
 type Draft = Schedulable['drafts'][number];
@@ -19,7 +20,8 @@ export function Calendar() {
   const plan = usePlanSettings(brandId);
   return (
     <>
-      <PageHeader title="Calendar" description="A week of posts in your brand’s timezone, and the approved drafts waiting for a time." />
+      <PageHeader title="Calendar" description="A week or a month of posts in your brand’s timezone, and the approved drafts waiting for a time." actions={<PauseButton brandId={brandId} />} />
+      <PausedBanner brandId={brandId} />
       <Async q={q} what="calendar">{(s) => <Async q={plan} what="calendar">{(ps) => <Week brandId={brandId} s={s} first={ps.weekStarts} />}</Async>}</Async>
     </>
   );
@@ -29,17 +31,23 @@ function Week({ brandId, s, first }: { brandId: string; s: Schedulable; first: n
   const tz = s.timezone;
   const thisWeek = () => weekStartOf(dayKey(new Date(), tz), first);
   const [start, setStart] = useState(thisWeek);
-  const jobs = useJobs(brandId, wallToIso(start, '00:00', tz), wallToIso(addDays(start, 7), '00:00', tz), true);
+  const [view, setView] = useState<'week' | 'month'>('week');
+  const jobs = useJobs(brandId, wallToIso(start, '00:00', tz), wallToIso(addDays(start, 7), '00:00', tz), view === 'week');
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const dayName = (d: string) => formatYmd(d, { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
   return (
     <div className="grid gap-10">
       <section aria-labelledby="wk-h" className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="wk-h" className="mr-auto text-xl font-semibold">{dayName(days[0]!)} to {dayName(days[6]!)} <span className="text-base font-normal text-muted">{tz}</span></h2>
-          <WeekNav prev={{ onClick: () => setStart(addDays(start, -7)) }} next={{ onClick: () => setStart(addDays(start, 7)) }} today={{ onClick: () => setStart(thisWeek()) }} />
+          <h2 id="wk-h" className="mr-auto text-xl font-semibold">{view === 'week' ? <>{dayName(days[0]!)} to {dayName(days[6]!)}</> : 'Month'} <span className="text-base font-normal text-muted">{tz}</span></h2>
+          <div role="group" aria-label="Calendar view" className="flex gap-1.5">
+            <button type="button" className={`btn ${view === 'week' ? 'btn-secondary' : 'btn-quiet'}`} aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</button>
+            <button type="button" className={`btn ${view === 'month' ? 'btn-secondary' : 'btn-quiet'}`} aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</button>
+          </div>
+          {view === 'week' ? <WeekNav prev={{ onClick: () => setStart(addDays(start, -7)) }} next={{ onClick: () => setStart(addDays(start, 7)) }} today={{ onClick: () => setStart(thisWeek()) }} /> : null}
         </div>
-        <Async q={jobs} what="week">
+        {view === 'month' ? <Month brandId={brandId} tz={tz} first={first} /> : null}
+        {view === 'week' ? <Async q={jobs} what="week">
           {(l) => (
             <ol className="grid gap-2 md:grid-cols-7">
               {days.map((d) => {
@@ -66,7 +74,7 @@ function Week({ brandId, s, first }: { brandId: string; s: Schedulable; first: n
               })}
             </ol>
           )}
-        </Async>
+        </Async> : null}
       </section>
       <section aria-labelledby="dr-h" className="grid gap-3">
         <h2 id="dr-h" className="text-xl font-semibold">Approved drafts ready to schedule</h2>
@@ -76,6 +84,52 @@ function Week({ brandId, s, first }: { brandId: string; s: Schedulable; first: n
           <StateBlock state="empty" title="No approved drafts are waiting">A draft shows up here once it is ready and approved. Approve one in Studio or Approve, then come back to give it a time.</StateBlock>
         )}
       </section>
+    </div>
+  );
+}
+
+/** The month as weeks from the brand's first weekday, each day with its posts. Days outside the month are dimmed. */
+function Month({ brandId, tz, first }: { brandId: string; tz: string; first: number }) {
+  const today = dayKey(new Date(), tz);
+  const [month, setMonth] = useState(today.slice(0, 7)); // YYYY-MM
+  const firstOfMonth = `${month}-01`;
+  const gridStart = weekStartOf(firstOfMonth, first);
+  const next = (n: number) => { const d = new Date(`${firstOfMonth}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
+  const nextFirst = `${next(1)}-01`;
+  const weeks = Math.ceil((new Date(`${nextFirst}T00:00:00Z`).getTime() - new Date(`${gridStart}T00:00:00Z`).getTime()) / (7 * 86_400_000));
+  const days = Array.from({ length: weeks * 7 }, (_, i) => addDays(gridStart, i));
+  const jobs = useJobs(brandId, wallToIso(gridStart, '00:00', tz), wallToIso(addDays(gridStart, weeks * 7), '00:00', tz), true);
+  const names = Array.from({ length: 7 }, (_, i) => formatYmd(addDays(gridStart, i), { weekday: 'short' }));
+  return (
+    <div className="grid gap-3">
+      <nav aria-label="Month" className="flex flex-wrap items-center gap-1.5">
+        <button type="button" className="btn btn-secondary" onClick={() => setMonth(next(-1))}>Previous month</button>
+        <span className="px-2 font-semibold" aria-live="polite">{formatYmd(firstOfMonth, { month: 'long', year: 'numeric' })}</span>
+        <button type="button" className="btn btn-quiet" onClick={() => setMonth(today.slice(0, 7))}>This month</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setMonth(next(1))}>Next month</button>
+      </nav>
+      <Async q={jobs} what="month">
+        {(l) => (
+          <div role="grid" aria-label={`Posts in ${formatYmd(firstOfMonth, { month: 'long', year: 'numeric' })}`} className="grid grid-cols-7 gap-1">
+            {names.map((n) => <div key={n} role="columnheader" className="px-1 text-xs font-semibold text-muted">{n}</div>)}
+            {days.map((d) => {
+              const here = l.jobs.filter((j) => dayKey(j.scheduledAt, tz) === d);
+              const inMonth = d.startsWith(month);
+              return (
+                <div key={d} role="gridcell" aria-label={formatYmd(d, { weekday: 'long', day: 'numeric', month: 'long' })} className={`panel grid min-h-20 content-start gap-1 p-1.5 text-xs ${inMonth ? '' : 'opacity-50'}`}>
+                  <span className={`num ${d === today ? 'font-bold underline' : 'font-semibold'}`}>{Number(d.slice(8))}</span>
+                  {here.slice(0, 3).map((j) => (
+                    <Link key={j.id} href={`/app/b/${brandId}/publish/jobs/${j.id}`} data-job-state={j.state} className="truncate rounded border border-line px-1 underline">
+                      <span className="num">{timeLabel(j.scheduledAt, tz)}</span> {j.channel ? label(j.channel.platform) : 'Removed'}
+                    </Link>
+                  ))}
+                  {here.length > 3 ? <span className="text-muted">+{here.length - 3} more</span> : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Async>
     </div>
   );
 }
@@ -143,7 +197,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
         </div>
         {afterExpiry ? <p role="alert" className="text-sm text-danger">This time is after the approval ends. Approve the draft again first, or pick an earlier time.</p> : null}
         {differs.length ? <p className="text-sm text-muted">This differs from the plan in {differs.join(' and ')}. You can still schedule it.</p> : null}
-        <p className="text-sm text-muted">Times are in {tz}. Posts go out between {pad(s.settings.windowStart)}:00 and {pad(s.settings.windowEnd)}:00 there.</p>
+        <p className="text-sm text-muted">Times are in {tz}. Posts go out between {pad(s.settings.windowStart)}:00 and {pad(s.settings.windowEnd)}:00 there{s.settings.quietDays.length ? `, never on ${s.settings.quietDays.map((x) => WEEKDAYS[x]).join(' or ')}` : ''}{s.settings.minSpacingMinutes ? `, and at least ${s.settings.minSpacingMinutes} minutes after another post` : ''}.</p>
         <div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div>
         {results.length ? <ul aria-label="Scheduling results" role="status" className="grid gap-1 text-sm">{results.map((r) => <li key={r.id} className={r.ok ? 'text-success' : 'text-danger'}>{r.text}</li>)}</ul> : null}
         <MutationError error={book.error} />

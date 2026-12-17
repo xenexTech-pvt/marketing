@@ -25,6 +25,7 @@ const call = async (method: string, path: string, body?: unknown) => {
 const denied = async (id: string) => (await t.adminQuery(`select 1 from audit_events where result = 'denied' and object_id = $1`, [id])).length;
 const DAY = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
 const AT = `${DAY}T10:00:00+05:45`;
+const LATER = `${DAY}T14:00:00+05:45`; // more than the default spacing after AT
 const key = (brand: string, name: string) => `tenant/${t.tenantId}/brand/${brand}/asset/${name}.png`;
 const render = (brand: string, name: string, ratio = '1:1', index = 0) => ({ ratio, key: key(brand, name), width: 1080, height: 1080, sha256: 's', index, type: 'image' as const });
 
@@ -64,7 +65,7 @@ describe('publish API', () => {
 
     // A draft of brand A whose render points at brand B's storage gets no URL.
     const sneaky = fake.add(a.brand, { kind: 'static', renders: [render(b.brand, 'a')] });
-    const j = (await call('POST', `${a.p}/jobs`, { draftId: sneaky.id, channelId: a.channel.id, scheduledAt: AT })).body;
+    const j = (await call('POST', `${a.p}/jobs`, { draftId: sneaky.id, channelId: a.channel.id, scheduledAt: LATER })).body;
     expect((await call('GET', `${a.p}/jobs/${j.id}`)).body.package).toEqual({ available: false, reason: expect.stringMatching(/not stored for this brand/), ratio: null, captions: [], media: [] });
   });
 
@@ -73,7 +74,7 @@ describe('publish API', () => {
     const b = await brandWithJob();
     const climbing = { ...render(a.brand, 'x'), key: `tenant/${t.tenantId}/brand/${a.brand}/../${b.brand}/asset/a.png` };
     const d = fake.add(a.brand, { kind: 'static', renders: [climbing] });
-    const j = (await call('POST', `${a.p}/jobs`, { draftId: d.id, channelId: a.channel.id, scheduledAt: AT })).body;
+    const j = (await call('POST', `${a.p}/jobs`, { draftId: d.id, channelId: a.channel.id, scheduledAt: LATER })).body;
     expect((await call('GET', `${a.p}/jobs/${j.id}`)).body.package).toMatchObject({ available: false, media: [] });
     const listed = (await call('GET', `${a.p}/schedulable`)).body.drafts.find((x: any) => x.draftId === d.id);
     expect(listed.thumbnailUrl).toBeNull();
@@ -93,7 +94,7 @@ describe('publish API', () => {
 
     const { status, body } = await call('GET', `${p}/schedulable`);
     expect(status).toBe(200);
-    expect(body.settings).toEqual({ windowStart: 7, windowEnd: 21, maxAttempts: 3 });
+    expect(body.settings).toEqual({ windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 60, quietDays: [], paused: false });
     expect(body.drafts.map((d: any) => d.draftId)).toEqual([post.id, wide.id]);
     const reasons = (d: any) => Object.fromEntries(d.channels.map((c: any) => [c.platform, c.reason]));
     expect(reasons(body.drafts[0]).x).toBe('Already scheduled to this channel');

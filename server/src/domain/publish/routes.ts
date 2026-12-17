@@ -11,7 +11,7 @@ import { confirmManual, resolveUnknown, retryJob } from './manual.ts';
 import { routes as meta } from './meta/routes.ts';
 import { reads, type Reads } from './reads.ts';
 import { cancelJob, rescheduleJob, scheduleJob } from './schedule.ts';
-import { getSettings, setSettings } from './settings.ts';
+import { getSettings, setPaused, setSettings } from './settings.ts';
 import { jobDetail, jobViews, listJobs, schedulable, summary } from './summary.ts';
 import type { ApprovedFact } from '../../contracts/common.ts';
 
@@ -90,8 +90,12 @@ export const routes = createRouter()
     const { brandId } = c.req.valid('param');
     return c.json(await withBrand(brandId, (tx) => getSettings(tx, brandId)), 200);
   })
-  .openapi(createRoute({ method: 'put', path: `${P}/settings`, tags, request: { params: BrandParams, ...body(C.Settings) }, responses: { 200: json(C.Settings), 400: E, 404: E } }), async (c) => {
+  .openapi(createRoute({ method: 'put', path: `${P}/settings`, tags, request: { params: BrandParams, ...body(C.SettingsInput) }, responses: { 200: json(C.Settings), 400: E, 404: E } }), async (c) => {
     const { brandId } = c.req.valid('param');
     return c.json(await withBrand(brandId, (tx) => setSettings(tx, brandId, c.req.valid('json'))), 200);
+  })
+  .openapi(createRoute({ method: 'post', path: `${P}/pause`, tags, request: { params: BrandParams, ...body(C.PauseInput) }, responses: { 200: json(C.Settings, 'The settings, with paused as set'), 404: E } }), async (c) => {
+    const { brandId } = c.req.valid('param');
+    return c.json(await withBrand(brandId, (tx) => setPaused(tx, brandId, c.req.valid('json').paused)), 200);
   })
   .route('/', meta);

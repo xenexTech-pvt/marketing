@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
 import { JobRow } from './job-row';
+import { PausedBanner, PauseButton } from './pause';
 import { STATE, useSummary, type Job, type JobState } from './lib';
 
 const COUNTED: JobState[] = ['scheduled', 'awaiting_manual', 'unknown', 'blocked', 'failed', 'published'];
@@ -15,8 +16,9 @@ export function Dashboard() {
       <PageHeader
         title="Publish"
         description="Posts go out at the time you choose. Today every channel is posted by hand: you get the finished copy and image, post it, and paste the link back."
-        actions={<Link href={`/app/b/${brandId}/publish/calendar`} className="btn btn-primary">Schedule a draft</Link>}
+        actions={<><PauseButton brandId={brandId} /><Link href={`/app/b/${brandId}/publish/calendar`} className="btn btn-primary">Schedule a draft</Link></>}
       />
+      <PausedBanner brandId={brandId} />
       <Async q={q} what="publishing overview">
         {(s) => {
           if (!s.hasChannels) {
