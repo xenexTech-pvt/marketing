@@ -1,4 +1,4 @@
 // Module 4, Studio. The Approve module reads ready drafts through getDraft, listDrafts and DraftView.
 export { routes } from './routes.ts';
-export { getDraft, listDrafts, type DraftView } from './drafts.ts';
+export { getDraft, listDrafts, previousVersion, sendBack, type DraftView } from './drafts.ts';
 export { overview as studioOverview } from './overview.ts';

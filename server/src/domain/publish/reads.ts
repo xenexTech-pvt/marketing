@@ -5,14 +5,17 @@ import { NotFoundError } from '../../http/errors.ts';
 import { validApproval } from '../approve/index.ts';
 import { getDraft, listDrafts } from '../studio/index.ts';
 
-export type GateApproval = { id: string; objectId: string; objectVersion: number; payloadHash: string; expiresAt: Date };
+/** channelId and scheduledAt are where and when the approval was given for; null on an approval from before they were bound. */
+export type GateApproval = { id: string; objectId: string; objectVersion: number; payloadHash: string; expiresAt: Date; channelId?: string | null; scheduledAt?: Date | null };
+/** Where and when a send is about to go: the approval must have been given for exactly this. */
+export type SendTo = { channelId: string; scheduledAt: Date };
 export type Render = { ratio: string; key: string; width: number; height: number; sha256: string; index?: number; type?: 'image' | 'video' };
 export type DraftForPublish = {
   id: string; kind: string; status: string; currentVersion: number; channel: string; day: string;
   content: unknown; renders: Render[];
 };
 export type Reads = {
-  validApproval(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[]): Promise<GateApproval | null>;
+  validApproval(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[], to?: SendTo): Promise<GateApproval | null>;
   getDraft(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[]): Promise<DraftForPublish | null>;
   listDrafts(tx: Tx, brandId: string, facts: ApprovedFact[], filter?: { status?: 'ready' }): Promise<DraftForPublish[]>;
 };
@@ -21,8 +24,8 @@ export type Reads = {
 export const testReads: { current?: Reads } = {};
 
 // A valid approval always has an expiry (approvalState reads none as expired); the approvals row type allows null.
-const gate: Reads['validApproval'] = async (...a) => {
-  const v = await validApproval(...a);
+const gate: Reads['validApproval'] = async (tx, brandId, draftId, facts, to) => {
+  const v = await validApproval(tx, brandId, draftId, facts, undefined, to);
   return v?.expiresAt ? { ...v, expiresAt: v.expiresAt } : null;
 };
 
@@ -46,9 +49,9 @@ export async function draftOf(r: Reads, tx: Tx, brandId: string, draftId: string
   }
 }
 
-/** The gate: the valid approval of this draft, or null. An approval for another object is treated as none. */
-export async function approvalOf(r: Reads, tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[]): Promise<GateApproval | null> {
+/** The gate: the valid approval of this draft, or null; with `to`, only one given for that account and that exact time. An approval for another object is treated as none. */
+export async function approvalOf(r: Reads, tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[], to?: SendTo): Promise<GateApproval | null> {
   if (!isUuid(draftId)) return null;
-  const a = await r.validApproval(tx, brandId, draftId, facts);
+  const a = await r.validApproval(tx, brandId, draftId, facts, to);
   return a && a.objectId.toLowerCase() === draftId.toLowerCase() ? a : null;
 }

@@ -7,11 +7,11 @@ const iso = z.string().openapi({ example: '2026-11-27T06:00:00.000Z', descriptio
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ example: '2026-11-29', description: 'A calendar date, YYYY-MM-DD' });
 const hash = z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'The payloadHash the queue or the preview returned, sent back unchanged.' });
 
-export const State = z.enum(['waiting', 'approved', 'rejected', 'invalid', 'expired', 'paused']).openapi('ApproveState', {
+export const State = z.enum(['waiting', 'approved', 'rejected', 'changes_requested', 'invalid', 'expired', 'paused']).openapi('ApproveState', {
   description:
     'Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. ' +
     'invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. ' +
-    'expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.',
+    'changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.',
 });
 export const Risk = z.enum(['low', 'medium', 'high']).openapi('ApproveRisk', {
   description: 'high needs a review note of at least 20 characters and never joins a bulk approval.',
@@ -20,8 +20,10 @@ export const Risk = z.enum(['low', 'medium', 'high']).openapi('ApproveRisk', {
 export const Decision = z
   .object({
     id: z.string(), draftId: z.string(), version: z.number().int().openapi({ description: 'The draft version decided on.' }),
-    decision: z.enum(['approved', 'rejected']), payloadHash: z.string(), risk: Risk,
-    reason: z.string().nullable().openapi({ description: 'The rejection reason; null for an approval.' }),
+    decision: z.enum(['approved', 'rejected', 'changes_requested']), payloadHash: z.string(), risk: Risk,
+    reason: z.string().nullable().openapi({ description: 'The rejection reason or the change request note; null for an approval.' }),
+    channelId: z.string().nullable().openapi({ description: 'The account an approval was given for; null on a rejection or change request.' }),
+    scheduledAt: iso.nullable().openapi({ description: 'The exact time an approval was given for; null on a rejection or change request.' }),
     reviewNote: z.string().nullable(), decidedBy: z.string(), decidedAt: iso,
     expiresAt: iso.nullable().openapi({ description: 'When an approval stops being valid; null for a rejection.' }),
     bulkId: z.string().nullable().openapi({ description: 'Shared by every approval of one bulk approval.' }),
@@ -35,7 +37,7 @@ export const Decision = z
 export const Counts = z
   .object({
     waiting: z.number().int(), approved: z.number().int(), rejected: z.number().int(),
-    invalid: z.number().int(), expired: z.number().int(), paused: z.number().int(),
+    changes_requested: z.number().int(), invalid: z.number().int(), expired: z.number().int(), paused: z.number().int(),
   })
   .openapi('ApproveCounts');
 export const Summary = z
@@ -57,6 +59,7 @@ export const QueueDraft = z
     risk: Risk, riskReasons: z.array(z.string()),
     payloadHash: z.string().nullable().openapi({ description: 'Hash of the exact payload; null while the draft is not ready.' }),
     blockingCount: z.number().int(),
+    expiresIfApproved: iso.nullable().openapi({ description: 'The expiry an approval given now would get; null while it cannot be approved. An approved item shows latest.expiresAt instead.' }),
     viewed: z.boolean().openapi({ description: 'This exact payload has been opened in the preview. A bulk approval needs it.' }),
     canApprove: z.boolean(), cannotApproveReason: z.string().nullable(),
     noteRequired: z.boolean().openapi({ description: 'True for high risk: approving needs a review note of at least 20 characters.' }),
@@ -110,6 +113,7 @@ export const PreviewDraft = z
     expiresIfApproved: iso.nullable().openapi({ description: 'The expiry an approval given now would get; null while it cannot be approved.' }),
     noteRequired: z.boolean(), canApprove: z.boolean(), cannotApproveReason: z.string().nullable(),
     canReject: z.boolean(), cannotRejectReason: z.string().nullable(),
+    canRequestChanges: z.boolean(), cannotRequestChangesReason: z.string().nullable(),
   })
   .openapi('ApprovePreviewDraft');
 export const Preview = z
@@ -118,19 +122,45 @@ export const Preview = z
     paused: z.boolean().openapi({ description: 'The brand is paused: an approval given now is stored but not valid until resumed.' }),
     draft: orNull(PreviewDraft).openapi({ description: 'null when Studio no longer has the draft: only its decisions remain.' }),
     history: z.array(Decision).openapi({ description: 'Every decision on this draft, newest first.' }),
+    voidedApproval: z.object({ approvedVersion: z.number().int(), currentVersion: z.number().int(), approvedAt: iso }).nullable().openapi({
+      description: 'Set when the newest decision is an approval of an older version than the draft has now: that approval is void and can never publish this version. Approve the current version instead.',
+    }),
   })
   .openapi('ApprovePreview', { description: 'The exact version that would go out. Reading it records that this payload was viewed.' });
 
+// ---------- compare
+export const CompareRow = z
+  .object({ where: z.string().openapi({ example: 'caption (en)' }), status: z.enum(['same', 'changed', 'added', 'removed']), before: z.string().nullable(), after: z.string().nullable() })
+  .openapi('ApproveCompareRow');
+export const CompareFact = z
+  .object({ id: z.string(), label: z.string().nullable().openapi({ description: 'null when the fact is not approved today.' }), status: z.enum(['kept', 'added', 'removed']) })
+  .openapi('ApproveCompareFact');
+export const Compare = z
+  .object({
+    version: z.number().int(), previousVersion: z.number().int().nullable().openapi({ description: 'null when this is the first version: nothing to compare with.' }),
+    rows: z.array(CompareRow).openapi({ description: 'Every piece of copy in either version, in reading order.' }),
+    facts: z.array(CompareFact), changed: z.number().int().openapi({ description: 'Rows that are not the same, plus facts added or removed.' }),
+  })
+  .openapi('ApproveCompare', { description: "The current version's copy and cited facts next to the version before it." });
+
 // ---------- decisions
+const channelId = z.string().uuid().openapi({ description: 'The publish channel (account) the approval lets the draft go to.' });
+const scheduledAt = z.string().datetime({ offset: true }).openapi({
+  example: '2026-12-17T18:30:00+05:45', description: 'The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval.',
+});
+
 export const ApproveBody = z
   .object({
-    payloadHash: hash,
+    payloadHash: hash, channelId, scheduledAt,
     reviewNote: z.string().max(2000).optional().openapi({ description: 'Required for high risk: at least 20 characters, not counting spaces at the ends or invisible characters.' }),
   })
   .openapi('ApproveApprove');
+export const ChangesBody = z.object({ payloadHash: hash, note: z.string().trim().min(1).max(1000) }).openapi('ApproveRequestChanges', {
+  description: 'Sends the draft back to Studio, still at this version, with the reviewer\'s note on record. Not a rejection: the draft is meant to be worked on.',
+});
 export const RejectBody = z.object({ payloadHash: hash, reason: z.string().trim().min(1).max(1000) }).openapi('ApproveReject');
 export const BulkBody = z
-  .object({ items: z.array(z.object({ draftId: z.string(), payloadHash: hash })).min(1).max(50) })
+  .object({ items: z.array(z.object({ draftId: z.string(), payloadHash: hash, channelId, scheduledAt })).min(1).max(50) })
   .openapi('ApproveBulk', {
     description: 'Every item must be waiting, not high risk, opened in the preview at this payload, and share one channel, one risk and one weekStart. One failure approves none.',
   });

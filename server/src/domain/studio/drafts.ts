@@ -200,3 +200,18 @@ export async function markReady(tx: Tx, brandId: string, draftId: string, facts:
   return getDraftRow(tx, brandId, d.id);
 }
 
+
+/** The newest version below `before`: its copy and the facts it cites, for comparing with the current one. Null when there is none. */
+export async function previousVersion(tx: Tx, brandId: string, draftId: string, before: number): Promise<{ version: number; content: DraftContent; factIds: string[] } | null> {
+  const d = await getDraftRow(tx, brandId, draftId);
+  const [v] = await tx.select().from(studioVersions)
+    .where(and(eq(studioVersions.draftId, d.id), sql`${studioVersions.version} < ${before}`)).orderBy(desc(studioVersions.version)).limit(1);
+  return v ? { version: v.version, content: v.content, factIds: [...citedIds(v.content)] } : null;
+}
+
+/** A reviewer asks for changes: a ready draft goes back to draft at the same version, so it must be marked ready (or edited) again. */
+export async function sendBack(tx: Tx, brandId: string, draftId: string, reason: string): Promise<void> {
+  const d = await getDraftRow(tx, brandId, draftId, true);
+  if (d.status !== 'ready') throw new ConflictError('The draft is not ready');
+  await invalidateReady(tx, brandId, d, reason);
+}

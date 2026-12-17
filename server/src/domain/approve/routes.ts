@@ -5,8 +5,8 @@ import { withBrand } from '../../db/tenant.ts';
 import { BrandParams } from '../../http/brand.ts';
 import { errorResponse as E, createRouter, json } from '../../http/router.ts';
 import { approvedFacts } from '../knowledge/index.ts';
-import { approve, bulkApprove, reject } from './decisions.ts';
-import { preview, queue, toDecision } from './queue.ts';
+import { approve, bulkApprove, reject, requestChanges } from './decisions.ts';
+import { comparison, preview, queue, toDecision } from './queue.ts';
 import { getSettings, setPaused, setSettings, type ApproveSettings } from './settings.ts';
 import { studioReads } from './studio.ts';
 
@@ -52,6 +52,25 @@ export const routes = createRouter()
       const view = await withBrand(brandId, async (tx) => {
         const [f, s] = [await approvedFacts(tx, brandId), await routeStudio.reads()];
         await approve(tx, brandId, { ...c.req.valid('json'), draftId }, f, s);
+        return preview(tx, brandId, draftId, f, s, { record: false });
+      });
+      return c.json(view, 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'get', path: `${P}/queue/{draftId}/compare`, tags, request: { params: DraftParams }, responses: { 200: json(C.Compare), 404: E } }),
+    async (c) => {
+      const { brandId, draftId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, async (tx) => comparison(tx, brandId, draftId, await approvedFacts(tx, brandId), await routeStudio.reads())), 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'post', path: `${P}/queue/{draftId}/request-changes`, tags, request: { params: DraftParams, ...body(C.ChangesBody) }, responses: { 200: json(C.Preview, 'Sent back to Studio'), 400: E, 404: E, 409: conflict } }),
+    async (c) => {
+      const { brandId, draftId } = c.req.valid('param');
+      const view = await withBrand(brandId, async (tx) => {
+        const [f, s] = [await approvedFacts(tx, brandId), await routeStudio.reads()];
+        await requestChanges(tx, brandId, { ...c.req.valid('json'), draftId }, f, s);
         return preview(tx, brandId, draftId, f, s, { record: false });
       });
       return c.json(view, 200);

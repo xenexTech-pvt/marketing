@@ -59,7 +59,7 @@ What each module's folder holds beyond `routes.ts` and `index.ts`:
 | `research` | `targets.ts`, `watch/` (fetch, diff, profile), `diff.ts`, `observations.ts`, `opportunities.ts`, `opportunity-evidence.ts` (the evidence list an opportunity cites), `battlecard.ts`, `discovery/`: `keywords.ts`, `run.ts` (estimate, create, confirm), `steps.ts` (search, group, profile, own row), `match.ts` (which businesses are the same one), `cells.ts` (quoted and inferred cells), `candidates.ts` (watch, hide, restore), `prompts.ts`, and its own `routes.ts` (`discoveryRoutes`, registered beside `routes` in `modules.ts`) |
 | `plan` | `settings.ts`, `campaigns.ts`, `brief.ts`, `balance.ts` (the balance check), `weeks.ts`, `draft.ts`, `overview.ts` |
 | `studio` | `compose.ts` (copy), `checks.ts`, `generate.ts`, `rendering.ts`, `runs.ts`, `drafts.ts`, `overview.ts` |
-| `approve` | `hash.ts` (payload hash), `risk.ts`, `state.ts`, `decisions.ts` (the gate), `queue.ts`, `settings.ts`, `studio.ts` (the one read of Studio) |
+| `approve` | `hash.ts` (payload hash, with the destination), `risk.ts`, `state.ts`, `decisions.ts` (the gate, request changes), `queue.ts`, `compare.ts`, `settings.ts`, `studio.ts` (the one read of Studio) |
 | `publish` | `capabilities.ts`, `fit.ts`, `schedule.ts`, `state.ts` (the job state machine), `send.ts`, `manual.ts`, `channels.ts`, `connectors/` (`types.ts`, `manual.ts`, `mock.ts`), `reads.ts` (the one read of Approve and Studio), `summary.ts` |
 | `home` | `collect.ts` (one reader per module), `rank.ts`; `readers` is where tests swap Studio and Publish |
 

@@ -4,7 +4,7 @@ import { plain } from './risk.ts';
 import type { ReadyDraft } from './studio.ts';
 
 export type Approval = typeof approvals.$inferSelect;
-export type ApprovalState = 'waiting' | 'approved' | 'rejected' | 'invalid' | 'expired' | 'paused';
+export type ApprovalState = 'waiting' | 'approved' | 'rejected' | 'changes_requested' | 'invalid' | 'expired' | 'paused';
 
 const DAY = 86_400_000;
 /** The shortest review note a high-risk approval takes. */
@@ -26,9 +26,13 @@ export function approvalState(i: {
   // A newer ready version needs its own decision. A draft that is not ready is not waiting for one.
   if (payload && latest.objectVersion < payload.version) return { state: 'waiting' };
   if (latest.decision === 'rejected') return { state: 'rejected', ...(latest.reason ? { reason: latest.reason } : {}) };
+  // Until it is ready again the draft is with Studio; once it is, it waits for a decision like any other.
+  if (latest.decision === 'changes_requested') return payload ? { state: 'waiting' } : { state: 'changes_requested', ...(latest.reason ? { reason: latest.reason } : {}) };
   if (!draft) return { state: 'invalid', reason: 'Studio no longer has this draft' };
   if (!payload) return { state: 'invalid', reason: 'The draft changed or is no longer ready' };
-  if (payloadHash(payload) !== latest.payloadHash) return { state: 'invalid', reason: 'The draft changed after it was approved' };
+  // The hash is worked out again with the destination the approval stored, so a changed row cannot pass either.
+  const bound = latest.channelId && latest.scheduledAt ? payloadOf(draft, { channelId: latest.channelId, scheduledAt: latest.scheduledAt }) : payload;
+  if (!bound || payloadHash(bound) !== latest.payloadHash) return { state: 'invalid', reason: 'The draft changed after it was approved' };
   // Studio works its checks out against today's facts and rules, so a draft can become blocked without changing.
   if (draft.findings.some((f) => f.blocking)) return { state: 'invalid', reason: 'A blocking issue was found since it was approved' };
   if (draft.factIds.some((id) => !i.approvedFactIds.has(id))) return { state: 'invalid', reason: 'A cited fact is no longer approved' };

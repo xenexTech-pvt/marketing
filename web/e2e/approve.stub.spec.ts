@@ -12,13 +12,16 @@ type Spec = {
   id: string; state?: string; version?: number; hash?: string; channel?: string; day?: string; week?: string; risk?: 'low' | 'medium' | 'high';
   text?: string; kind?: 'post' | 'static' | 'carousel' | 'video'; riskReasons?: string[]; viewed?: boolean; bulkReason?: string | null;
   slides?: string[]; scenes?: string[]; findings?: unknown[]; gone?: boolean; history?: unknown[]; stateReason?: string | null; noteRequired?: boolean;
+  voided?: { approvedVersion: number; currentVersion: number; approvedAt: string } | null; expiresIn?: number | null;
 };
 const spec = (s: Spec) => ({
   state: 'waiting', version: 2, hash: `hash-${s.id}-v${s.version ?? 2}`, channel: 'facebook', day: '2026-11-29', week: '2026-11-29', risk: 'low', kind: 'post', riskReasons: [],
-  viewed: true, bulkReason: null, slides: [], scenes: ['Woven in Patan'], findings: [], gone: false, history: [], stateReason: null, ...s,
+  viewed: true, bulkReason: null, slides: [], scenes: ['Woven in Patan'], findings: [], gone: false, history: [], stateReason: null, voided: null, expiresIn: 5 * 86_400_000, ...s,
 }) as Required<Spec>;
 
-const decision = (o: object = {}) => ({ id: 'dec-1', draftId: 'd-1', version: 2, decision: 'approved', payloadHash: 'h', risk: 'low', reason: null, reviewNote: null, decidedBy: 'Owner', decidedAt: NOW, expiresAt: '2026-12-11T06:00:00.000Z', bulkId: null, ...o });
+const CH = 'ch-1';
+const channel = { id: CH, platform: 'facebook', mode: 'manual', connector: 'manual', accountName: 'Himal Page', accountUrl: null, status: 'connected', lastVerifiedAt: NOW, createdAt: NOW };
+const decision = (o: object = {}) => ({ id: 'dec-1', draftId: 'd-1', version: 2, decision: 'approved', payloadHash: 'h', risk: 'low', reason: null, reviewNote: null, decidedBy: 'Owner', decidedAt: NOW, channelId: CH, scheduledAt: '2026-11-29T04:15:00.000Z', expiresAt: '2026-12-11T06:00:00.000Z', bulkId: null, ...o });
 const paused = (s: Spec) => s.state === 'approved' && w.paused;
 
 function previewOf(s: Required<Spec>) {
@@ -37,17 +40,19 @@ function previewOf(s: Required<Spec>) {
       risk: s.risk, riskReasons: s.riskReasons, payloadHash: s.hash, expiresIfApproved: '2026-12-11T06:00:00.000Z',
       noteRequired: s.noteRequired || s.risk === 'high', canApprove: ['waiting', 'expired', 'invalid'].includes(s.state) && s.findings.length === 0, cannotApproveReason: s.findings.length ? 'A blocking check failed.' : null,
       canReject: s.state === 'waiting' || s.state === 'approved', cannotRejectReason: null,
+      canRequestChanges: s.state === 'waiting' || s.state === 'approved', cannotRequestChangesReason: null,
     },
-    history: s.history,
+    history: s.history, voidedApproval: s.voided,
   };
 }
 function itemOf(s: Required<Spec>) {
   const state = paused(s) ? 'paused' : s.state;
   return {
-    draftId: s.id, state, stateReason: s.stateReason, latest: null,
+    draftId: s.id, state, stateReason: s.stateReason, latest: state === 'approved' || state === 'paused' ? decision({ draftId: s.id, expiresAt: new Date(Date.now() + 2 * 86_400_000).toISOString() }) : null,
     draft: s.gone ? null : {
       version: s.version, kind: s.kind, status: 'ready', channel: s.channel, day: s.day, weekStart: s.week, excerpt: s.text, thumbnailUrl: s.kind === 'post' ? null : `${IMG}/${s.id}-0.png`,
-      risk: s.risk, riskReasons: s.riskReasons, payloadHash: s.hash, blockingCount: s.findings.length, viewed: s.viewed, canApprove: s.findings.length === 0, cannotApproveReason: null,
+      risk: s.risk, riskReasons: s.riskReasons, payloadHash: s.hash, blockingCount: s.findings.length, viewed: s.viewed,
+      expiresIfApproved: s.expiresIn === null ? null : new Date(Date.now() + s.expiresIn).toISOString(), canApprove: s.findings.length === 0, cannotApproveReason: null,
       noteRequired: s.risk === 'high', bulkReason: s.risk === 'high' ? 'High risk items are approved one at a time.' : s.bulkReason,
     },
   };
@@ -71,18 +76,26 @@ async function stub(page: Page, drafts: Spec[]) {
     const send = (data: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
     let x: RegExpMatchArray | null;
     if (path === '/api/brands') return send([brand]);
+    if (path === '/publish/channels') return send([channel, { ...channel, id: 'ch-2', accountName: 'Disabled Page', status: 'disabled' }, { ...channel, id: 'ch-3', platform: 'instagram', accountName: '@himal' }]);
     if (path === '/') return send(brand);
     if (path === '/approve/queue') {
       const only = url.searchParams.get('state');
       const all = w.drafts.map(itemOf);
-      const counts = Object.fromEntries(['waiting', 'approved', 'rejected', 'invalid', 'expired', 'paused'].map((k) => [k, all.filter((i) => i.state === k).length]));
+      const counts = Object.fromEntries(['waiting', 'approved', 'rejected', 'changes_requested', 'invalid', 'expired', 'paused'].map((k) => [k, all.filter((i) => i.state === k).length]));
       return send({ summary: { counts, paused: w.paused, pausedReason: w.pausedReason, pausedAt: w.paused ? NOW : null, monthDecisions: 3 }, items: all.filter((i) => !only || i.state === only) });
     }
     if ((x = path.match(/^\/approve\/queue\/([\w-]+)$/))) {
       const s = w.drafts.find((d) => d.id === x![1])!;
       return send({ ...previewOf(s), paused: w.paused, state: paused(s) ? 'paused' : s.state });
     }
-    if ((x = path.match(/^\/approve\/queue\/([\w-]+)\/(approve|reject)$/))) {
+    if ((x = path.match(/^\/approve\/queue\/([\w-]+)\/compare$/))) {
+      return send({
+        version: 2, previousVersion: 1, changed: 3,
+        rows: [{ where: 'caption (en)', status: 'changed', before: 'Hand-woven pashmina, Rs 4,200.', after: 'Hand-woven pashmina, Rs 3,900.' }, { where: 'call to action (en)', status: 'same', before: 'Order today', after: 'Order today' }],
+        facts: [{ id: 'f-1', label: 'Pashmina shawl: price 3900 NPR', status: 'added' }, { id: 'f-0', label: null, status: 'removed' }],
+      });
+    }
+    if ((x = path.match(/^\/approve\/queue\/([\w-]+)\/(approve|reject|request-changes)$/))) {
       const s = w.drafts.find((d) => d.id === x![1])!;
       if (w.conflictOnce) {
         w.conflictOnce = false;
@@ -90,8 +103,8 @@ async function stub(page: Page, drafts: Spec[]) {
         Object.assign(s, w.afterConflict, { hash: `hash-${s.id}-v${v}` });
         return send({ error: { code: 'changed', message: 'the wording differs now' } }, 409);
       }
-      s.state = x[2] === 'approve' ? 'approved' : 'rejected';
-      s.history = [decision({ draftId: s.id, version: s.version, decision: s.state, reason: body.reason ?? null, reviewNote: body.reviewNote ?? null, risk: s.risk })];
+      s.state = x[2] === 'approve' ? 'approved' : x[2] === 'reject' ? 'rejected' : 'changes_requested';
+      s.history = [decision({ draftId: s.id, version: s.version, decision: s.state, reason: body.reason ?? body.note ?? null, reviewNote: body.reviewNote ?? null, risk: s.risk })];
       return send(previewOf(s));
     }
     if (path === '/approve/bulk-approve') {
@@ -167,7 +180,7 @@ test('approving a low-risk item sends the hash it showed', async ({ page }) => {
   await page.getByRole('button', { name: 'Approve version 2' }).click();
   await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Decision' })).toContainText('this approval stops counting');
-  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2' }]);
+  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/) }]);
   await expect(page.getByRole('list').filter({ hasText: 'by Owner' })).toBeVisible();
 });
 
@@ -223,7 +236,7 @@ test('a high-risk item cannot be approved until the review note is long enough',
   await expect(approve).toBeEnabled();
   await approve.click();
   await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
-  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2', reviewNote: 'Checked the claim with the lab.' }]);
+  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/), reviewNote: 'Checked the claim with the lab.' }]);
 });
 
 test('rejecting needs a reason', async ({ page }) => {
@@ -251,10 +264,10 @@ test('a draft that changed is reloaded, said so, and not retried', async ({ page
   await expect(notice).toContainText('Nothing was approved or rejected');
   await expect(page.getByText('The second wording.')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Approve version 3' })).toBeVisible();
-  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2' }]); // one try, with the old hash
+  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/) }]); // one try, with the old hash
   await page.getByRole('button', { name: 'Approve version 3' }).click();
   await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
-  expect(w.bodies['POST /approve/queue/d-1/approve']?.[1]).toEqual({ payloadHash: 'hash-d-1-v3' });
+  expect(w.bodies['POST /approve/queue/d-1/approve']?.[1]).toEqual({ payloadHash: 'hash-d-1-v3', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/) });
 });
 
 test('a conflict that is not a changed payload is shown as a refusal and the message text decides nothing', async ({ page }) => {
@@ -279,7 +292,7 @@ test('an expired or invalid approval says why and is approved again through the 
   await expect(page.getByRole('button', { name: 'Approve version 2' })).toHaveCount(0);
   await side.getByRole('button', { name: 'Approve again' }).click();
   await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
-  expect(w.bodies['POST /approve/queue/d-exp/approve']).toEqual([{ payloadHash: 'hash-d-exp-v2' }]);
+  expect(w.bodies['POST /approve/queue/d-exp/approve']).toEqual([{ payloadHash: 'hash-d-exp-v2', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/) }]);
   // Still blocked by a check: it says why it lapsed and offers nothing to press.
   await page.goto(`/app/b/${B}/approve/d-inv`);
   await expect(page.getByRole('complementary', { name: 'Decision' })).toContainText('A cited fact is no longer approved');
@@ -346,7 +359,7 @@ test('bulk selection explains why an item cannot join, then approves two valid i
   await expect(bar).toContainText('2 selected');
   await bar.getByRole('button', { name: 'Approve 2 selected' }).click();
   await expect(page.getByRole('region', { name: 'Bulk approval' })).toHaveCount(0);
-  expect(w.bodies['POST /approve/bulk-approve']).toEqual([{ items: [{ draftId: 'a', payloadHash: 'hash-a-v2' }, { draftId: 'b', payloadHash: 'hash-b-v2' }] }]);
+  expect(w.bodies['POST /approve/bulk-approve']).toEqual([{ items: [{ draftId: 'a', payloadHash: 'hash-a-v2', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/) }, { draftId: 'b', payloadHash: 'hash-b-v2', channelId: CH, scheduledAt: expect.stringMatching(/T10:00:00\+05:45$/) }] }]);
   await expect(page.locator('[data-approve-state="approved"]')).toHaveCount(2);
 });
 
@@ -399,4 +412,62 @@ test('shows the error state when the API fails', async ({ page }) => {
   await expect(state).toBeVisible({ timeout: 15_000 });
   await expect(state).toContainText('could not be loaded');
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test('approving names the account and the exact time, and offers only connected accounts of the channel', async ({ page }) => {
+  await stub(page, [{ id: 'd-1', text: 'Hand-woven pashmina.', day: '2099-01-05' }]);
+  await page.goto(`/app/b/${B}/approve/d-1`);
+  const account = page.getByLabel('Account');
+  await expect(account.locator('option')).toHaveText(['Facebook · Himal Page']);
+  await page.getByLabel('Day').fill('2099-01-06');
+  await page.getByLabel(/^Time/).fill('18:30');
+  await page.getByRole('button', { name: 'Approve version 2' }).click();
+  await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
+  expect(w.bodies['POST /approve/queue/d-1/approve']).toEqual([{ payloadHash: 'hash-d-1-v2', channelId: CH, scheduledAt: '2099-01-06T18:30:00+05:45' }]);
+});
+
+test('request changes sends the note, and is not the same as reject', async ({ page }) => {
+  await stub(page, [{ id: 'd-1', text: 'Hand-woven pashmina.' }]);
+  await page.goto(`/app/b/${B}/approve/d-1`);
+  await page.getByRole('button', { name: 'Request changes…' }).click();
+  const send = page.getByRole('button', { name: 'Send back with note' });
+  await expect(send).toBeDisabled();
+  await page.getByLabel('What should change? (required)').fill('Use the winter photo');
+  await send.click();
+  await expect(page.getByRole('heading', { name: 'You asked for changes' })).toBeVisible();
+  expect(w.bodies['POST /approve/queue/d-1/request-changes']).toEqual([{ payloadHash: 'hash-d-1-v2', note: 'Use the winter photo' }]);
+  expect(w.bodies['POST /approve/queue/d-1/reject']).toBeUndefined();
+  await expect(page.getByText('Changes requested version 2 by Owner')).toBeVisible();
+});
+
+test('compares the version with the one before: copy and facts used', async ({ page }) => {
+  await stub(page, [{ id: 'd-1', text: 'Hand-woven pashmina, Rs 3,900.' }]);
+  await page.goto(`/app/b/${B}/approve/d-1`);
+  await page.getByRole('button', { name: 'Compare with previous version' }).click();
+  const c = page.getByTestId('compare');
+  await expect(c).toContainText('Version 1 → version 2: 3 changes');
+  await expect(c.getByRole('list', { name: 'Copy changes' })).toContainText('Hand-woven pashmina, Rs 4,200.');
+  await expect(c.getByRole('list', { name: 'Copy changes' })).toContainText('Hand-woven pashmina, Rs 3,900.');
+  await expect(c.getByRole('list', { name: 'Copy changes' })).not.toContainText('Call to action');
+  await expect(c.getByRole('list', { name: 'Fact changes' })).toContainText('Added · Pashmina shawl: price 3900 NPR');
+  await expect(c.getByRole('list', { name: 'Fact changes' })).toContainText('f-0 (not approved today)');
+});
+
+test('the queue shows when each approval expires or would expire', async ({ page }) => {
+  await stub(page, [{ id: 'w', state: 'waiting', text: 'Waiting post', expiresIn: 3_600_000 }, { id: 'a', state: 'approved', text: 'Approved post', day: '2026-11-30' }]);
+  await page.goto(`/app/b/${B}/approve`);
+  const chip = (t: string) => page.getByRole('article', { name: /./ }).filter({ hasText: t }).getByTestId('expires');
+  await expect(chip('Waiting post')).toContainText('Would expire');
+  await expect(chip('Approved post')).toContainText(/^Expires/);
+});
+
+test('a voided approval shows a banner that leads to the new version', async ({ page }) => {
+  await stub(page, [{ id: 'd-1', text: 'Edited caption.', version: 4, voided: { approvedVersion: 3, currentVersion: 4, approvedAt: NOW } }]);
+  await page.goto(`/app/b/${B}/approve/d-1`);
+  const banner = page.getByTestId('void-banner');
+  await expect(banner).toContainText('The approval of version 3 is void.');
+  await expect(banner).toContainText('can never publish version 4');
+  await banner.getByRole('link', { name: 'Open version 4' }).click();
+  await expect(page).toHaveURL(/#decision-h$/);
+  await expect(page.getByRole('button', { name: 'Approve version 4' })).toBeVisible();
 });

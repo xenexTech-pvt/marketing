@@ -3,14 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { setSettings as setPlanSettings } from '../plan/index.ts';
-import { approve, bulkApprove, recordView, reject, validApproval } from './decisions.ts';
-import { preview } from './queue.ts';
+import { approve, bulkApprove, recordView, reject, requestChanges, validApproval, destinations } from './decisions.ts';
+import { comparison, preview, queue } from './queue.ts';
 import { setPaused, setSettings } from './settings.ts';
-import { content, fact, fakeStudio, fakeTenant, hashOf } from './studio.fake.ts';
+import { approvedHash, content, DEST, fact, fakeStudio, fakeTenant, hashOf, fakeDestinations } from './studio.fake.ts';
 import type { ReadyDraft, StudioReads } from './studio.ts';
 
 let t: TestDb;
 beforeAll(async () => {
+  Object.assign(destinations, fakeDestinations);
   t = await testDb();
   fakeTenant.id = t.tenantId;
 });
@@ -20,10 +21,10 @@ const studio = fakeStudio();
 const F1 = randomUUID();
 const facts = [fact(F1)];
 const NOTE = 'Checked the claim with the pharmacist today.';
-const ok = (b: string, d: ReadyDraft, reviewNote?: string) => withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), reviewNote }, facts, studio.reads));
+const ok = (b: string, d: ReadyDraft, reviewNote?: string) => withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST, reviewNote }, facts, studio.reads));
 const gate = (b: string, d: { id: string }, f = facts) => withBrand(b, (tx) => validApproval(tx, b, d.id, f, studio.reads));
 const view = (b: string, d: ReadyDraft) => withBrand(b, (tx) => recordView(tx, b, d.id, d.currentVersion, hashOf(d)));
-const bulk = (b: string, ds: ReadyDraft[]) => withBrand(b, (tx) => bulkApprove(tx, b, ds.map((d) => ({ draftId: d.id, payloadHash: hashOf(d) })), facts, studio.reads));
+const bulk = (b: string, ds: ReadyDraft[]) => withBrand(b, (tx) => bulkApprove(tx, b, ds.map((d) => ({ draftId: d.id, payloadHash: hashOf(d), ...DEST })), facts, studio.reads));
 const stored = async (b: string) => (await t.adminQuery(`select count(*)::int as n from approvals where brand_id = $1`, [b]))[0].n as number;
 const risky = { content: content('Results guaranteed in a week.') };
 const no = (b: string, d: ReadyDraft, reason = 'Withdrawn: the photo is wrong') =>
@@ -52,8 +53,8 @@ async function race(b: string, d: ReadyDraft) {
     },
   };
   const results = await Promise.allSettled([
-    withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d) }, facts, together)),
-    withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d) }, facts, together)),
+    withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST }, facts, together)),
+    withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST }, facts, together)),
     withBrand(b, (tx) => reject(tx, b, { draftId: d.id, payloadHash: hashOf(d), reason: 'No' }, facts, together)),
   ]);
   expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
@@ -64,17 +65,17 @@ describe('approve decisions', () => {
   it('refuses a stale hash; with the current one stores one approval with its risk, expiry and an audit event carrying version and hash', async () => {
     const b = await t.makeBrand();
     const d = studio.put(b, { currentVersion: 2, readyVersion: 2, content: content('Only Rs 4,500 this week.') });
-    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: '0'.repeat(64) }, facts, studio.reads))).rejects.toThrow('changed since you opened it');
+    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: '0'.repeat(64), ...DEST }, facts, studio.reads))).rejects.toThrow('changed since you opened it');
     expect(await stored(b)).toBe(0);
 
     const before = Date.now();
     const a = await ok(b, d);
-    expect(a).toMatchObject({ objectId: d.id, objectVersion: 2, payloadHash: hashOf(d), decision: 'approved', risk: 'medium', decidedBy: 'operator', bulkId: null });
+    expect(a).toMatchObject({ objectId: d.id, objectVersion: 2, payloadHash: approvedHash(d), decision: 'approved', risk: 'medium', decidedBy: 'operator', bulkId: null });
     const days = (a.expiresAt!.getTime() - before) / 86_400_000;
     expect(days).toBeGreaterThan(13.99);
     expect(days).toBeLessThan(14.01);
     expect(await t.adminQuery(`select object_version, reason from audit_events where brand_id = $1 and action = 'approve.approved'`, [b]))
-      .toEqual([{ object_version: 2, reason: `payload ${hashOf(d)}` }]);
+      .toEqual([{ object_version: 2, reason: `payload ${approvedHash(d)}` }]);
     expect(await gate(b, d)).toMatchObject({ id: a.id });
     expect(await stored(b)).toBe(1);
   });
@@ -82,7 +83,7 @@ describe('approve decisions', () => {
   it('refuses a draft that is not ready, blocked, citing an unapproved fact, or already decided at this version', async () => {
     const b = await t.makeBrand();
     const notReady = studio.put(b, { status: 'draft', readyVersion: null });
-    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: notReady.id, payloadHash: 'a'.repeat(64) }, facts, studio.reads))).rejects.toThrow('not ready');
+    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: notReady.id, payloadHash: 'a'.repeat(64), ...DEST }, facts, studio.reads))).rejects.toThrow('not ready');
     const blocked = studio.put(b, { findings: [{ check: 'too_long', blocking: true, where: 'caption en', message: 'Too long for x' }] });
     await expect(ok(b, blocked)).rejects.toThrow(/blocked: Too long/);
     await expect(ok(b, studio.put(b, { factIds: [randomUUID()] }))).rejects.toThrow(/fact is not approved/);
@@ -134,7 +135,7 @@ describe('approve decisions', () => {
       [t.tenantId, b, src.id, JSON.stringify({ licence: 'Owned', expiresAt: rightsUntil.toISOString() })]);
     const factUntil = new Date(Date.now() + 5 * 86_400_000).toISOString();
     const d = studio.put(b, { factIds: [F1], assetIds: [asset.id] });
-    const a = await withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d) }, [fact(F1, { expiresAt: factUntil })], studio.reads));
+    const a = await withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST }, [fact(F1, { expiresAt: factUntil })], studio.reads));
     expect(a.expiresAt).toEqual(rightsUntil);
     expect(await gate(b, d)).not.toBeNull();
     await t.adminQuery(`update assets set rights = '{}' where id = $1`, [asset.id]);
@@ -165,7 +166,7 @@ describe('approve decisions', () => {
     studio.edit(b, d.id, { ...sameVersion, findings: blocking });
     await expect(ok(b, d)).rejects.toThrow(/blocked/);
     studio.edit(b, d.id, { ...sameVersion, findings: [] });
-    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d) }, pharmacy, studio.reads))).rejects.toThrow(/high risk/);
+    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST }, pharmacy, studio.reads))).rejects.toThrow(/high risk/);
     expect(await stored(b)).toBe(1);
 
     const renewed = await ok(b, d);
@@ -182,7 +183,7 @@ describe('approve decisions', () => {
     const rerendered = studio.edit(b, d.id, { ...sameVersion, renders: [{ ...d.renders[0]!, sha256: 'b'.repeat(64) }] });
     expect(await state(b, d)).toBe('invalid');
     await expect(ok(b, d)).rejects.toThrow(/changed since you opened it/);
-    expect(await ok(b, rerendered)).toMatchObject({ seq: 2, payloadHash: hashOf(rerendered) });
+    expect(await ok(b, rerendered)).toMatchObject({ seq: 2, payloadHash: approvedHash(rerendered) });
     expect(await gate(b, d)).not.toBeNull();
   });
 
@@ -233,7 +234,7 @@ describe('approve decisions', () => {
       expect(await gate(b, d)).not.toBeNull();
       expect(await gate(b, d, pharmacy)).toBeNull(); // the brand's industry is now known to be regulated
     }
-    const renewed = await withBrand(b, (tx) => approve(tx, b, { draftId: single.id, payloadHash: hashOf(single), reviewNote: NOTE }, pharmacy, studio.reads));
+    const renewed = await withBrand(b, (tx) => approve(tx, b, { draftId: single.id, payloadHash: hashOf(single), ...DEST, reviewNote: NOTE }, pharmacy, studio.reads));
     expect(await gate(b, single, pharmacy)).toMatchObject({ id: renewed.id });
   });
 
@@ -241,7 +242,7 @@ describe('approve decisions', () => {
     const b = await t.makeBrand();
     const d = studio.put(b);
     const withIndustry = [...facts, fact(randomUUID(), { section: 'identity', subjectType: 'brand', field: 'industry', value: 'Pharmacy', unit: null })];
-    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d) }, withIndustry, studio.reads))).rejects.toThrow(/high risk/);
+    await expect(withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST }, withIndustry, studio.reads))).rejects.toThrow(/high risk/);
   });
 
   it('bulk-approves viewed items of one channel, risk and week with one bulk id, and refuses any mix, storing nothing', async () => {
@@ -259,7 +260,7 @@ describe('approve decisions', () => {
     await expect(bulk(b, [x, nextWeek])).rejects.toThrow(/one week/);
     await expect(bulk(b, [x, unseen])).rejects.toThrow(new RegExp(`${unseen.id}: open its preview first`));
     await expect(bulk(b, [x, x])).rejects.toThrow(/twice/);
-    await expect(withBrand(b, (tx) => bulkApprove(tx, b, [{ draftId: x.id, payloadHash: hashOf(x) }, { draftId: y.id, payloadHash: '0'.repeat(64) }], facts, studio.reads)))
+    await expect(withBrand(b, (tx) => bulkApprove(tx, b, [{ draftId: x.id, payloadHash: hashOf(x), ...DEST }, { draftId: y.id, payloadHash: '0'.repeat(64), ...DEST }], facts, studio.reads)))
       .rejects.toThrow(new RegExp(`${y.id}: changed since you opened it`));
     expect(await stored(b)).toBe(0);
 
@@ -312,10 +313,153 @@ describe('approve decisions', () => {
 
     const theirs = studio.put(b);
     await expect(ok(a, theirs)).rejects.toThrow(/not found/);
-    await expect(withBrand(a, (tx) => bulkApprove(tx, a, [{ draftId: theirs.id, payloadHash: hashOf(theirs) }], facts, studio.reads))).rejects.toThrow(/not found/);
+    await expect(withBrand(a, (tx) => bulkApprove(tx, a, [{ draftId: theirs.id, payloadHash: hashOf(theirs), ...DEST }], facts, studio.reads))).rejects.toThrow(/not found/);
     await ok(b, theirs);
     expect(await gate(a, theirs)).toBeNull();
     expect(await gate(b, theirs)).not.toBeNull();
     expect(await gate(a, { id: 'not-a-uuid' })).toBeNull();
+  });
+});
+
+const CH2 = '22222222-2222-4222-8222-222222222222';
+const asked = (b: string, d: ReadyDraft, note = 'The price is wrong: it is Rs 4,200 now') =>
+  withBrand(b, (tx) => requestChanges(tx, b, { draftId: d.id, payloadHash: hashOf(d), note }, facts, studio.reads));
+const gateAt = (b: string, d: { id: string }, dest: { channelId: string; scheduledAt: string | Date }) =>
+  withBrand(b, (tx) => validApproval(tx, b, d.id, facts, studio.reads, dest));
+
+describe('an approval is for one account and one instant', () => {
+  it('passes the gate only for the account and the exact time it was given for', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    const a = await ok(b, d);
+    expect(a).toMatchObject({ channelId: DEST.channelId, scheduledAt: new Date(DEST.scheduledAt) });
+    expect(await gateAt(b, d, DEST)).toMatchObject({ id: a.id });
+    expect(await gateAt(b, d, { channelId: DEST.channelId.toUpperCase(), scheduledAt: new Date(DEST.scheduledAt) })).toMatchObject({ id: a.id });
+    expect(await gateAt(b, d, { ...DEST, channelId: CH2 })).toBeNull();
+    // Moved by one minute, and by hours within the same day: both are another time.
+    expect(await gateAt(b, d, { ...DEST, scheduledAt: new Date(Date.parse(DEST.scheduledAt) + 60_000) })).toBeNull();
+    expect(await gateAt(b, d, { ...DEST, scheduledAt: new Date(Date.parse(DEST.scheduledAt) + 3 * 3_600_000) })).toBeNull();
+    expect(await gate(b, d)).not.toBeNull(); // asked without a destination, as the screens do
+  });
+
+  it('covers no destination when the approval row has none (an approval from before it was bound)', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    const a = await ok(b, d);
+    await t.adminQuery(`update approvals set channel_id = null, scheduled_at = null, payload_hash = $2 where id = $1`, [a.id, hashOf(d)]);
+    expect(await gate(b, d)).not.toBeNull();
+    expect(await gateAt(b, d, DEST)).toBeNull();
+  });
+
+  it('is invalid when the stored account or time is changed behind its back', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    const a = await ok(b, d);
+    await t.adminQuery(`update approvals set scheduled_at = scheduled_at + interval '1 hour' where id = $1`, [a.id]);
+    expect(await state(b, d)).toBe('invalid');
+    expect(await gate(b, d)).toBeNull();
+  });
+
+  it('needs a real channel id and time, and a time the approval outlasts', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    const go = (over: object) => withBrand(b, (tx) => approve(tx, b, { draftId: d.id, payloadHash: hashOf(d), ...DEST, ...over }, facts, studio.reads));
+    await expect(go({ channelId: 'abc' })).rejects.toThrow(/channel id/);
+    await expect(go({ scheduledAt: 'soon' })).rejects.toThrow(/date and time/);
+    await expect(go({ scheduledAt: new Date(Date.now() + 40 * 86_400_000).toISOString() })).rejects.toThrow(/expire before that time/);
+    expect(await stored(b)).toBe(0);
+  });
+
+  it('binds every item of a bulk approval to its own destination', async () => {
+    const b = await t.makeBrand();
+    const [d1, d2] = [studio.put(b), studio.put(b)];
+    await view(b, d1);
+    await view(b, d2);
+    const items = [{ d: d1, ...DEST }, { d: d2, channelId: CH2, scheduledAt: DEST.scheduledAt }];
+    const done = await withBrand(b, (tx) => bulkApprove(tx, b, items.map((i) => ({ draftId: i.d.id, payloadHash: hashOf(i.d), channelId: i.channelId, scheduledAt: i.scheduledAt })), facts, studio.reads));
+    expect(done.map((a) => a.channelId)).toEqual([DEST.channelId, CH2]);
+    expect(await gateAt(b, d2, { ...DEST, channelId: DEST.channelId })).toBeNull();
+    expect(await gateAt(b, d2, { ...DEST, channelId: CH2 })).not.toBeNull();
+  });
+});
+
+describe('request changes', () => {
+  it('sends a ready draft back to draft at the same version with the note, an audit row and a decision on record', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    await ok(b, d);
+    const c = await asked(b, d);
+    expect(c).toMatchObject({ decision: 'changes_requested', reason: 'The price is wrong: it is Rs 4,200 now', objectVersion: 1, seq: 2, expiresAt: null, channelId: null });
+    const p = await withBrand(b, (tx) => preview(tx, b, d.id, facts, studio.reads, { record: false }));
+    expect(p).toMatchObject({ state: 'changes_requested', stateReason: 'The price is wrong: it is Rs 4,200 now', draft: { status: 'draft', canApprove: false, canRequestChanges: false } });
+    expect(p.history.map((h) => h.decision)).toEqual(['changes_requested', 'approved']);
+    expect(await gate(b, d)).toBeNull(); // the earlier approval no longer opens the gate
+    const rows = await t.adminQuery(`select action, reason from audit_events where brand_id = $1 and action = 'approve.changes_requested'`, [b]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].reason).toContain('The price is wrong');
+  });
+
+  it('is not a rejection: the same version can be approved again once it is ready again', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    await asked(b, d);
+    const again = studio.edit(b, d.id, { currentVersion: 1, status: 'ready', readyVersion: 1 });
+    expect(await state(b, again)).toBe('waiting'); // ready again: it is back in the queue for a decision
+    expect(await ok(b, again)).toMatchObject({ decision: 'approved', seq: 2 });
+    expect(await gate(b, again)).not.toBeNull();
+  });
+
+  it('refuses without a note, on a stale hash, on a draft that is not ready, and on a rejected version', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    await expect(asked(b, d, '   ')).rejects.toThrow(/needs a note/);
+    await expect(asked(b, d, '\u200b')).rejects.toThrow(/needs a note/);
+    await expect(withBrand(b, (tx) => requestChanges(tx, b, { draftId: d.id, payloadHash: '0'.repeat(64), note: 'x' }, facts, studio.reads))).rejects.toThrow('changed since you opened it');
+    await no(b, d);
+    await expect(asked(b, d)).rejects.toThrow(/already rejected/);
+    const edited = studio.edit(b, d.id);
+    await expect(asked(b, edited)).rejects.toThrow(/not ready/);
+    expect(await stored(b)).toBe(1);
+  });
+
+  it('counts in the queue summary and keeps the item in the queue', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    await asked(b, d);
+    const q = await withBrand(b, (tx) => queue(tx, b, facts, studio.reads));
+    expect(q.summary.counts.changes_requested).toBe(1);
+    expect(q.items[0]).toMatchObject({ state: 'changes_requested', latest: { decision: 'changes_requested' } });
+  });
+});
+
+describe('the queue and the preview', () => {
+  it('shows when an approval given now would expire, and a banner data point once a newer version voids an approval', async () => {
+    const b = await t.makeBrand();
+    const d = studio.put(b);
+    const q = await withBrand(b, (tx) => queue(tx, b, facts, studio.reads));
+    expect(Date.parse(q.items[0]!.draft!.expiresIfApproved!) - Date.now()).toBeGreaterThan(13.9 * 86_400_000);
+    await ok(b, d);
+    expect((await withBrand(b, (tx) => preview(tx, b, d.id, facts, studio.reads, { record: false }))).voidedApproval).toBeNull();
+    const v2 = studio.edit(b, d.id, { status: 'ready', readyVersion: 2 });
+    const p = await withBrand(b, (tx) => preview(tx, b, d.id, facts, studio.reads, { record: false }));
+    expect(p).toMatchObject({ state: 'waiting', voidedApproval: { approvedVersion: 1, currentVersion: 2 } });
+    await ok(b, v2);
+    expect((await withBrand(b, (tx) => preview(tx, b, d.id, facts, studio.reads, { record: false }))).voidedApproval).toBeNull();
+  });
+
+  it('compares the current version with the one before: copy rows and the facts it cites', async () => {
+    const b = await t.makeBrand();
+    const F2 = randomUUID();
+    const d = studio.put(b, { content: content('Only Rs 4,500 this week.'), factIds: [F1] });
+    const v2 = studio.edit(b, d.id, { status: 'ready', readyVersion: 2, content: content('Only Rs 4,200 this week.'), factIds: [F2] });
+    const c = await withBrand(b, (tx) => comparison(tx, b, v2.id, [...facts, fact(F2, { field: 'price_2' })], studio.reads));
+    expect(c).toMatchObject({ version: 2, previousVersion: 1 });
+    expect(c.rows.find((r) => r.where === 'caption (en)')).toEqual({ where: 'caption (en)', status: 'changed', before: 'Only Rs 4,500 this week.', after: 'Only Rs 4,200 this week.' });
+    expect(c.rows.find((r) => r.where === 'call to action (en)')).toMatchObject({ status: 'same' });
+    expect(c.facts).toEqual([{ id: F1, label: 'Shawl: price 4500 NPR', status: 'removed' }, { id: F2, label: 'Shawl: price_2 4500 NPR', status: 'added' }]);
+    expect(c.changed).toBe(3);
+    const first = await withBrand(b, (tx) => comparison(tx, b, studio.put(b).id, facts, studio.reads));
+    expect(first).toMatchObject({ previousVersion: null });
+    expect(first.rows.every((r) => r.status === 'added')).toBe(true);
   });
 });

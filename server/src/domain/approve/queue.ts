@@ -10,6 +10,7 @@ import { presignDownload, underPrefix } from '../../storage/index.ts';
 import { getSettings as getPlanSettings, weekStartOf } from '../plan/index.ts';
 import { alreadyDecided, expiryFor, foreignRenders, history, recordView, refusal, riskOfDraft, ruleContext, stateOf, type RuleContext } from './decisions.ts';
 import { payloadHash, payloadOf } from './hash.ts';
+import { compare } from './compare.ts';
 import type { Approval, ApprovalState } from './state.ts';
 import { draftOf, type ReadyDraft, type StudioReads } from './studio.ts';
 
@@ -20,7 +21,7 @@ const HIGH_IN_BULK = 'high risk: approve it on its own with a review note';
 
 export const toDecision = (a: Approval): Decision => ({
   id: a.id, draftId: a.objectId, version: a.objectVersion, decision: a.decision, payloadHash: a.payloadHash, risk: a.risk, reason: a.reason,
-  reviewNote: a.reviewNote, decidedBy: a.decidedBy, decidedAt: a.decidedAt.toISOString(), expiresAt: a.expiresAt?.toISOString() ?? null, bulkId: a.bulkId,
+  channelId: a.channelId, scheduledAt: a.scheduledAt?.toISOString() ?? null, reviewNote: a.reviewNote, decidedBy: a.decidedBy, decidedAt: a.decidedAt.toISOString(), expiresAt: a.expiresAt?.toISOString() ?? null, bulkId: a.bulkId,
 });
 
 function excerptOf(content: unknown): string {
@@ -40,6 +41,7 @@ function decidability(ctx: RuleContext, d: ReadyDraft, latest: Approval | null) 
     hash, risk,
     cannotApprove: refusal(ctx, d, 'approve') ?? alreadyDecided(ctx, d, latest, 'approve'),
     cannotReject: refusal(ctx, d, 'reject') ?? alreadyDecided(ctx, d, latest, 'reject'),
+    cannotChange: refusal(ctx, d, 'changes') ?? alreadyDecided(ctx, d, latest, 'changes'),
     blockingCount: d.findings.filter((f) => f.blocking).length + (foreignRenders(ctx, d).length ? 1 : 0),
   };
 }
@@ -80,6 +82,7 @@ export async function queue(tx: Tx, brandId: string, facts: ApprovedFact[], stud
         version: d.currentVersion, kind: d.kind as Kind, status: d.status, channel: d.channel, day: d.day, weekStart: weekStartOf(d.day, weekStarts), pillar: d.pillar,
         excerpt: excerptOf(d.content), thumbnailUrl: img ? await presignDownload(img.key) : null,
         risk: x.risk.risk, riskReasons: x.risk.reasons, payloadHash: x.hash, blockingCount: x.blockingCount, viewed,
+        expiresIfApproved: x.cannotApprove ? null : expiryFor(ctx, d).toISOString(),
         canApprove: !x.cannotApprove, cannotApproveReason: x.cannotApprove, noteRequired: x.risk.risk === 'high',
         bulkReason: x.cannotApprove ?? (x.risk.risk === 'high' ? HIGH_IN_BULK : viewed ? null : 'open its preview first'),
       };
@@ -90,7 +93,7 @@ export async function queue(tx: Tx, brandId: string, facts: ApprovedFact[], stud
     !a.draft || !b.draft ? Number(!a.draft) - Number(!b.draft) || a.draftId.localeCompare(b.draftId)
     : a.draft.day.localeCompare(b.draft.day) || RISK_ORDER[a.draft.risk] - RISK_ORDER[b.draft.risk] || a.draftId.localeCompare(b.draftId));
 
-  const counts = { waiting: 0, approved: 0, rejected: 0, invalid: 0, expired: 0, paused: 0 };
+  const counts = { waiting: 0, approved: 0, rejected: 0, changes_requested: 0, invalid: 0, expired: 0, paused: 0 };
   for (const i of items) counts[i.state]++;
   const [month] = await tx.select({ n: sql<number>`count(*)::int` }).from(approvals)
     .where(and(eq(approvals.brandId, brandId), gte(approvals.decidedAt, sql`date_trunc('month', now(), 'UTC')`)));
@@ -135,10 +138,22 @@ export async function preview(
       expiresIfApproved: x.cannotApprove ? null : expiryFor(ctx, d).toISOString(),
       noteRequired: x.risk.risk === 'high', canApprove: !x.cannotApprove, cannotApproveReason: x.cannotApprove,
       canReject: !x.cannotReject, cannotRejectReason: x.cannotReject,
+      canRequestChanges: !x.cannotChange, cannotRequestChangesReason: x.cannotChange,
     };
   }
   return {
     draftId: d?.id ?? latest!.objectId, state: s.state, stateReason: s.reason ?? null, paused: ctx.settings.paused, draft,
     history: hist.map(toDecision),
+    voidedApproval: d && latest?.decision === 'approved' && latest.objectVersion < d.currentVersion
+      ? { approvedVersion: latest.objectVersion, currentVersion: d.currentVersion, approvedAt: latest.decidedAt.toISOString() } : null,
   };
+}
+
+/** The current version's copy and cited facts next to the version before it. */
+export async function comparison(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[], studio: StudioReads): Promise<z.infer<typeof C.Compare>> {
+  const ctx = await ruleContext(tx, brandId, facts);
+  const d = await draftOf(studio, tx, brandId, draftId, ctx.facts);
+  if (!d) throw new NotFoundError('studio_draft', draftId);
+  const prev = await studio.previousVersion(tx, brandId, d.id, d.currentVersion);
+  return compare(d, prev, new Map(ctx.facts.map((f) => [f.id, `${f.subjectName ? `${f.subjectName}: ` : ''}${f.field} ${typeof f.value === 'string' ? f.value : JSON.stringify(f.value)}${f.unit ? ` ${f.unit}` : ''}`])));
 }

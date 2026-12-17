@@ -1,15 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { createApp } from '../../app.ts';
 import { withBrand } from '../../db/tenant.ts';
-import { approve } from './decisions.ts';
+import { approve, destinations } from './decisions.ts';
 import { routeStudio } from './routes.ts';
-import { content, fakeStudio, fakeTenant, hashOf } from './studio.fake.ts';
+import { content, DEST, fakeStudio, fakeTenant, hashOf, fakeDestinations } from './studio.fake.ts';
 
 let t: TestDb;
 const studio = fakeStudio();
 const real = routeStudio.reads;
 beforeAll(async () => {
+  Object.assign(destinations, fakeDestinations);
   t = await testDb();
   fakeTenant.id = t.tenantId;
   routeStudio.reads = async () => studio.reads;
@@ -35,14 +37,14 @@ describe('approve API', () => {
     const b = await t.makeBrand();
     const live = studio.put(b);
     const gone = studio.put(b);
-    await withBrand(b, (tx) => approve(tx, b, { draftId: gone.id, payloadHash: hashOf(gone) }, [], studio.reads));
+    await withBrand(b, (tx) => approve(tx, b, { draftId: gone.id, payloadHash: hashOf(gone), ...DEST }, [], studio.reads));
     studio.remove(b, gone.id); // only its history remains
     const p = `/brands/${a}/approve`;
 
     expect((await call('GET', `${p}/queue/${live.id}`)).status).toBe(404);
-    expect((await call('POST', `${p}/queue/${live.id}/approve`, { payloadHash: hashOf(live) })).status).toBe(404);
+    expect((await call('POST', `${p}/queue/${live.id}/approve`, { payloadHash: hashOf(live), ...DEST })).status).toBe(404);
     expect((await call('POST', `${p}/queue/${live.id}/reject`, { payloadHash: hashOf(live), reason: 'no' })).status).toBe(404);
-    expect((await call('POST', `${p}/bulk-approve`, { items: [{ draftId: live.id, payloadHash: hashOf(live) }] })).status).toBe(404);
+    expect((await call('POST', `${p}/bulk-approve`, { items: [{ draftId: live.id, payloadHash: hashOf(live), ...DEST }] })).status).toBe(404);
     expect(await denied(live.id)).toBe(4);
     expect((await call('GET', `${p}/queue/${gone.id}`)).status).toBe(404);
     expect(await denied(gone.id)).toBe(1);
@@ -61,7 +63,7 @@ describe('approve API', () => {
     const edited = studio.put(brand, { day: '2026-12-01' });
     const waiting = studio.put(brand, { day: '2026-12-03' });
     studio.put(brand, { status: 'draft', readyVersion: null }); // never ready, never decided: not in the queue
-    for (const d of [gone, edited]) await withBrand(brand, (tx) => approve(tx, brand, { draftId: d.id, payloadHash: hashOf(d) }, [], studio.reads));
+    for (const d of [gone, edited]) await withBrand(brand, (tx) => approve(tx, brand, { draftId: d.id, payloadHash: hashOf(d), ...DEST }, [], studio.reads));
     studio.remove(brand, gone.id);
     studio.edit(brand, edited.id, { content: content('New caption') });
 
@@ -70,7 +72,7 @@ describe('approve API', () => {
     expect(q.body.items.map((i: any) => [i.draftId, i.state])).toEqual([[edited.id, 'invalid'], [waiting.id, 'waiting'], [gone.id, 'invalid']]);
     expect(q.body.items[2]).toMatchObject({ draft: null, latest: { decision: 'approved', draftId: gone.id, version: 1 }, stateReason: expect.any(String) });
     expect(q.body.items[0]).toMatchObject({ draft: { version: 2, status: 'draft', payloadHash: null, canApprove: false, cannotApproveReason: 'not ready' }, latest: { version: 1 } });
-    expect(q.body.summary.counts).toEqual({ waiting: 1, approved: 0, rejected: 0, invalid: 2, expired: 0, paused: 0 });
+    expect(q.body.summary.counts).toEqual({ waiting: 1, approved: 0, rejected: 0, changes_requested: 0, invalid: 2, expired: 0, paused: 0 });
     expect(q.body.summary.monthDecisions).toBe(2);
     expect((await call('GET', `/brands/${brand}/approve/queue?state=invalid`)).body.items).toHaveLength(2);
 
@@ -113,7 +115,7 @@ describe('approve API', () => {
     expect(pv.draft).toMatchObject({ blockingCount: 1, canApprove: false });
     expect(pv.draft.findings.some((f: any) => f.blocking)).toBe(true);
     expect((await call('GET', `${p}/queue`)).body.items.find((i: any) => i.draftId === d.id).draft).toMatchObject({ blockingCount: 1, canApprove: false });
-    expect((await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: hashOf(d) })).status).toBe(409);
+    expect((await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: hashOf(d), ...DEST })).status).toBe(409);
   });
 
   it('treats a render key that climbs out of the brand with .. as foreign, as Publish does', async () => {
@@ -135,15 +137,20 @@ describe('approve API', () => {
     const bad = [
       await call('GET', `${p}/queue?state=lost`),
       await call('POST', `${p}/queue/${d.id}/approve`, {}),
-      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: 'abc' }),
-      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h.toUpperCase() }),
-      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h, reviewNote: 'x'.repeat(2001) }),
+      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: 'abc', ...DEST }),
+      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h.toUpperCase(), ...DEST }),
+      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h, ...DEST, reviewNote: 'x'.repeat(2001) }),
+      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h }),
+      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h, channelId: 'x', scheduledAt: DEST.scheduledAt }),
+      await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: h, channelId: DEST.channelId, scheduledAt: '2026-12-01T10:00:00' }),
+      await call('POST', `${p}/queue/${d.id}/request-changes`, { payloadHash: h }),
+      await call('POST', `${p}/queue/${d.id}/request-changes`, { payloadHash: h, note: '   ' }),
       await call('POST', `${p}/queue/${d.id}/reject`, { payloadHash: h }),
       await call('POST', `${p}/queue/${d.id}/reject`, { payloadHash: h, reason: '   ' }),
       await call('POST', `${p}/queue/${d.id}/reject`, { payloadHash: h, reason: '​' }),
       await call('POST', `${p}/bulk-approve`, { items: [] }),
       await call('POST', `${p}/bulk-approve`, { items: [{ draftId: d.id }] }),
-      await call('POST', `${p}/bulk-approve`, { items: Array.from({ length: 51 }, () => ({ draftId: d.id, payloadHash: h })) }),
+      await call('POST', `${p}/bulk-approve`, { items: Array.from({ length: 51 }, () => ({ draftId: d.id, payloadHash: h, ...DEST })) }),
       await call('PUT', `${p}/settings`, { maxAgeDays: 0, approvers: [] }),
       await call('PUT', `${p}/settings`, { maxAgeDays: 91, approvers: [] }),
       await call('PUT', `${p}/settings`, { maxAgeDays: 7, approvers: ['  '] }),
@@ -175,18 +182,18 @@ describe('approve API', () => {
     expect(pv).toMatchObject({ state: 'waiting', paused: false, history: [], draft: { payloadHash: hashOf(d), canApprove: true, canReject: true, noteRequired: false, renders: [{ ratio: '1:1', type: 'image', index: 0 }] } });
     expect(Date.parse(pv.draft.expiresIfApproved) - Date.now()).toBeGreaterThan(13.9 * 86_400_000);
 
-    const stale = await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: '0'.repeat(64) });
+    const stale = await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: '0'.repeat(64), ...DEST });
     expect(stale).toMatchObject({ status: 409, body: { error: { code: 'changed', message: 'changed since you opened it' } } });
     expect(await call('POST', `${p}/queue/${d.id}/reject`, { payloadHash: '0'.repeat(64), reason: 'No' }))
       .toMatchObject({ status: 409, body: { error: { code: 'changed', message: 'changed since you opened it' } } });
-    expect(await call('POST', `${p}/bulk-approve`, { items: [{ draftId: d.id, payloadHash: '0'.repeat(64) }] }))
+    expect(await call('POST', `${p}/bulk-approve`, { items: [{ draftId: d.id, payloadHash: '0'.repeat(64), ...DEST }] }))
       .toMatchObject({ status: 409, body: { error: { code: 'changed', message: `${d.id}: changed since you opened it` } } });
-    const done = await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: pv.draft.payloadHash });
+    const done = await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: pv.draft.payloadHash, ...DEST });
     expect(done).toMatchObject({
       status: 200,
       body: { state: 'approved', draft: { canApprove: false, cannotApproveReason: 'this version is already approved', canReject: true }, history: [{ decision: 'approved', risk: 'medium' }] },
     });
-    expect((await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: pv.draft.payloadHash })).status).toBe(409);
+    expect((await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: pv.draft.payloadHash, ...DEST })).status).toBe(409);
 
     expect((await call('POST', `${p}/pause`, { reason: 'Election silence' })).body).toMatchObject({ paused: true, pausedReason: 'Election silence' });
     q = (await call('GET', `${p}/queue`)).body;
@@ -198,7 +205,7 @@ describe('approve API', () => {
     // Withdraw, then approve the same version again.
     const withdrawn = await call('POST', `${p}/queue/${d.id}/reject`, { payloadHash: pv.draft.payloadHash, reason: 'Hold it for now' });
     expect(withdrawn).toMatchObject({ status: 200, body: { state: 'rejected', draft: { canApprove: true, canReject: false, cannotRejectReason: 'this version is already rejected' } } });
-    expect((await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: pv.draft.payloadHash })).body.state).toBe('approved');
+    expect((await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: pv.draft.payloadHash, ...DEST })).body.state).toBe('approved');
 
     const v2 = studio.edit(brand, d.id, { status: 'ready', readyVersion: 2 });
     expect((await call('GET', `${p}/queue`)).body.items[0].state).toBe('waiting');
@@ -220,10 +227,27 @@ describe('approve API', () => {
     for (const d of [x, y, risky]) await call('GET', `${p}/queue/${d.id}`);
     const q = (await call('GET', `${p}/queue`)).body.items;
     expect(q.find((i: any) => i.draftId === risky.id).draft).toMatchObject({ risk: 'high', noteRequired: true, bulkReason: expect.stringMatching(/high risk/) });
-    const refused = await call('POST', `${p}/bulk-approve`, { items: [x, risky].map((d) => ({ draftId: d.id, payloadHash: hashOf(d) })) });
+    const refused = await call('POST', `${p}/bulk-approve`, { items: [x, risky].map((d) => ({ draftId: d.id, payloadHash: hashOf(d), ...DEST })) });
     expect(refused).toMatchObject({ status: 409, body: { error: { code: 'conflict' } } }); // only a changed payload has the code changed
-    const ok = await call('POST', `${p}/bulk-approve`, { items: [x, y].map((d) => ({ draftId: d.id, payloadHash: hashOf(d) })) });
+    const ok = await call('POST', `${p}/bulk-approve`, { items: [x, y].map((d) => ({ draftId: d.id, payloadHash: hashOf(d), ...DEST })) });
     expect(ok).toMatchObject({ status: 200, body: { bulkId: expect.any(String), decisions: [{ draftId: x.id }, { draftId: y.id }] } });
     expect(ok.body.decisions[1].bulkId).toBe(ok.body.bulkId);
+  });
+
+  it('requests changes and compares versions through the API', async () => {
+    const brand = await t.makeBrand();
+    const p = `/brands/${brand}/approve`;
+    const d = studio.put(brand);
+    await call('GET', `${p}/queue/${d.id}`);
+    const sent = await call('POST', `${p}/queue/${d.id}/request-changes`, { payloadHash: hashOf(d), note: 'Use the winter photo' });
+    expect(sent).toMatchObject({ status: 200, body: { state: 'changes_requested', stateReason: 'Use the winter photo', draft: { status: 'draft' }, history: [{ decision: 'changes_requested', reason: 'Use the winter photo' }] } });
+    expect((await call('POST', `${p}/queue/${d.id}/request-changes`, { payloadHash: hashOf(d), note: 'again' })).status).toBe(409);
+    expect((await call('POST', `${p}/queue/${d.id}/request-changes`, { payloadHash: '0'.repeat(64), note: 'x' })).body.error.code).toBe('conflict');
+    const v2 = studio.edit(brand, d.id, { status: 'ready', readyVersion: 2, content: content('A new caption.') });
+    const cmp = await call('GET', `${p}/queue/${d.id}/compare`);
+    expect(cmp).toMatchObject({ status: 200, body: { version: 2, previousVersion: 1, rows: expect.arrayContaining([{ where: 'caption (en)', status: 'changed', before: 'Warm pashmina shawls, woven in Kathmandu.', after: 'A new caption.' }]) } });
+    expect((await call('GET', `${p}/queue/${randomUUID()}/compare`)).status).toBe(404);
+    const noDest = await call('POST', `${p}/queue/${d.id}/approve`, { payloadHash: hashOf(v2) });
+    expect(noDest.status).toBe(400);
   });
 });

@@ -5,7 +5,8 @@ import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Async, BackLink, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, hasStatus, unwrap, type Schemas } from '@/lib/api/client';
-import { cap, fmtDay, Notice, NOTE_MIN, RiskTag, StateTag, useAct, usePreview, type Preview } from './lib';
+import { DestinationFields, useDestination } from './destination';
+import { cap, DECISION_LABEL, fmtDay, Notice, NOTE_MIN, RiskTag, StateTag, useAct, useCompare, usePreview, type Preview } from './lib';
 import { Media } from './media';
 import { label, languageName } from '@/lib/labels';
 import { formatDateOnly } from '@/lib/time';
@@ -36,6 +37,15 @@ export function PreviewScreen() {
                 <p>The preview below is the new version. Read it again before you decide.</p>
               </Notice>
             ) : null}
+            {p.voidedApproval ? (
+              <div role="alert" data-testid="void-banner" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger bg-[color-mix(in_oklab,var(--theme-danger)_9%,transparent)] px-4 py-3 text-sm">
+                <p className="max-w-[70ch] break-words">
+                  <strong className="font-semibold">The approval of version {p.voidedApproval.approvedVersion} is void.</strong> The draft is now at version {p.voidedApproval.currentVersion}.
+                  An approval for version {p.voidedApproval.approvedVersion} can never publish version {p.voidedApproval.currentVersion}: approve version {p.voidedApproval.currentVersion} instead.
+                </p>
+                <a className="btn btn-secondary" href="#decision-h">Open version {p.voidedApproval.currentVersion}</a>
+              </div>
+            ) : null}
             {p.draft ? <Body brandId={brandId} draftId={draftId} p={p} d={p.draft} onChanged={setNotice} onDecided={() => setNotice(null)} /> : (
               <StateBlock state="stale" title="Studio no longer has this draft">It was deleted or is no longer ready. Any approval it had is no longer valid. The decisions already made are kept below.</StateBlock>
             )}
@@ -49,6 +59,7 @@ export function PreviewScreen() {
 
 function Body({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: string; draftId: string; p: Preview; d: Draft; onChanged: (m: string) => void; onDecided: () => void }) {
   const copies = d.content.copies;
+  const [compare, setCompare] = useState(false);
   return (
     <>
       <PageHeader
@@ -64,10 +75,16 @@ function Body({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: strin
       <div className="grid items-start gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="grid gap-8">
           <section aria-labelledby="as-h" className="panel grid gap-5 p-5 sm:p-6">
-            <div className="grid gap-1">
-              <h2 id="as-h" className="text-xl font-semibold">Exactly as it will appear</h2>
-              <p className="text-sm text-muted">This is the whole post: what you see here is what is published under your name.</p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="grid gap-1">
+                <h2 id="as-h" className="text-xl font-semibold">Exactly as it will appear</h2>
+                <p className="text-sm text-muted">This is the whole post: what you see here is what is published under your name.</p>
+              </div>
+              <button type="button" className="btn btn-quiet" aria-expanded={compare} onClick={() => setCompare((c) => !c)}>
+                {compare ? 'Hide comparison' : 'Compare with previous version'}
+              </button>
             </div>
+            {compare ? <CompareView brandId={brandId} draftId={draftId} /> : null}
             {d.renders.length > 0 ? <Media d={d} /> : d.kind !== 'post' ? <StateBlock state="partial" size="inline" title="Nothing has been rendered for this version">The images or video are missing, so there is nothing to approve yet.</StateBlock> : null}
             {copies.map((c) => (
               <div key={c.language} lang={c.language} className="grid gap-2 border-t border-line pt-4">
@@ -85,6 +102,43 @@ function Body({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: strin
         <Decision key={`${d.version}-${d.payloadHash}`} brandId={brandId} draftId={draftId} p={p} d={d} onChanged={onChanged} onDecided={onDecided} />
       </div>
     </>
+  );
+}
+
+const STATUS_MARK = { same: '', changed: 'Changed', added: 'Added', removed: 'Removed' } as const;
+const FACT_MARK = { kept: 'Kept', added: 'Added', removed: 'Removed' } as const;
+
+function CompareView({ brandId, draftId }: { brandId: string; draftId: string }) {
+  const q = useCompare(brandId, draftId, true);
+  return (
+    <div data-testid="compare" className="grid gap-4 rounded-lg border border-line p-4">
+      <Async q={q} what="comparison">
+        {(c) => c.previousVersion === null ? (
+          <p className="text-sm text-muted">This is the first version, so there is nothing to compare it with.</p>
+        ) : (
+          <>
+            <h3 className="font-semibold">Version {c.previousVersion} → version {c.version}: {c.changed === 0 ? 'no change in copy or facts' : `${c.changed} change${c.changed === 1 ? '' : 's'}`}</h3>
+            <ul aria-label="Copy changes" className="grid gap-3">
+              {c.rows.filter((r) => r.status !== 'same').map((r) => (
+                <li key={r.where} className="grid gap-1 text-sm">
+                  <p className="font-semibold">{cap(r.where)} <span className="font-normal text-muted">· {STATUS_MARK[r.status]}</span></p>
+                  {r.before !== null ? <p className="break-words text-danger line-through decoration-1"><span className="sr-only">Before: </span>{r.before}</p> : null}
+                  {r.after !== null ? <p className="break-words text-success"><span className="sr-only">Now: </span>{r.after}</p> : null}
+                </li>
+              ))}
+              {c.rows.every((r) => r.status === 'same') ? <li className="text-sm text-muted">The copy is the same.</li> : null}
+            </ul>
+            <div className="grid gap-1 border-t border-line pt-3 text-sm">
+              <h4 className="font-semibold">Facts used</h4>
+              <ul aria-label="Fact changes" className="grid gap-0.5">
+                {c.facts.map((f) => <li key={f.id} className="break-words"><span className={f.status === 'added' ? 'text-success' : f.status === 'removed' ? 'text-danger' : 'text-muted'}>{FACT_MARK[f.status]}</span> · {f.label ?? `${f.id} (not approved today)`}</li>)}
+                {c.facts.length === 0 ? <li className="text-muted">Neither version cites a fact.</li> : null}
+              </ul>
+            </div>
+          </>
+        )}
+      </Async>
+    </div>
   );
 }
 
@@ -134,7 +188,7 @@ function Findings({ d }: { d: Draft }) {
 
 // ---- the decision --------------------------------------------------------------------------------
 
-type Sent = { to: 'approve'; body: Schemas['ApproveApprove'] } | { to: 'reject'; body: Schemas['ApproveReject'] };
+type Sent = { to: 'approve'; body: Schemas['ApproveApprove'] } | { to: 'reject'; body: Schemas['ApproveReject'] } | { to: 'request-changes'; body: Schemas['ApproveRequestChanges'] };
 
 function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: string; draftId: string; p: Preview; d: Draft; onChanged: (m: string) => void; onDecided: () => void }) {
   const [note, setNote] = useState('');
@@ -144,13 +198,18 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
     const params = { params: { path: { brandId, draftId } } };
     return v.to === 'approve'
       ? unwrap(api.POST('/api/brands/{brandId}/approve/queue/{draftId}/approve', { ...params, body: v.body }))
-      : unwrap(api.POST('/api/brands/{brandId}/approve/queue/{draftId}/reject', { ...params, body: v.body }));
+      : v.to === 'reject'
+        ? unwrap(api.POST('/api/brands/{brandId}/approve/queue/{draftId}/reject', { ...params, body: v.body }))
+        : unwrap(api.POST('/api/brands/{brandId}/approve/queue/{draftId}/request-changes', { ...params, body: v.body }));
   });
+  const [asking, setAsking] = useState(false);
+  const [changes, setChanges] = useState('');
+  const where = useDestination(brandId, d.channel, d.day);
   const hash = d.payloadHash;
   const noteOk = !d.noteRequired || note.trim().length >= NOTE_MIN;
   const send = (v: Sent) =>
     act.mutate(v, {
-      onSuccess: () => { setRejecting(false); onDecided(); },
+      onSuccess: () => { setRejecting(false); setAsking(false); onDecided(); },
       // Never retried: a refused decision reloads the preview (onSettled) and asks for another look.
       onError: (e) => { if (hasStatus(e, 409)) onChanged(e.code === 'changed' ? 'This draft changed since you opened it.' : `Not done: ${e.message}.`); },
     });
@@ -163,9 +222,10 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
   if (!hash || (!first && !again)) {
     return (
       <aside aria-label="Decision" className="panel grid gap-3 p-5 lg:sticky lg:top-6">
-        <h2 className="text-lg font-semibold">{p.state === 'approved' || p.state === 'paused' ? 'You approved this version' : p.state === 'rejected' ? 'You rejected this version' : 'No decision to make'}</h2>
+        <h2 className="text-lg font-semibold">{p.state === 'approved' || p.state === 'paused' ? 'You approved this version' : p.state === 'rejected' ? 'You rejected this version' : p.state === 'changes_requested' ? 'You asked for changes' : 'No decision to make'}</h2>
         <StateTag state={p.state} />
         <p className="text-sm break-words text-muted">{p.stateReason ?? (p.state === 'approved' ? 'Valid until the approval runs out or something it depends on changes.' : 'A decision is recorded once for each version.')}</p>
+        {p.state === 'changes_requested' ? <p className="text-sm">The draft is back in Studio with your note. It returns to the queue when it is marked ready again.</p> : null}
         {p.state === 'approved' || p.state === 'paused' ? <p className="flex items-start gap-2 text-sm"><Lock className="mt-0.5 size-4 shrink-0" aria-hidden />Any later edit makes a new version. It comes back for a new decision, and this approval stops counting.</p> : null}
         {withdrawable && hash ? (
           <div className="grid gap-3 border-t border-line pt-4">
@@ -194,7 +254,7 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
   return (
     <aside aria-label="Decision" className="panel grid gap-5 p-5 lg:sticky lg:top-6">
       <div className="grid gap-2">
-        <h2 className="text-lg font-semibold">{first ? 'Your decision' : p.state === 'rejected' ? 'You rejected this version' : 'This approval no longer counts'}</h2>
+        <h2 id="decision-h" className="text-lg font-semibold">{first ? 'Your decision' : p.state === 'rejected' ? 'You rejected this version' : 'This approval no longer counts'}</h2>
         {!first ? <p className="text-sm break-words text-muted">{p.stateReason ?? (p.state === 'rejected' ? 'You can still approve this same version.' : null)}</p> : null}
         {!first ? <p className="text-sm">The same version can be approved again. Every check runs again, on what is shown here.</p> : null}
         <p>You are approving <strong className="font-semibold">version {d.version}</strong>, exactly as shown. <span className="text-muted">Fingerprint <code className="font-mono text-xs">{hash.slice(0, 10)}</code></span></p>
@@ -205,6 +265,7 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
         <RiskTag risk={d.risk} />
         {d.riskReasons.length ? <ul aria-label="Why this risk" className="list-disc pl-5 text-sm break-words">{d.riskReasons.map((r) => <li key={r}>{r}</li>)}</ul> : null}
       </div>
+      <DestinationFields brandId={brandId} platform={d.channel} u={where} />
       {d.noteRequired ? (
         <div className="field">
           <label className="label" htmlFor="note">Review note (required, at least {NOTE_MIN} characters)</label>
@@ -215,8 +276,8 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
         </div>
       ) : null}
       <div className="grid gap-2">
-        <button type="button" className="btn btn-primary h-11 text-base" disabled={!d.canApprove || !noteOk || act.isPending}
-          onClick={() => send({ to: 'approve', body: { payloadHash: hash, ...(d.noteRequired ? { reviewNote: note.trim() } : {}) } })}>
+        <button type="button" className="btn btn-primary h-11 text-base" disabled={!d.canApprove || !noteOk || !where.dest || act.isPending}
+          onClick={() => where.dest && send({ to: 'approve', body: { payloadHash: hash, ...where.dest, ...(d.noteRequired ? { reviewNote: note.trim() } : {}) } })}>
           {label}
         </button>
         {!d.canApprove && d.cannotApproveReason ? <p className="text-sm break-words text-danger">{d.cannotApproveReason}</p> : null}
@@ -225,6 +286,22 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
       </div>
       {first ? (
         <div className="grid gap-3 border-t border-line pt-4">
+          {asking ? (
+            <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (changes.trim()) send({ to: 'request-changes', body: { payloadHash: hash, note: changes.trim() } }); }}>
+              <div className="field">
+                <label className="label" htmlFor="changes">What should change? (required)</label>
+                <textarea id="changes" className="input h-auto min-h-20 py-2" maxLength={1000} value={changes} onChange={(e) => setChanges(e.target.value)} autoFocus />
+                <p className="hint">The draft goes back to Studio with your note. This is not a rejection.</p>
+              </div>
+              <div className="flex gap-2">
+                <button type="submit" className="btn btn-secondary" disabled={!d.canRequestChanges || !changes.trim() || act.isPending}>Send back with note</button>
+                <button type="button" className="btn btn-quiet" onClick={() => setAsking(false)}>Cancel</button>
+              </div>
+              {!d.canRequestChanges && d.cannotRequestChangesReason ? <p className="text-sm text-danger">{d.cannotRequestChangesReason}</p> : null}
+            </form>
+          ) : (
+            <button type="button" className="btn btn-secondary justify-self-start" onClick={() => { setAsking(true); setRejecting(false); }}>Request changes…</button>
+          )}
           {rejecting ? (
             <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) send({ to: 'reject', body: { payloadHash: hash, reason: reason.trim() } }); }}>
               <div className="field">
@@ -238,7 +315,7 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
               {!d.canReject && d.cannotRejectReason ? <p className="text-sm text-danger">{d.cannotRejectReason}</p> : null}
             </form>
           ) : (
-            <button type="button" className="btn btn-quiet justify-self-start text-muted" onClick={() => setRejecting(true)}>Reject this version…</button>
+            <button type="button" className="btn btn-quiet justify-self-start text-muted" onClick={() => { setRejecting(true); setAsking(false); }}>Reject this version…</button>
           )}
         </div>
       ) : null}
@@ -254,8 +331,9 @@ function History({ decisions }: { decisions: Preview['history'] }) {
         <ol className="panel divide-y divide-line">
           {decisions.map((h) => (
             <li key={h.id} className="grid gap-1 px-4 py-3">
-              <p className="font-medium"><span className={h.decision === 'approved' ? 'text-success' : 'text-ink'}>{cap(h.decision)}</span> version {h.version} by {h.decidedBy}<span className="font-normal text-muted"> · <Time iso={h.decidedAt} year /></span></p>
-              {h.reason ? <p className="text-sm break-words">Reason: {h.reason}</p> : null}
+              <p className="font-medium"><span className={h.decision === 'approved' ? 'text-success' : 'text-ink'}>{DECISION_LABEL[h.decision]}</span> version {h.version} by {h.decidedBy}<span className="font-normal text-muted"> · <Time iso={h.decidedAt} year /></span></p>
+              {h.reason ? <p className="text-sm break-words">{h.decision === 'changes_requested' ? 'Note' : 'Reason'}: {h.reason}</p> : null}
+              {h.scheduledAt ? <p className="text-sm text-muted">For one account and the exact time <Time iso={h.scheduledAt} year /></p> : null}
               {h.reviewNote ? <p className="text-sm break-words">Review note: {h.reviewNote}</p> : null}
               <p className="text-sm text-muted">{cap(h.risk)} risk{h.expiresAt ? <> · valid until <Time iso={h.expiresAt} year /></> : null}{h.bulkId ? ' · approved in bulk' : ''}</p>
             </li>
