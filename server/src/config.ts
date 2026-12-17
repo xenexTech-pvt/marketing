@@ -12,6 +12,8 @@ const schema = z.object({
   AI_MODEL: z.string().default('anthropic:claude-opus-5-5'),
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
+  DEEPSEEK_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
   // The image model behind Studio's "Generate pictures" (src/ai/registry.ts). Unset, picture generation is off (503).
   IMAGE_MODEL: z.string().optional(),
   // Web and Maps search for competitor discovery (src/search). Without a key, Find competitors answers 503.
@@ -50,6 +52,8 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   if (c.AI_MODEL === 'mock') unsafe.push('AI_MODEL');
   if (c.SEARCH_PROVIDER === 'mock') unsafe.push('SEARCH_PROVIDER');
   if (c.AI_MODEL.startsWith('anthropic:') && !c.ANTHROPIC_API_KEY) unsafe.push('ANTHROPIC_API_KEY');
+  if (c.AI_MODEL.startsWith('deepseek:') && !c.DEEPSEEK_API_KEY) unsafe.push('DEEPSEEK_API_KEY');
+  if (c.IMAGE_MODEL?.startsWith('openai:') && !c.OPENAI_API_KEY) unsafe.push('OPENAI_API_KEY');
   if (c.IMAGE_MODEL?.startsWith('mock')) unsafe.push('IMAGE_MODEL');
   if ((c.AI_MODEL.startsWith('openrouter:') || c.IMAGE_MODEL?.startsWith('openrouter:')) && !c.OPENROUTER_API_KEY) unsafe.push('OPENROUTER_API_KEY');
   const meta = ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID', 'PUBLIC_URL', 'SECRETS_KEY'] as const;
