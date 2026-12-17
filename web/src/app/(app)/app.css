@@ -11,6 +11,8 @@
 @source "../../components/approve";
 @source "../../components/publish";
 @source "../../components/home";
+@source "../../components/costs";
+@source "../../components/audit";
 
 @theme inline {
   --font-sans: var(--font-geist), var(--font-devanagari), system-ui, sans-serif;

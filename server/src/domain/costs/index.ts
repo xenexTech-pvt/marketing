@@ -82,7 +82,7 @@ export async function recordCost(tx: Tx, c: CostRecord): Promise<Money> {
   return { usd: format(usd12, 12, 4), npr: format(npr14, 14, 2) };
 }
 
-/** This month's (UTC) AI spend of one brand: the total, the tenant's cap and what is left, and one row per run. */
+/** This month's (UTC) AI spend of one brand: the total, the tenant's cap and what is left, the failed calls' cost, one row per model, per day and per run. */
 export async function brandCosts(tx: Tx, brandId: string) {
   const { rows } = await tx.execute<{
     run_type: string; run_id: string; calls: number; failed: number; input: number; output: number;
@@ -97,11 +97,39 @@ export async function brandCosts(tx: Tx, brandId: string) {
     order by max(created_at) desc`);
   const sum = (key: 'usd' | 'npr', scale: number, places: number) =>
     format(rows.reduce((t, r) => t + units(r[key], scale), 0n), scale, places);
+  const { rows: modelRows } = await tx.execute<{
+    provider: string; model: string; calls: number; failed: number; input: number; output: number;
+    usd: string; npr: string;
+  }>(sql`
+    select provider, model, count(*)::int as calls, (count(*) filter (where not ok))::int as failed,
+      sum(input_tokens)::int as input, sum(output_tokens)::int as output,
+      round(sum(cost_usd), 4)::text as usd, sum(cost_npr)::text as npr
+    from cost_events
+    where brand_id = ${brandId} and created_at >= date_trunc('month', now(), 'UTC')
+    group by provider, model
+    order by sum(cost_npr) desc, model`);
+  const { rows: dayRows } = await tx.execute<{ day: string; calls: number; usd: string; npr: string }>(sql`
+    select to_char(created_at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*)::int as calls,
+      round(sum(cost_usd), 4)::text as usd, sum(cost_npr)::text as npr
+    from cost_events
+    where brand_id = ${brandId} and created_at >= date_trunc('month', now(), 'UTC')
+    group by 1
+    order by 1`);
+  const { rows: failedRows } = await tx.execute<{ usd: string; npr: string }>(sql`
+    select coalesce(round(sum(cost_usd), 4), 0)::text as usd, coalesce(sum(cost_npr), 0)::text as npr
+    from cost_events
+    where brand_id = ${brandId} and not ok and created_at >= date_trunc('month', now(), 'UTC')`);
   return {
     month: new Date().toISOString().slice(0, 7),
     total: { usd: sum('usd', 4, 4), npr: sum('npr', 2, 2) },
     cap: nprMoney(config.AI_MONTHLY_CAP_NPR),
     remaining: await remainingMonthlyCap(tx),
+    failed: { usd: format(units(failedRows[0]!.usd, 4), 4, 4), npr: format(units(failedRows[0]!.npr, 2), 2, 2) },
+    models: modelRows.map((r) => ({
+      provider: r.provider, model: r.model, calls: r.calls, failedCalls: r.failed,
+      inputTokens: r.input, outputTokens: r.output, cost: { usd: r.usd, npr: r.npr },
+    })),
+    daily: dayRows.map((r) => ({ date: r.day, calls: r.calls, cost: { usd: r.usd, npr: r.npr } })),
     runs: rows.map((r) => ({
       runType: r.run_type, runId: r.run_id, calls: r.calls, failedCalls: r.failed,
       inputTokens: r.input, outputTokens: r.output, cost: { usd: r.usd, npr: r.npr },

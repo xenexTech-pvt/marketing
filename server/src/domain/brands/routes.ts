@@ -1,13 +1,13 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
-  AuditEvent, Brand, BrandCreate, BrandUpdate, Competitor, CompetitorCreate, CompetitorUpdate, Costs, SourceOut,
+  AuditChain, AuditEvent, AuditQuery, Brand, BrandCreate, BrandUpdate, Competitor, CompetitorCreate, CompetitorUpdate, Costs, SourceOut,
   UploadCreate, UploadCreated,
 } from '../../contracts/brands.ts';
 import { withBrand, withTenant } from '../../db/tenant.ts';
 import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { createRouter, errorResponse, json } from '../../http/router.ts';
 import { presignDownload } from '../../storage/index.ts';
-import { listAudit } from '../audit/index.ts';
+import { listAudit, verifyBrandChain } from '../audit/index.ts';
 import { brandCosts } from '../costs/index.ts';
 import { completeUpload, createUpload, getSource, listSources, type Source } from '../sources/index.ts';
 import {
@@ -175,12 +175,23 @@ export const routes = createRouter()
   )
   .openapi(
     createRoute({
-      method: 'get', path: '/brands/{brandId}/audit', tags: ['audit'], request: { params: BrandParams },
+      method: 'get', path: '/brands/{brandId}/audit', tags: ['audit'], request: { params: BrandParams, query: AuditQuery },
       responses: { 200: json(z.array(AuditEvent)), 404: errorResponse },
     }),
     async (c) => {
       const { brandId } = c.req.valid('param');
-      const events = await withBrand(brandId, (tx) => listAudit(tx, brandId));
+      const { limit, ...filter } = c.req.valid('query');
+      const events = await withBrand(brandId, (tx) => listAudit(tx, brandId, limit, filter));
       return c.json(events.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: '/brands/{brandId}/audit/verify', tags: ['audit'], request: { params: BrandParams },
+      responses: { 200: json(AuditChain), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => verifyBrandChain(tx, brandId)), 200);
     },
   );

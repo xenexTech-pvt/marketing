@@ -17,6 +17,8 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
 | Publish | `publish` | 2 / 5 | `publish/` (calendar, channels, jobs, settings) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
+| Cost and usage (S25) | `costs` (`brandCosts`) | in the base row | `costs/`: month spent, projected, left of the shared cap, failed calls, daily spend, by task, model and run, cap thresholds, CSV report | `costs.stub.spec.ts` |
+| Audit (S26) | `audit` (`listAudit` filters, `verifyBrandChain`) | in the base row | `audit/`: the log with filters (who, what, decision, UTC dates), a check of the brand's whole hash chain, CSV export | `audit.stub.spec.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
 
@@ -63,6 +65,20 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Publish | Platform analytics | They come with real connectors and Results |
 | Publish | Evergreen recycling | Needs performance data |
 | Publish | Reddit, Pinterest | Plan does not offer them |
+
+### Cost and Audit screens: what the designs show that is not built
+
+| Design element | State |
+|---|---|
+| Estimated against actual cost, "anomaly" notes | The estimate is only held while a call is reserved, then overwritten by the actual. Nothing stores it. The screen shows a straight-line projection of the month instead, labelled as one |
+| Cost by role, by campaign, cost per approved asset | `cost_events` has a run type and run ID, no role or campaign. "By task" groups runs by run type |
+| Editing the cap, "Request override" | The cap is `AI_MONTHLY_CAP_NPR`, one figure for the tenant. The screen shows it and says when it is reached |
+| "No access" state on both screens | Needs login and roles (section 3) |
+| Cancel on the loading state, correlation ID and last-good-data on the error state | The API sends no correlation ID and the screen keeps no earlier copy beyond what React Query holds; a failed refresh shows the stale notice |
+| Audit "policy decision" column | Shown as the event's result (Allowed, Denied, Failed) and its reason. Rules such as "bound to v3" are not recorded as a decision |
+| Public action trace, security and incidents panels, incident banner | No incident or login-failure data exists. The approval a post was sent under is on the job page in Publish |
+| Audit export for a date range from the server | The export is the events the screen holds (up to 1,000 for the filter shown). Rows beginning with `=`, `+`, `-` or `@` are written with a leading quote |
+| Chain check | Covers the brand's own chain. Tenant-level events about the brand (creation, denials) are a separate chain and are listed but not checked |
 
 ## 3. Not built at all
 
