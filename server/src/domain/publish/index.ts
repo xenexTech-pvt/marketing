@@ -1,6 +1,6 @@
 // Module 6, Publish.
 export { routes } from './routes.ts';
-export { getSettings, setSettings, type PublishSettings } from './settings.ts';
+export { getSettings, setPaused, setSettings, type PublishSettings } from './settings.ts';
 export { createChannel, getChannel, listChannels, updateChannel, type Channel } from './channels.ts';
 export { cancelJob, rescheduleJob, scheduleJob } from './schedule.ts';
 export { confirmManual, resolveUnknown, retryJob } from './manual.ts';

@@ -82,6 +82,7 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/jobs/:id/confirm-manual': { url: 'https://x.com/1' },
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
+  'POST /api/brands/:brandId/publish/pause': { paused: true },
   'POST /api/brands/:brandId/publish/meta/connect': {},
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };

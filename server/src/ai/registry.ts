@@ -11,6 +11,10 @@ const models: Record<string, ModelEntry> = {
   // It thinks first: a 10-keyword answer of 48 tokens took 827 of thinking, and a cap of 512 was spent before any answer.
   'openrouter:nvidia/nemotron-3.5-super-vl:free': { provider: 'openrouter', modelId: 'nvidia/nemotron-3.5-super-vl:free', inUsdPerM: '0', outUsdPerM: '0', thinkingTokens: 8192 },
   'openrouter:anthropic/claude-opus-5.5': { provider: 'openrouter', modelId: 'anthropic/claude-opus-5.5', inUsdPerM: '4', outUsdPerM: '20' },
+  // DeepSeek's own API, with DEEPSEEK_API_KEY. `deepseek-chat` answers without a reasoning step, so it needs no thinkingTokens.
+  // The price is the list price found on 2026-12-17 (USD 0.14 in, 0.28 out per million, cache miss) and sources disagreed
+  // about peak-hour rates: set it from the account's pricing page before the first paid run.
+  'deepseek:deepseek-chat': { provider: 'deepseek', modelId: 'deepseek-chat', inUsdPerM: '0.14', outUsdPerM: '0.28' },
   // AI_MODEL=mock: answers from ai/mock.ts, priced like the default model so budget checks behave the same.
   mock: { provider: 'mock', modelId: 'mock', inUsdPerM: '4', outUsdPerM: '20' },
   // One input "token" is one query: USD 1 per 1,000 queries. Set each endpoint from the account's actual rate (a Maps query may cost more credits).
@@ -21,6 +25,9 @@ const models: Record<string, ModelEntry> = {
   // Image models, priced as one input "token" per picture: USD 0.03 a picture is 30000 per million. Keyed `image:<IMAGE_MODEL>`.
   // qwen/qwen-image-3 was USD 0.03 a picture at 1K or 2K on OpenRouter on 2026-12-13; check it against the model's page before changing.
   'image:openrouter:qwen/qwen-image-3': { provider: 'openrouter', modelId: 'qwen/qwen-image-3', inUsdPerM: '30000', outUsdPerM: '0' },
+  // gpt-image-1 at medium quality, 1024x1024, was USD 0.042 on OpenAI's model page on 2026-12-17 (larger sizes cost more: check
+  // the page). OpenAI may retire this model: confirm it is current before the first paid run.
+  'image:openai:gpt-image-1': { provider: 'openai', modelId: 'gpt-image-1', inUsdPerM: '42000', outUsdPerM: '0' },
   'image:mock': { provider: 'mock', modelId: 'image', inUsdPerM: '30000', outUsdPerM: '0' },
   'image:mock-single': { provider: 'mock', modelId: 'image-single', inUsdPerM: '30000', outUsdPerM: '0' },
 };
@@ -30,7 +37,7 @@ const models: Record<string, ModelEntry> = {
  * after reading the model's terms, and set `commercialUse` only when those terms allow it. `costKey` prices its calls.
  */
 export type ImageModelEntry = {
-  provider: 'openrouter' | 'mock'; modelId: string; maxPerCall: number; resolution?: string; licence: string; commercialUse?: boolean; costKey: string;
+  provider: 'openrouter' | 'openai' | 'mock'; modelId: string; maxPerCall: number; resolution?: string; quality?: string; licence: string; commercialUse?: boolean; costKey: string;
 };
 
 const imageModels: Record<string, Omit<ImageModelEntry, 'costKey'>> = {
@@ -39,6 +46,11 @@ const imageModels: Record<string, Omit<ImageModelEntry, 'costKey'>> = {
   'openrouter:qwen/qwen-image-3': {
     provider: 'openrouter', modelId: 'qwen/qwen-image-3', maxPerCall: 6, resolution: '2K',
     licence: "AI-generated with Qwen Image 3 (Alibaba Cloud) through OpenRouter; the rights in it follow the model provider's terms",
+  },
+  // OpenAI's terms for outputs were not read when this entry was added, so commercialUse is not claimed. Read them before the pilot relies on it.
+  'openai:gpt-image-1': {
+    provider: 'openai', modelId: 'gpt-image-1', maxPerCall: 4, quality: 'medium',
+    licence: "AI-generated with OpenAI gpt-image-1; the rights in it follow OpenAI's terms",
   },
   mock: { provider: 'mock', modelId: 'image', maxPerCall: 4, licence: 'Test picture', commercialUse: true },
   'mock-single': { provider: 'mock', modelId: 'image-single', maxPerCall: 1, licence: 'Test picture', commercialUse: true },

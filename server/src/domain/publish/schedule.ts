@@ -1,6 +1,7 @@
 // Scheduling a draft to a channel. Times are stored and compared in UTC; the brand's timezone is used
 // only to check the publishing window and to describe a time.
 import { randomUUID } from 'node:crypto';
+import { and, asc, eq, gt, lt, ne, notInArray } from 'drizzle-orm';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import { publishJobs } from '../../db/schema/publish.ts';
 import type { Tx } from '../../db/tenant.ts';
@@ -69,10 +70,13 @@ export function parseAt(s: string, timezone: string): Date {
   return at;
 }
 
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
 /** Refuses a time in the past or outside the publishing window in the brand's timezone. */
 function checkWindow(at: Date, timezone: string, s: PublishSettings, now: Date): void {
   if (at.getTime() < now.getTime()) throw new ValidationError(`${describeAt(at, timezone)} is in the past`);
   const local = new Date(at.getTime() + offsetAt(timezone, at)! * 60_000);
+  if (s.quietDays.includes(local.getUTCDay())) throw new ValidationError(`${describeAt(at, timezone)} is on a quiet day (${WEEKDAYS[local.getUTCDay()]}): pick another day, or change the quiet days in the publish settings`);
   const minute = local.getUTCHours() * 60 + local.getUTCMinutes();
   if (minute < s.windowStart * 60 || minute >= s.windowEnd * 60)
     throw new ValidationError(`${describeAt(at, timezone)} is outside the publishing hours, ${s.windowStart}:00 to ${s.windowEnd}:00`);
@@ -92,10 +96,33 @@ export function nextWindowStart(at: Date, timezone: string, s: PublishSettings):
   return new Date(wall - offsetAt(timezone, new Date(guess))! * 60_000);
 }
 
+/**
+ * Refuses a time closer than the spacing rule to another post of the brand on any channel. The same draft on several channels
+ * may go out together, and cancelled, failed and blocked jobs do not count.
+ */
+async function checkSpacing(tx: Tx, brandId: string, draftId: string, at: Date, timezone: string, s: PublishSettings, exceptJobId?: string): Promise<void> {
+  if (s.minSpacingMinutes === 0) return;
+  const gap = s.minSpacingMinutes * 60_000;
+  const near = await tx
+    .select({ id: publishJobs.id, scheduledAt: publishJobs.scheduledAt })
+    .from(publishJobs)
+    .where(and(
+      eq(publishJobs.brandId, brandId),
+      ne(publishJobs.draftId, draftId),
+      notInArray(publishJobs.state, ['cancelled', 'failed', 'blocked']),
+      gt(publishJobs.scheduledAt, new Date(at.getTime() - gap)),
+      lt(publishJobs.scheduledAt, new Date(at.getTime() + gap)),
+      ...(exceptJobId ? [ne(publishJobs.id, exceptJobId)] : []),
+    ))
+    .orderBy(asc(publishJobs.scheduledAt))
+    .limit(1);
+  if (near[0]) throw new ConflictError(`${describeAt(at, timezone)} is within ${s.minSpacingMinutes} minutes of another post at ${describeAt(near[0].scheduledAt, timezone)}: move one, or lower the spacing in the publish settings`);
+}
+
 type Checked = { at: Date; channel: Channel; draft: DraftForPublish; approval: GateApproval; settings: PublishSettings };
 
 /** Every check scheduling makes, in the order an owner would want to hear them. */
-async function check(tx: Tx, brandId: string, i: { draftId: string; channelId: string; scheduledAt: string }, facts: ApprovedFact[], r: Reads): Promise<Checked> {
+async function check(tx: Tx, brandId: string, i: { draftId: string; channelId: string; scheduledAt: string; exceptJobId?: string }, facts: ApprovedFact[], r: Reads): Promise<Checked> {
   const [brand, settings] = [await getBrand(tx, brandId), await getSettings(tx, brandId)];
   const at = parseAt(i.scheduledAt, brand.timezone);
   checkWindow(at, brand.timezone, settings, new Date());
@@ -109,6 +136,7 @@ async function check(tx: Tx, brandId: string, i: { draftId: string; channelId: s
   if (channel.status !== 'connected') throw new ConflictError(`The channel is ${channel.status === 'disabled' ? 'disabled' : 'waiting to be reconnected'}`);
   const fit = fits({ draft, captionLength: captionLength(draft), platform: channel.platform });
   if (!fit.ok) throw new ConflictError(fit.reason);
+  await checkSpacing(tx, brandId, draft.id, at, brand.timezone, settings, i.exceptJobId);
   return { at, channel, draft, approval, settings };
 }
 
@@ -143,7 +171,7 @@ export async function rescheduleJob(tx: Tx, brandId: string, jobId: string, sche
   const allowed = nextState(job, { type: 'reschedule', at: new Date() }, 1);
   if (allowed.refused) throw new ConflictError(allowed.refused);
   const r = rr ?? (await reads());
-  const c = await check(tx, brandId, { draftId: job.draftId, channelId: job.channelId, scheduledAt }, await approvedFacts(tx, brandId), r).catch((e) => {
+  const c = await check(tx, brandId, { draftId: job.draftId, channelId: job.channelId, scheduledAt, exceptJobId: job.id }, await approvedFacts(tx, brandId), r).catch((e) => {
     // A removed channel is the job's problem, not a 404 of the job.
     if (e instanceof NotFoundError && e.objectType === 'channel') throw new ConflictError('The channel was removed: cancel this job');
     if (e instanceof NotFoundError && e.objectType === 'draft') throw new ConflictError('The draft no longer exists: cancel this job');

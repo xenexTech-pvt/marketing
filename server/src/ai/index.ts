@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createAnthropic } from '@ai-sdk/anthropic';
+import { createDeepSeek } from '@ai-sdk/deepseek';
 import { APICallError, generateText, RetryError, type LanguageModel, type ModelMessage } from 'ai';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -29,6 +30,7 @@ function languageModel(): LanguageModel {
   const m = modelEntry(config.AI_MODEL);
   if (m.provider === 'anthropic') return createAnthropic({ apiKey: config.ANTHROPIC_API_KEY })(m.modelId);
   if (m.provider === 'openrouter') return createAnthropic({ baseURL: 'https://openrouter.ai/api/v1', apiKey: config.OPENROUTER_API_KEY })(m.modelId);
+  if (m.provider === 'deepseek') return createDeepSeek({ apiKey: config.DEEPSEEK_API_KEY })(m.modelId);
   throw new Error(`No provider for ${config.AI_MODEL}`);
 }
 

@@ -17,6 +17,7 @@ import { getJob } from './jobs.ts';
 import { testReads, type DraftForPublish } from './reads.ts';
 import { scheduleJob } from './schedule.ts';
 import { dueJobs, reconcileJob, sendJob, sweepStalled } from './send.ts';
+import { setPaused } from './settings.ts';
 
 let t: TestDb;
 let stop: () => Promise<void>;
@@ -187,6 +188,20 @@ describe('sending a job', () => {
     expect(await send(brand, job.id, 2)).toMatchObject({ state: 'scheduled' }); // not due yet: not claimed
     expect(mock.calls).toHaveLength(1);
     expect(await send(brand, job.id, 3)).toMatchObject({ state: 'published', attempts: 2 });
+  });
+
+  it('Pause all: a paused brand\'s due job is not listed or claimed, and goes out after resume', async () => {
+    const { brand, job } = await setup();
+    const listed = async () => (await dueJobs(min(1))).some((d) => d.jobId === job.id);
+    expect(await listed()).toBe(true);
+    await withBrand(brand, (tx) => setPaused(tx, brand, true));
+    expect(await listed()).toBe(false);
+    // A send that was already listed before the pause finds nothing to claim.
+    expect(await send(brand, job.id, 1)).toMatchObject({ state: 'scheduled', attempts: 0 });
+    expect(mock.calls).toHaveLength(0);
+    await withBrand(brand, (tx) => setPaused(tx, brand, false));
+    expect(await listed()).toBe(true);
+    expect(await send(brand, job.id, 2)).toMatchObject({ state: 'published' });
   });
 
   it('a server error is retried with a growing delay, then fails retryable at the attempt limit', async () => {

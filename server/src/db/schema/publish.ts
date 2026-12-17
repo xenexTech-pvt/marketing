@@ -77,6 +77,12 @@ export const publishSettings = pgTable(
     windowStart: integer('window_start').notNull().default(7),
     windowEnd: integer('window_end').notNull().default(21),
     maxAttempts: integer('max_attempts').notNull().default(3),
+    // No two posts of the brand within this many minutes of each other, on any channel; 0 turns the rule off.
+    minSpacingMinutes: integer('min_spacing_minutes').notNull().default(60),
+    // Weekdays (0 Sunday to 6 Saturday, in the brand's timezone) when nothing may be scheduled.
+    quietDays: integer('quiet_days').array().notNull().default(sql`'{}'::integer[]`),
+    // Pause all: nothing is sent while true. Scheduling still works.
+    paused: boolean('paused').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('publish_settings_brand').on(t.brandId), ...brandPolicies('publish_settings')],

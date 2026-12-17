@@ -9,6 +9,7 @@ import { BudgetError, HttpError } from '../http/errors.ts';
 import { AiError } from './errors.ts';
 import type { Ratio } from '../render/index.ts';
 import { mockImages } from './images-mock.ts';
+import { openaiImages } from './openai-images.ts';
 import { openrouterImages, type GeneratedImage } from './openrouter-images.ts';
 import { imageModelEntry, type ImageModelEntry } from './registry.ts';
 
@@ -21,11 +22,12 @@ export class ImagesUnavailable extends HttpError {
   }
 }
 
-/** The image model in use. Throws ImagesUnavailable (503) when none is set, or an OpenRouter model has no key. */
+/** The image model in use. Throws ImagesUnavailable (503) when none is set, or its provider has no key. */
 export function imagesReady(): ImageModelEntry {
   if (!config.IMAGE_MODEL) throw new ImagesUnavailable();
   const entry = imageModelEntry(config.IMAGE_MODEL);
   if (entry.provider === 'openrouter' && !config.OPENROUTER_API_KEY) throw new ImagesUnavailable();
+  if (entry.provider === 'openai' && !config.OPENAI_API_KEY) throw new ImagesUnavailable();
   return entry;
 }
 
@@ -72,6 +74,8 @@ export async function generateImages(o: {
       got =
         entry.provider === 'mock'
           ? await mockImages.run(o.prompt, o.aspectRatio, n)
+          : entry.provider === 'openai'
+          ? await openaiImages({ apiKey: config.OPENAI_API_KEY!, modelId: entry.modelId, prompt: o.prompt, aspectRatio: o.aspectRatio, count: n, ...(entry.quality ? { quality: entry.quality } : {}) })
           : await openrouterImages({ apiKey: config.OPENROUTER_API_KEY!, modelId: entry.modelId, prompt: o.prompt, aspectRatio: o.aspectRatio, count: n, ...(entry.resolution ? { resolution: entry.resolution } : {}) });
     } catch (e) {
       // shortcut: a call that timed out or lost its connection may still have been charged by the provider, and is

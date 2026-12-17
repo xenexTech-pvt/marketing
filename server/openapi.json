@@ -7451,12 +7451,34 @@
             "minimum": 1,
             "maximum": 5,
             "description": "Sends tried on server errors and rate limits before the job fails."
+          },
+          "minSpacingMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720,
+            "description": "Minutes kept between any two posts of the brand, on any channel. 0 turns the rule off. A post closer than this to another is refused (409)."
+          },
+          "quietDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "description": "Weekdays, 0 Sunday to 6 Saturday in the brand's timezone, when nothing may be scheduled (400). Not all seven."
+          },
+          "paused": {
+            "type": "boolean",
+            "description": "Pause all: nothing is sent while true. Scheduling still works. Set by POST /publish/pause, not by PUT /publish/settings."
           }
         },
         "required": [
           "windowStart",
           "windowEnd",
-          "maxAttempts"
+          "maxAttempts",
+          "minSpacingMinutes",
+          "quietDays",
+          "paused"
         ],
         "description": "A post may be scheduled from windowStart:00 up to, not including, windowEnd:00 in the brand's timezone. windowStart is before windowEnd."
       },
@@ -7835,6 +7857,59 @@
           "posted"
         ],
         "description": "posted true: published with this link. posted false: sent again now, with the same idempotency key so the platform cannot post it twice."
+      },
+      "PublishSettingsInput": {
+        "type": "object",
+        "properties": {
+          "windowStart": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "windowEnd": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Sends tried on server errors and rate limits before the job fails."
+          },
+          "minSpacingMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 720,
+            "description": "Minutes kept between any two posts of the brand, on any channel. 0 turns the rule off. A post closer than this to another is refused (409)."
+          },
+          "quietDays": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            },
+            "description": "Weekdays, 0 Sunday to 6 Saturday in the brand's timezone, when nothing may be scheduled (400). Not all seven."
+          }
+        },
+        "required": [
+          "windowStart",
+          "windowEnd",
+          "maxAttempts"
+        ],
+        "description": "A field left out keeps its value."
+      },
+      "PublishPause": {
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ]
       },
       "PublishMetaConnect": {
         "type": "object",
@@ -16185,7 +16260,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PublishSettings"
+                "$ref": "#/components/schemas/PublishSettingsInput"
               }
             }
           }
@@ -16207,6 +16282,56 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/pause": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishPause"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings, with paused as set",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishSettings"
                 }
               }
             }

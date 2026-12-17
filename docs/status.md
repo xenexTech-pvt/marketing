@@ -15,7 +15,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Plan | `plan` | 2 / 5 | `plan/` (calendar, campaigns, settings) | `plan.spec.ts`, `plan.stub.spec.ts` |
 | Studio | `studio`, `render/` | 3 / 5, plus 1 render test | `studio/` (dashboard, draft editor, slide pictures) | `studio.spec.ts`, `studio.stub.spec.ts` |
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
-| Publish | `publish` | 2 / 5 | `publish/` (calendar, channels, jobs, settings) | `publish.spec.ts`, `publish.stub.spec.ts` |
+| Publish | `publish` | 2 / 5 | `publish/` (week and month calendar, channels, jobs, settings with spacing and quiet days, Pause all) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
@@ -63,6 +63,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Publish | Platform analytics | They come with real connectors and Results |
 | Publish | Evergreen recycling | Needs performance data |
 | Publish | Reddit, Pinterest | Plan does not offer them |
+| Publish | Add a slot (a draft slot made by hand), and keeping two posts closer than the spacing with a reason | The calendar shows approved drafts only; a post too close to another is refused, and the owner lowers the spacing or moves one |
 
 ## 3. Not built at all
 
@@ -75,6 +76,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Inbox | No code |
 | A live run on the production model | `ai/registry.ts` lists `anthropic:claude-opus-5-5` and two models through OpenRouter's Anthropic-compatible endpoint. Only the free OpenRouter model has been run live (section 1); the Anthropic key path has never been called. `vitest.config.ts` and the e2e server force `AI_MODEL=mock`, so no test makes a paid call |
 | A live picture from an image model | `ai/openrouter-images.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `IMAGE_MODEL=mock`. No picture has been made through OpenRouter. The price of `openrouter:qwen/qwen-image-3` in `ai/registry.ts` (USD 0.03 a picture) was read from OpenRouter on 2026-12-13, and whether the answer's `usage.cost` is in USD is unverified. OpenRouter leaves the rights in an output to each model's own terms; Alibaba Cloud's terms for this model have not been read, so a picked picture's licence line does not claim commercial use. Read them before the pilot posts one |
+| DeepSeek and OpenAI image providers | `ai/index.ts` (DeepSeek, through `@ai-sdk/deepseek`) and `ai/openai-images.ts` are written but have never been called with a real key; the image call is tested against a stubbed `fetch` only. Prices in `ai/registry.ts` (USD 0.14 / 0.28 per million for `deepseek-chat`, USD 0.042 a medium `gpt-image-1` picture) were read from search results on 2026-12-17 and sources disagreed on DeepSeek's peak-hour rates. OpenAI picks only three sizes, so 4:5 and 9:16 ask for 1024x1536 and the renderer crops. The output rights of both providers' terms have not been read, so a picked picture's licence line does not claim commercial use. Nepali quality from `deepseek-chat` is untested |
 | A Serper key and a live search | `search/serper.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `SEARCH_PROVIDER=mock`. No query has been sent to Serper, and the two prices in `ai/registry.ts` (`serper:web`, `serper:places`, each USD 1 per 1,000 queries) are placeholders until they are set from the account's rates |
 
 ## 4. Before the server is exposed to the internet or to a second tenant
@@ -113,6 +115,7 @@ Limits the live run of 2026-11-30 found, which no check enforces:
 | Hashtags (`studio/generate.ts`, rule 11) | Only the prompt forbids a claim in a hashtag. The free model still wrote `#CollateralFree` with no fact behind it; numbers in hashtags are checked, words are not. The approver has to read them |
 | The brand's name and the quality of Nepali (`studio/generate.ts`, rules 7 and 10) | Prompt rules only. The free model wrote weak Nepali (non-words, mixed forms) and once spelt the name in Devanagari; neither is checked |
 | `prohibited_word` (`studio/checks.ts`) | It fires only when the copy repeats a prohibited claim word for word. The brand book now writes prohibited claims as whole sentences, so the check rarely fires; the claims still reach the model as voice rules |
+| Pause all (`publish_settings.paused`) | While paused nothing is listed or claimed for sending, but scheduling still works. A post whose time passes while paused goes out on resume unless it is then over 24 hours late (then blocked). The spacing rule counts every job that is not cancelled, failed or blocked, across channels; the same draft on several channels is one post |
 | An approval's life against the planned day | An approval lasts `maxAgeDays` (14 by default). A post planned for a later day cannot be scheduled until it is approved again; the scheduling form says so, and `/publish/schedulable` still lists the draft as fitting |
 | The free model's quota | OpenRouter allows a free model a fixed number of requests a day (50 without credits). A week's plan and its drafts use about 8; the run fails with a plain message when the quota is used up and can be retried after 00:00 UTC |
 | Estimates on a model that thinks | An estimate leaves out `thinkingTokens` (the `shortcut:` in `ai/index.ts`) and the live input was about 45% above the estimate. Both models that have a price have no thinking allowance, and the output cap is most of an estimate, so this matters only once a paid thinking model is added |
@@ -148,6 +151,8 @@ Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=produ
 | `AI_MODEL` | `mock`, or a model in `ai/registry.ts` (default `anthropic:claude-opus-5-5`) | `mock` is refused |
 | `ANTHROPIC_API_KEY` | The provider key | Must set while `AI_MODEL` starts with `anthropic:` |
 | `OPENROUTER_API_KEY` | The key for a model named `openrouter:…` | Must set while `AI_MODEL` or `IMAGE_MODEL` starts with `openrouter:` |
+| `DEEPSEEK_API_KEY` | The key for `AI_MODEL=deepseek:deepseek-chat` | Must set while `AI_MODEL` starts with `deepseek:`. The price in `ai/registry.ts` is a list price read on 2026-12-17; set it from the account first |
+| `OPENAI_API_KEY` | The key for `IMAGE_MODEL=openai:gpt-image-1` | Must set while `IMAGE_MODEL` starts with `openai:` |
 | `IMAGE_MODEL` | The image model behind Studio's "Generate pictures", from `imageModels` in `ai/registry.ts` (`openrouter:qwen/qwen-image-3`, or `mock`) | Optional: unset turns picture generation off (the button says so, the routes answer 503). `mock` is refused. Pictures share `AI_MONTHLY_CAP_NPR` |
 | `SEARCH_PROVIDER` | `serper` or `mock` (default `serper`) | `serper`; `mock` is refused |
 | `SERPER_API_KEY` | Serper.dev key for competitor search | Needed to find competitors; without it starting a search answers 503 (suggesting keywords still works). Before the first live run, set the price of each endpoint in `server/src/ai/registry.ts` (`serper:web`, `serper:places`) from the account's rate: a Maps query may cost more credits than a web query |

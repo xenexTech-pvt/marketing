@@ -1,0 +1,59 @@
+# Roadmap against the product walkthrough canvas
+
+Source: the "AI Marketing OS product walkthrough" design canvas (27 screens, S01 to S27, plus flows G1 to G5). Compared with the build on 2026-12-17 by reading the screens as text; the numbered sticky notes were skimmed, not read in full. `docs/status.md` stays the record of what is built. This file is the order to close the gaps.
+
+Rules for every phase: follow `CLAUDE.md` (brand data inside `withBrand`, model calls through `extract` and `generateImages`, publishing only through `validApproval`, migrations generated). Each new screen needs the mockup's ready, loading, empty, error and (once roles exist) denied states, and a Playwright spec. Mockup screens carry numbered notes: read them with the screen and copy the rules into the module's design doc.
+
+## Phase 1: close the MVP loop
+
+The MVP is Meta live, live models, Results, Learn and a comment inbox (decided 2026-12-13). Items marked (MVP) come from that scope; the rest are mockup gaps that sit inside the same loop.
+
+| Item | Screen | Work |
+|---|---|---|
+| Cost and usage | S25 | Web screen on `GET /brands/{id}/costs`: by run, role, model; estimated vs actual; daily series; cap shown on Today. Cap editable with an audit row |
+| Audit | S26 | Web screen on `GET /brands/{id}/audit`: filters, date range, export, chain verification result |
+| Asset library | S11 | Library screen, upload with rights fields (owner, licence, territory, channels, paid use, term), attach proof, archive. Photo and product assets, not only logo and fonts |
+| Approval binding | S14 | Bind destination account and exact scheduled time into the approval hash. Add Request changes, version compare, expiry chip, link from a voided approval to the new version |
+| Publish controls | S13 | Month view, Pause all, 60-minute spacing and quiet days, Add a slot |
+| Checks | S10, S14 | Check free-text claims against approved facts; alt-text check; voice check |
+| Meta live (MVP) | S24 | Run against a real Meta app; show scopes and expiry; per-connection Test |
+| Live models (MVP) | S23 | First paid runs on DeepSeek and OpenAI (providers added 2026-12-17); confirm prices; Nepali review |
+| Results (MVP) | S20 | Results module: post metrics from Meta, a Results screen, publishing reliability |
+| Learn (MVP) | S20, S08 | Results feed the next plan (fatigue index, what worked); Plan reads Results through its index |
+| Comment inbox (MVP) | S15 | Meta comments and reply drafts; human-only cases for complaints, legal, privacy, crisis; approval before any reply |
+| Research workspace | S07 | Research brief with question and budget cap, findings with confidence, source register, assumptions, turn into campaign brief |
+| Strategy | S08 | Objective and KPI tree, positioning, offer and margin floor, budget, plan approval that sends the plan back to draft when the budget changes |
+
+Done when: one post goes brief, draft, check, approve, publish on a real Meta page, its result comes back, and the next week's plan reads it, all on a live model, with cost and audit visible in the product.
+
+## Phase 2: tighten the screens already built
+
+| Screen | Gap |
+|---|---|
+| S03 Today | KPI strip, readiness score, unresolved external actions card, recent activity, per-item cost and owner |
+| S05 Knowledge | Fact table, Expiring soon and Conflicting filters, "used in" panel, re-verify, mark expired, voice rules and history tabs |
+| S09 Campaign | Assets, Timeline, Audience, Approvals and Results tabs, task graph, cost panel with cap enforcement, pause and resume |
+| S10 Studio | Master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate, brief panel |
+| S02, S04 | Readiness score with gates, onboarding wizard, product and price table, audience segments, standard error and empty states |
+| S06 | Competitor tagging, Changed today, dismiss reason |
+
+## Phase 3: platform
+
+Before the API is exposed or a second tenant exists (`docs/status.md` section 4):
+
+1. Login, users, roles, MFA, tenant from the request (S01, S27). Replace the `operator` actor in audit and approval rows. This unlocks the denied states and separate approvers.
+2. Workflows (S21): one list of runs across modules, pause, resume, emergency pause.
+3. Models (S23): routing and privacy tiers, per-brand choice. AI roles and prompts as data with versions (S22).
+4. Integrations (S24) beyond Meta, secrets vault.
+
+## Phase 4: growth modules
+
+Each needs its own design before code: CRM and leads (S16), Journeys with consent (S17), SEO and GEO (S18), Paid media with spend limits (S19). Analytics (S20) grows beyond Results here.
+
+## Decisions the canvas leaves open
+
+DEC-02 pilot brand, DEC-03 language and Nepali scope, DEC-06 social accounts and API access, DEC-08 approval policy, DEC-10 access model, DEC-12 budget authority. Phase 3 item 1 cannot start before DEC-10, and Strategy (S08) budget rules need DEC-12.
+
+## Out of scope on purpose
+
+S12 Video and UGC studio, the Creative Studio and Video/Audio navigation groups, WF-006 and the NPR 300 video cost target.

@@ -71,7 +71,7 @@ describe('scheduling', () => {
   });
 
   it('finds the next window start in the brand\'s time, across a daylight-saving change, with the end of the window outside it', () => {
-    const hours = { windowStart: 7, windowEnd: 21, maxAttempts: 3 };
+    const hours = { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 0, quietDays: [], paused: false };
     const next = (at: string, tz = 'Europe/London') => nextWindowStart(new Date(at), tz, hours)?.toISOString() ?? null;
     expect(next('2027-03-27T22:00:00Z')).toBe('2027-03-28T06:00:00.000Z'); // the night clocks go forward: 07:00 BST
     expect(next('2027-10-30T21:30:00Z')).toBe('2027-10-31T07:00:00.000Z'); // the night clocks go back: 07:00 GMT
@@ -138,5 +138,40 @@ describe('scheduling', () => {
     await t.adminQuery(`update publish_jobs set state = 'published' where id = $1`, [job.id]);
     await expect(withBrand(brand, (tx) => rescheduleJob(tx, brand, job.id, at('13:00'), fake.reads))).rejects.toThrow(/published job cannot be moved/);
     await expect(withBrand(brand, (tx) => cancelJob(tx, brand, job.id))).rejects.toThrow(/published job cannot be cancelled/);
+  });
+
+  it('keeps posts of different drafts apart by the spacing rule, on any channel, but lets one draft go out on several channels at once', async () => {
+    const { brand, channel } = await setup();
+    const other = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'linkedin', accountName: '@brand' }));
+    const a = fake.add(brand);
+    const b = fake.add(brand);
+    const first = await schedule(brand, { draftId: a.id, channelId: channel.id, scheduledAt: at('18:30') });
+    // The same draft on another channel at the same minute is one post.
+    const together = await schedule(brand, { draftId: a.id, channelId: other.id, scheduledAt: at('18:30') });
+    // Another draft 30 minutes later, on another channel, is too close.
+    await expect(schedule(brand, { draftId: b.id, channelId: other.id, scheduledAt: at('19:00') })).rejects.toThrow(/within 60 minutes of another post/);
+    await expect(schedule(brand, { draftId: b.id, channelId: other.id, scheduledAt: at('17:31') })).rejects.toThrow(/within 60 minutes/);
+    // A full hour apart is fine, and the job being moved does not conflict with its own old time.
+    const second = await schedule(brand, { draftId: b.id, channelId: other.id, scheduledAt: at('19:30') });
+    expect((await withBrand(brand, (tx) => rescheduleJob(tx, brand, first.id, at('18:20'), fake.reads))).scheduledAt.toISOString()).toBe(new Date(at('18:20')).toISOString());
+    await expect(withBrand(brand, (tx) => rescheduleJob(tx, brand, second.id, at('19:00'), fake.reads))).rejects.toThrow(/within 60 minutes/);
+    // A cancelled post no longer counts, and 0 turns the rule off.
+    await withBrand(brand, (tx) => cancelJob(tx, brand, first.id));
+    await withBrand(brand, (tx) => cancelJob(tx, brand, together.id));
+    expect((await withBrand(brand, (tx) => rescheduleJob(tx, brand, second.id, at('19:00'), fake.reads))).state).toBe('scheduled');
+    const c = fake.add(brand);
+    await expect(schedule(brand, { draftId: c.id, channelId: channel.id, scheduledAt: at('19:20') })).rejects.toThrow(/within 60 minutes/);
+    await withBrand(brand, (tx) => setSettings(tx, brand, { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 0 }));
+    expect((await schedule(brand, { draftId: c.id, channelId: channel.id, scheduledAt: at('19:20') })).state).toBe('scheduled');
+  });
+
+  it('refuses a quiet weekday in the brand\'s timezone, and accepts it once it is not quiet', async () => {
+    const { brand, channel } = await setup();
+    const d = fake.add(brand);
+    const weekday = new Date(`${DAY}T00:00:00Z`).getUTCDay();
+    await withBrand(brand, (tx) => setSettings(tx, brand, { windowStart: 7, windowEnd: 21, maxAttempts: 3, quietDays: [weekday] }));
+    await expect(schedule(brand, { draftId: d.id, channelId: channel.id, scheduledAt: at('10:00') })).rejects.toThrow(/quiet day/);
+    await withBrand(brand, (tx) => setSettings(tx, brand, { windowStart: 7, windowEnd: 21, maxAttempts: 3, quietDays: [(weekday + 1) % 7] }));
+    expect((await schedule(brand, { draftId: d.id, channelId: channel.id, scheduledAt: at('10:00') })).state).toBe('scheduled');
   });
 });

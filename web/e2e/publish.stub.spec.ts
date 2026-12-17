@@ -49,6 +49,7 @@ const draft = {
     { channelId: 'ch-fb', platform: 'facebook', accountName: 'Himal Pashmina', status: 'connected', fits: true, reason: null },
   ],
 };
+const SETTINGS = { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 60, quietDays: [] as number[], paused: false };
 const caps = [
   { platform: 'instagram', textLimit: 2200, ratios: ['4:5', '1:1', '9:16'], maxMedia: 10, lastVerified: null, verified: false, manualFallback: true },
   { platform: 'x', textLimit: 280, ratios: ['16:9', '1:1'], maxMedia: 4, lastVerified: null, verified: false, manualFallback: true },
@@ -59,7 +60,7 @@ type World = Record<string, any> & { calls: string[]; bodies: Record<string, any
 async function stub(page: Page, init: Partial<World> = {}) {
   const w: World = {
     summary: summary(), channels: [{ ...ig, connector: 'manual', accountUrl: null, lastVerifiedAt: null, createdAt: NOW }], jobs: [], detail: null,
-    schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [draft] }, calls: [], bodies: {}, ...init,
+    schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [draft] }, calls: [], bodies: {}, ...init,
   };
   await page.route(MEDIA, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: PNG }));
   await page.route('**/api/**', async (route) => {
@@ -95,8 +96,12 @@ async function stub(page: Page, init: Partial<World> = {}) {
     if (path === '/publish/settings' && m === 'PUT') {
       const b = w.bodies[key];
       if (b.windowStart >= b.windowEnd) return err(400, 'bad_request', 'The publishing window must start before it ends');
-      w.schedulable.settings = b;
-      return send(b);
+      w.schedulable.settings = { ...w.schedulable.settings, ...b };
+      return send(w.schedulable.settings);
+    }
+    if (path === '/publish/pause' && m === 'POST') {
+      w.schedulable.settings = { ...w.schedulable.settings, paused: w.bodies[key].paused };
+      return send(w.schedulable.settings);
     }
     if (path === '/publish/schedulable') return send(w.schedulable);
     if (path === '/publish/jobs' && m === 'GET') return send({ timezone: TZ, jobs: w.jobs });
@@ -203,7 +208,7 @@ test.describe('calendar', () => {
   });
 
   test('defaults to the planned channel and day, and notes a different day or platform without blocking', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2099-12-01' }] } });
+    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, day: '2099-12-01' }] } });
     await page.goto(`/app/b/${B}/publish/calendar`);
     const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
     await expect(card.getByLabel(/Instagram · @himal/)).toBeChecked();
@@ -217,14 +222,14 @@ test.describe('calendar', () => {
   });
 
   test('a planned day that has passed defaults to today', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2020-01-01' }] } });
+    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, day: '2020-01-01' }] } });
     await page.goto(`/app/b/${B}/publish/calendar`);
     const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
     await expect(card.getByLabel('Day')).not.toHaveValue('2020-01-01');
   });
 
   test('a week with no jobs and no drafts shows both empty states', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [] } });
+    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [] } });
     await page.goto(`/app/b/${B}/publish/calendar`);
     await expect(page.getByText('Nothing scheduled').first()).toBeVisible();
     await expect(page.locator('[data-state="empty"]')).toContainText('No approved drafts are waiting');
@@ -233,7 +238,7 @@ test.describe('calendar', () => {
 
 test.describe('words and weeks', () => {
   test('a draft and a job name their kind, platform and day in words', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, kind: 'static', day: '2026-12-06' }] } });
+    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, kind: 'static', day: '2026-12-06' }] } });
     await page.goto(`/app/b/${B}/publish/calendar`);
     await expect(page.getByText('Single image · planned for 6 Dec on Instagram')).toBeVisible();
     await page.goto(`/app/b/${B}/publish`);
@@ -254,7 +259,7 @@ test.describe('words and weeks', () => {
   }
 
   test('a draft shows when its approval ends and warns when the chosen time is after it', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3 }, drafts: [{ ...draft, day: '2099-12-01', approvalExpiresAt: '2099-12-14T10:00:00.000Z' }] } });
+    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, day: '2099-12-01', approvalExpiresAt: '2099-12-14T10:00:00.000Z' }] } });
     await page.goto(`/app/b/${B}/publish/calendar`);
     const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
     await expect(card).toContainText('Approval lasts until 14 Dec');
@@ -516,7 +521,7 @@ test.describe('settings', () => {
     await page.getByLabel('Attempts before a send fails').fill('5');
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByRole('status')).toContainText('Saved.');
-    expect(w.bodies['PUT /publish/settings']).toEqual({ windowStart: 0, windowEnd: 24, maxAttempts: 5 });
+    expect(w.bodies['PUT /publish/settings']).toEqual({ windowStart: 0, windowEnd: 24, maxAttempts: 5, minSpacingMinutes: 60, quietDays: [] });
   });
 
   test('hours that end before they start cannot be saved', async ({ page }) => {
@@ -526,5 +531,48 @@ test.describe('settings', () => {
     await page.getByLabel('Until').selectOption('8');
     await expect(page.getByText('The hours must start before they end.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled();
+  });
+});
+
+test.describe('publish controls', () => {
+  test('spacing and quiet days are shown, saved with the hours, and every day cannot be quiet', async ({ page }) => {
+    const w = await stub(page);
+    await page.goto(`/app/b/${B}/publish/settings`);
+    await expect(page.getByLabel('Minutes between posts')).toHaveValue('60');
+    await page.getByLabel('Minutes between posts').fill('90');
+    await page.getByRole('group', { name: /Quiet days/ }).getByLabel('Saturday').check();
+    await page.getByRole('button', { name: 'Save settings' }).click();
+    await expect(page.getByRole('status')).toContainText('Saved.');
+    expect(w.bodies['PUT /publish/settings']).toMatchObject({ minSpacingMinutes: 90, quietDays: [6] });
+    for (const d of ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']) await page.getByRole('group', { name: /Quiet days/ }).getByLabel(d).check();
+    await expect(page.getByText('Every day cannot be quiet. Use Pause all instead.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled();
+  });
+
+  test('Pause all shows a banner on the dashboard and the calendar, and Resume clears it', async ({ page }) => {
+    const w = await stub(page);
+    await page.goto(`/app/b/${B}/publish`);
+    await expect(page.getByText('Publishing is paused.')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pause all' }).click();
+    await expect(page.getByText('Publishing is paused.')).toBeVisible();
+    expect(w.bodies['POST /publish/pause']).toEqual({ paused: true });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    await expect(page.getByText('Publishing is paused.')).toBeVisible();
+    await page.getByRole('button', { name: 'Resume publishing' }).click();
+    await expect(page.getByText('Publishing is paused.')).toHaveCount(0);
+    expect(w.bodies['POST /publish/pause']).toEqual({ paused: false });
+  });
+
+  test('the month view lists posts on their day in the brand timezone, and moves between months', async ({ page }) => {
+    await page.clock.setFixedTime(NOW);
+    await stub(page, { jobs: [job('scheduled', { scheduledAt: '2026-11-27T10:00:00.000Z', actions: { ...none, cancel: true } })] });
+    await page.goto(`/app/b/${B}/publish/calendar`);
+    await page.getByRole('button', { name: 'Month', exact: true }).click();
+    const cell = page.getByRole('gridcell', { name: /27 November/ });
+    await expect(cell.getByRole('link')).toContainText('Instagram');
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(page.getByRole('grid', { name: /December 2026/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Week', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 3 }).first()).toBeVisible();
   });
 });
