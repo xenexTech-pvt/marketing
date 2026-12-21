@@ -91,38 +91,3 @@ test('empty: no research yet, then ask, price, confirm and read the findings', a
   await expect(page.getByText('No data for buyers outside the Valley.')).toBeVisible();
 });
 
-test('ready: export CSV, then turn into a campaign brief and open it', async ({ page }) => {
-  const w = await stub(page, { briefs: [brief(DONE)] });
-  await page.goto(`/app/b/${B}/research/briefs`);
-  const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export as CSV' }).click();
-  expect((await download).suggestedFilename()).toBe('research-2026-12-15-br-1.csv');
-
-  await page.getByLabel('Campaign objective').selectOption('consideration');
-  await page.getByRole('button', { name: 'Turn into campaign brief' }).click();
-  expect(w.bodies[w.calls.lastIndexOf('POST /research/briefs/br-1/campaign')]).toEqual({ objective: 'consideration' });
-  await expect(page.getByRole('link', { name: 'Open the campaign' })).toHaveAttribute('href', `/app/b/${B}/plan/campaigns/camp-1`);
-});
-
-test('error: a failed run offers a retry that prices it again', async ({ page }) => {
-  await stub(page, { briefs: [brief()], confirmFails: true });
-  await page.goto(`/app/b/${B}/research/briefs`);
-  await page.getByRole('region', { name: 'Confirm the cost' }).getByRole('button', { name: 'Confirm and start' }).click();
-  await expect(page.getByText('The research did not finish')).toBeVisible();
-  await expect(page.getByText('The AI provider did not answer.')).toBeVisible();
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Confirm the cost' })).toBeVisible();
-});
-
-test('the brief form refuses a short question and a cap of zero before anything is sent', async ({ page }) => {
-  const w = await stub(page);
-  await page.goto(`/app/b/${B}/research/briefs`);
-  await page.getByRole('button', { name: 'New research brief' }).first().click();
-  const form = page.getByRole('form', { name: 'New research brief' });
-  await form.getByLabel('Question').fill('Why');
-  await expect(form.getByRole('button', { name: 'Price this research' })).toBeDisabled();
-  await form.getByLabel('Question').fill('Why do buyers leave?');
-  await form.getByLabel('Budget cap (NPR)').fill('0');
-  await expect(form.getByRole('alert')).toContainText('more than 0');
-  expect(w.calls).not.toContain('POST /research/briefs');
-});

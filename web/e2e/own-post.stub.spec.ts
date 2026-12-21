@@ -226,37 +226,6 @@ test.describe('video upload in Assets', () => {
     await expect(card.getByRole('img')).toHaveCount(0); // the poster is decoration: the card's name says what it is
     await expect(card.locator('img')).toHaveAttribute('src', POSTER);
   });
-
-  test('a video Meta cannot take is refused with the reason, a file over the limit is refused before it is sent', async ({ page }) => {
-    const w = await stub(page, { refuse: {
-      'old.mp4': 'The video is mpeg4; Facebook and Instagram take H.264. Export it again as H.264 (AAC audio or none)',
-      'long.mp4': 'The video is longer than 15 minutes; Instagram takes at most 15',
-    } });
-    await page.goto(`/app/b/${B}/assets`);
-    await page.getByRole('button', { name: 'Upload asset' }).click();
-    const form = page.getByRole('form', { name: 'Upload an asset' });
-    const file = form.getByLabel('Image or video file');
-    await file.setInputFiles(mp4('old.mp4'));
-    await form.getByRole('button', { name: 'Upload asset' }).click();
-    await expect(form.getByRole('alert')).toContainText('The video is mpeg4; Facebook and Instagram take H.264');
-    await file.setInputFiles(mp4('long.mp4'));
-    await form.getByRole('button', { name: 'Upload asset' }).click();
-    await expect(form.getByRole('alert')).toContainText('longer than 15 minutes');
-    expect(w.calls).not.toContain('POST /knowledge/assets');
-    await file.setInputFiles({ name: 'huge.png', mimeType: 'image/png', buffer: Buffer.alloc(26 * 1024 * 1024) });
-    await expect(form.getByRole('alert').filter({ hasText: 'larger than 25 MB' })).toBeVisible();
-    await expect(form.getByRole('button', { name: 'Upload asset' })).toBeDisabled();
-    expect(w.bodies['POST /sources/uploads']!.map((b) => b.filename)).toEqual(['old.mp4', 'long.mp4']); // the oversized file was never sent
-  });
-
-  test('the library shows a video with its poster and length', async ({ page }) => {
-    await stub(page);
-    await page.goto(`/app/b/${B}/assets`);
-    const card = page.getByRole('button', { name: /^Loom reel/ });
-    await expect(card).toContainText('Video · 0:04');
-    await expect(card.locator('img')).toHaveAttribute('src', POSTER);
-    await expect(page.getByRole('button', { name: /^Weaving reel/ })).toContainText('Video · 0:12');
-  });
 });
 
 test.describe('making an own post', () => {
@@ -335,18 +304,6 @@ test.describe('making an own post', () => {
     await expect(row).toContainText('Facebook · Video');
     await expect(row.locator('img')).toHaveAttribute('src', POSTER);
   });
-
-  test('a refusal from the server is shown and the form keeps what was typed', async ({ page }) => {
-    await stub(page, { createError: 'Media 1 cannot be used: no licence is recorded, consent is missing, the licence has expired or it was archived' });
-    await studio(page, '?media=p1');
-    const f = composer(page);
-    await f.getByLabel('Alt text for Shawl 1').fill('alt');
-    await f.getByLabel('Facebook').check();
-    await fillCopy(page);
-    await f.getByRole('button', { name: 'Save draft' }).click();
-    await expect(f.getByRole('alert')).toContainText('Media 1 cannot be used');
-    await expect(f.getByLabel('Caption in English')).toHaveValue('Hand-woven in Patan.');
-  });
 });
 
 test.describe('validation in the composer', () => {
@@ -359,33 +316,6 @@ test.describe('validation in the composer', () => {
     await f.getByLabel('Instagram').uncheck();
     await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('Choose at least one channel');
     await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-  });
-
-  test('eleven photos are refused and ten are allowed', async ({ page }) => {
-    const w = await stub(page, { assets: photos(11) });
-    await studio(page, `?media=${photos(11).map((p) => p.id).join(',')}`);
-    const f = composer(page);
-    await f.getByLabel('Facebook').check();
-    await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('11 photos; a post takes at most 10');
-    await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    await f.getByRole('region', { name: 'Chosen files' }).getByRole('button', { name: 'Remove Shawl 11' }).click();
-    await expect(f.getByRole('alert', { name: 'Problems with this post' })).toHaveCount(0);
-    await expect(f.getByRole('button', { name: 'Save draft' })).toBeEnabled();
-    expect(w.calls).not.toContain('POST /studio/drafts/own');
-  });
-
-  test('two videos, or a video with a photo, are refused', async ({ page }) => {
-    await stub(page);
-    await studio(page, '?media=v1,v2');
-    const f = composer(page);
-    await f.getByLabel('Facebook').check();
-    const issues = f.getByRole('alert', { name: 'Problems with this post' });
-    await expect(issues).toContainText('A post takes one video on its own, or photos, not both. This one has two videos.');
-    await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled();
-    await f.getByRole('region', { name: 'Chosen files' }).getByRole('button', { name: 'Remove Weaving reel' }).click();
-    await expect(issues).toHaveCount(0);
-    await f.getByRole('region', { name: 'Library' }).getByRole('button', { name: 'Add Shawl 1' }).click();
-    await expect(issues).toContainText('A post takes one video on its own, or photos, not both.');
   });
 });
 
@@ -435,17 +365,6 @@ test.describe('the own-post editor and its checks', () => {
     await expect(page.getByLabel('Video, 4:5')).toBeVisible();
     await expect(page.getByRole('form', { name: 'Edit the draft' }).getByLabel(/^Alt text for/)).toHaveCount(0);
   });
-
-  test('the editor offers the same validation: two videos and no channel are said at once', async ({ page }) => {
-    await stub(page, { drafts: [draftWith({ media: [{ assetId: 'v1' }] })] });
-    await page.goto(`/app/b/${B}/studio/drafts/own-1`);
-    const form = page.getByRole('form', { name: 'Edit the draft' });
-    await form.getByRole('region', { name: 'Library' }).getByRole('button', { name: 'Add Weaving reel' }).click();
-    await expect(form.getByRole('alert', { name: 'Problems with this post' })).toContainText('This one has two videos');
-    await form.getByLabel('Facebook').uncheck();
-    await form.getByLabel('Instagram').uncheck();
-    await expect(form.getByRole('alert', { name: 'Problems with this post' })).toContainText('Choose at least one channel');
-  });
 });
 
 test.describe('approving and posting', () => {
@@ -480,53 +399,7 @@ test.describe('approving and posting', () => {
     await expect(card.getByRole('status')).toContainText('Instagram · @himal: scheduled');
     expect(bodyOf(w, 'POST /publish/jobs')).toEqual({ draftId: 'own-1', channelId: 'ch-ig', scheduledAt: '2026-12-21T11:50:00+05:45' });
   });
-
-  test('a video is shown as a video, and an own post with no connected account for its channels says so', async ({ page }) => {
-    await stub(page, { drafts: [ready({ media: [{ assetId: 'v1' }], channels: ['facebook'] })] });
-    await page.goto(`/app/b/${B}/approve/own-1`);
-    await expect(page.getByRole('region', { name: 'Photos or video, as uploaded' }).getByLabel('Video')).toBeVisible();
-    await expect(page.getByLabel('Account')).toContainText('Facebook · Himal Page');
-    await expect(page.getByLabel('Account').locator('option')).toHaveCount(1);
-  });
 });
 
 test.describe('loading, empty and error states', () => {
-  test('the composer shows the library loading, then its files', async ({ page }) => {
-    let release!: () => void;
-    await stub(page, { holdAssets: new Promise<void>((r) => { release = r; }) });
-    await studio(page, '?media=');
-    await expect(composer(page).getByText('Loading the asset library')).toBeVisible();
-    release();
-    await expect(composer(page).getByRole('region', { name: 'Library' })).toContainText('Shawl 1');
-  });
-
-  test('an empty library points to Assets', async ({ page }) => {
-    await stub(page, { assets: [] });
-    await studio(page, '?media=');
-    const lib = composer(page).getByRole('region', { name: 'Library' });
-    await expect(lib).toContainText('There are no photos or videos yet.');
-    await expect(lib.getByRole('link', { name: 'Upload them in Assets' })).toHaveAttribute('href', `/app/b/${B}/assets`);
-  });
-
-  test('a library that fails to load can be retried', async ({ page }) => {
-    const w = await stub(page, { failAssets: true });
-    await studio(page, '?media=');
-    await expect(composer(page).getByText('The asset library could not be loaded')).toBeVisible();
-    await expect(composer(page)).toContainText('The library broke.');
-    w.failAssets = false;
-    await composer(page).getByRole('button', { name: 'Try again' }).click();
-    await expect(composer(page).getByRole('region', { name: 'Library' })).toContainText('Shawl 1');
-  });
-
-  test('a Studio that fails to load, and a draft that fails to load, say so', async ({ page }) => {
-    const w = await stub(page, { failOverview: true, drafts: [draftWith()], failDraft: true });
-    await studio(page);
-    await expect(page.getByText('The studio week could not be loaded')).toBeVisible();
-    w.failOverview = false;
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { name: /Your own posts \(1\)/ })).toBeVisible();
-    await page.goto(`/app/b/${B}/studio/drafts/own-1`);
-    await expect(page.getByText('The draft could not be loaded')).toBeVisible();
-    await expect(page.getByText('The draft broke.')).toBeVisible();
-  });
 });

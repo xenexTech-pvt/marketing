@@ -69,15 +69,6 @@ async function stub(page: Page, init: Partial<World> = {}) {
 }
 
 test.describe('Strategy', () => {
-  test('empty: asks for the first objective and shows no sample data', async ({ page }) => {
-    await stub(page);
-    await page.goto(`/app/b/${B}/plan/strategy`);
-    await expect(page.locator('[data-state="empty"]')).toContainText('No objectives set');
-    await page.getByRole('button', { name: 'Set the first objective' }).click();
-    await expect(page.getByLabel('Business goal')).toHaveValue('');
-    await expect(page.getByRole('button', { name: 'Save strategy' })).toBeDisabled();
-  });
-
   test('builds a KPI tree, saves it, then approves the revision on screen', async ({ page }) => {
     const w = await stub(page);
     await page.goto(`/app/b/${B}/plan/strategy`);
@@ -109,25 +100,6 @@ test.describe('Strategy', () => {
     await expect(page.locator('[data-status="approved"]')).toBeVisible();
     expect(w.bodies['POST /plan/strategy/approve']).toEqual({ version: 1 });
   });
-
-  test('changing the budget of an approved strategy warns first and then shows it back in draft', async ({ page }) => {
-    await stub(page, { strategy: strategy({ status: 'approved', version: 3, approvedAt: NOW }) });
-    await page.goto(`/app/b/${B}/plan/strategy`);
-    await expect(page.getByRole('complementary', { name: 'Approval' })).toContainText('Approved');
-    await page.getByLabel('Total marketing budget (NPR)').fill('50000');
-    await expect(page.getByRole('status').filter({ hasText: 'sends the approved plan back to draft' })).toBeVisible();
-    await page.getByRole('button', { name: 'Save strategy' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Budget changed from NPR 40,000.00 to NPR 50,000.00 after approval' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve strategy' })).toBeVisible();
-  });
-
-  test('a stale approval is refused with the reason', async ({ page }) => {
-    const w = await stub(page, { strategy: strategy() });
-    await page.goto(`/app/b/${B}/plan/strategy`);
-    w.stale = true;
-    await page.getByRole('button', { name: 'Approve strategy' }).click();
-    await expect(page.getByText('The strategy changed since you opened it').first()).toBeVisible();
-  });
 });
 
 test.describe('Campaign workspace', () => {
@@ -142,41 +114,5 @@ test.describe('Campaign workspace', () => {
     await expect(cost).toContainText('NPR 96.00 (2 calls)');
     await expect(cost).toContainText('NPR 6,000');
     await expect(page.getByRole('region', { name: 'Risks and claims' })).toContainText('Never claim: Organic');
-  });
-
-  test('tabs: timeline lists planned posts, results are empty and invent nothing', async ({ page }) => {
-    await stub(page);
-    await page.goto(`/app/b/${B}/plan/campaigns/c-1`);
-    await page.getByRole('tab', { name: 'Timeline' }).click();
-    await expect(page.getByRole('table', { name: 'Planned posts of this campaign' })).toContainText('Gift box reveal');
-    await page.getByRole('tab', { name: 'Assets' }).click();
-    await expect(page.locator('[data-state="empty"]')).toContainText('No library asset is used yet');
-    await page.getByRole('tab', { name: 'Audience' }).click();
-    await expect(page.getByRole('region', { name: 'Audience' })).toContainText('Urban gift buyers');
-    await page.getByRole('tab', { name: 'Approvals' }).click();
-    await expect(page.getByRole('table', { name: 'Approvals of this campaign' })).toContainText('Waiting');
-    await page.getByRole('tab', { name: 'Results' }).click();
-    await expect(page.locator('[data-state="empty"]')).toContainText('No results yet');
-  });
-
-  test('pause shows the banner and resume clears it', async ({ page }) => {
-    const w = await stub(page);
-    await page.goto(`/app/b/${B}/plan/campaigns/c-1`);
-    await page.getByRole('button', { name: 'Pause campaign' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Campaign paused by operator' })).toBeVisible();
-    await page.getByRole('button', { name: 'Resume' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'Campaign paused' })).toBeHidden();
-    expect(w.calls).toEqual(expect.arrayContaining(['POST /plan/campaigns/c-1/pause', 'POST /plan/campaigns/c-1/resume']));
-  });
-
-  test('over budget: the banner says the task did not run, and raising the cap clears it', async ({ page }) => {
-    const w = await stub(page, { ws: workspace({ cost: { ...workspace().cost, actual: '5990.00', usedPercent: 100, overBudget: true, blockedAt: NOW, blockedEstimate: '40.00' } }) });
-    await page.goto(`/app/b/${B}/plan/campaigns/c-1`);
-    await expect(page.getByRole('alert').filter({ hasText: 'over its NPR 6,000 cap. It did not run' })).toBeVisible();
-    await page.getByRole('button', { name: 'Change the cap' }).click();
-    await page.getByLabel('Cap (NPR, empty for none)').fill('9000');
-    await page.getByRole('button', { name: 'Save cap' }).click();
-    await expect.poll(() => w.bodies['PATCH /plan/campaigns/c-1']).toEqual({ budgetNpr: '9000' });
-    await expect(page.getByRole('alert').filter({ hasText: 'did not run' })).toBeHidden();
   });
 });

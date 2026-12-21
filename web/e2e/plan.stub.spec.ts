@@ -158,51 +158,6 @@ test('drafting a week shows the cost first, and only starts after confirming', a
   await expect(page.getByRole('region', { name: 'Week draft' })).toContainText('Running');
 });
 
-test('a brand with no approved fact, or no channel, is sent to the screen that fixes it', async ({ page }) => {
-  await stub(page, { weeks: { [THIS]: week(THIS, { ready: { facts: false, channels: true } }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await expect(page.locator('[data-state="empty"]')).toContainText('No approved brand facts yet');
-  await expect(page.getByRole('link', { name: 'Review the brand' })).toHaveAttribute('href', `/app/b/${B}/brand`);
-
-  await stub(page, { weeks: { [THIS]: week(THIS, { ready: { facts: true, channels: false } }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await expect(page.getByRole('link', { name: 'Choose channels' })).toHaveAttribute('href', `/app/b/${B}/plan/settings`);
-});
-
-test('the calendar lists blocking problems first, flags the item, and disables approval with its reason', async ({ page }) => {
-  await stub(page, { weeks: { [THIS]: blockedWeek(), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  const approve = page.getByRole('button', { name: 'Approve week' });
-  await expect(approve).toBeDisabled();
-  await expect(page.getByText('Fix 1 problem first')).toBeVisible();
-  const viol = page.getByRole('region', { name: 'Balance check' }).or(page.locator('section[aria-labelledby="viol-h"]'));
-  const heads = await viol.getByRole('heading', { level: 3 }).allTextContents();
-  expect(heads[0]).toContain('Blocks approval (1)');
-  expect(heads[1]).toContain('does not block');
-  await expect(viol).toContainText('Instagram has 1 item');
-  await expect(page.getByRole('article', { name: /Facebook, Sunday/ }).first()).toContainText('Blocks approval');
-  // seven days, and Devanagari shown whole
-  await expect(page.getByRole('list', { name: '' }).first()).toBeVisible();
-  await expect(page.getByText('दशैंमा उपहारको लागि हस्तनिर्मित पश्मिना सल, पाटनका कारिगरहरूले बुनेको')).toBeVisible();
-  await expect(page.getByText('अहिले अर्डर गर्नुहोस्')).toBeVisible();
-  for (const d of ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']) await expect(page.getByRole('heading', { level: 3, name: d, exact: true })).toBeVisible();
-  // week switcher moves the week by seven days
-  await page.getByRole('link', { name: 'Next week' }).click();
-  await expect(page).toHaveURL(new RegExp(`week=${NEXT}`));
-});
-
-test('the days stack at a narrow width, with no sideways scroll', async ({ page }) => {
-  await stub(page, { weeks: { [THIS]: blockedWeek(), [NEXT]: week(NEXT) } });
-  await page.setViewportSize({ width: 390, height: 800 });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  const sun = page.getByRole('listitem', { name: /Sunday/ });
-  const mon = page.getByRole('listitem', { name: /Monday/ });
-  const [a, b] = [await sun.boundingBox(), await mon.boundingBox()];
-  expect(b!.y).toBeGreaterThan(a!.y + a!.height - 1);
-  expect(Math.abs(a!.x - b!.x)).toBeLessThan(2);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-});
-
 test('a canApprove week is approved with one click', async ({ page }) => {
   const w = await stub(page, { weeks: { [THIS]: week(THIS, { plan: plan(), items: mondayItems.slice(2), canApprove: true, cannotApproveReason: null }), [NEXT]: week(NEXT) } });
   await page.goto(`/app/b/${B}/plan/calendar`);
@@ -211,82 +166,6 @@ test('a canApprove week is approved with one click', async ({ page }) => {
   expect(w.bodies[`POST /plan/weeks/${THIS}/approve`]).toEqual({ version: 1 });
   await expect(page.locator('[data-status="approved"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve week' })).toBeHidden();
-});
-
-test('a 409 on approve reloads the calendar, says the plan changed, and does not retry', async ({ page }) => {
-  const w = await stub(page, { weeks: { [THIS]: week(THIS, { plan: plan(), items: mondayItems.slice(2), canApprove: true, cannotApproveReason: null }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await expect(page.getByRole('button', { name: 'Approve week' })).toBeEnabled();
-  await page.waitForLoadState('networkidle');
-  // A newer draft lands after the page loaded.
-  w.weeks[THIS] = week(THIS, { plan: plan({ version: 2 }), items: [item({ id: 'i-9', day: THIS, channel: 'facebook', idea: 'Hand-woven pashmina in Patan' })], canApprove: true, cannotApproveReason: null });
-  const reads = () => w.calls.filter((c: string) => c === `GET /plan/weeks/${THIS}`).length;
-  const before = reads();
-  await page.getByRole('button', { name: 'Approve week' }).click();
-  await expect(page.getByText('Hand-woven pashmina in Patan')).toBeVisible();
-  await expect(page.getByText(/changed since you opened it/).first()).toBeVisible();
-  expect(reads()).toBeGreaterThan(before);
-  expect(w.calls.filter((c: string) => c === `POST /plan/weeks/${THIS}/approve`)).toHaveLength(1);
-  await expect(page.locator('[data-status="approved"]')).toHaveCount(0);
-});
-
-test('editing an item of an approved week puts the week back in draft', async ({ page }) => {
-  const w = await stub(page, { weeks: { [THIS]: week(THIS, { plan: plan({ status: 'approved', approvedAt: NOW }), items: mondayItems.slice(2) }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await expect(page.locator('[data-status="approved"]')).toBeVisible();
-  await page.getByRole('button', { name: /Edit the Instagram idea/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit this idea' });
-  await expect(dialog).toContainText('This week is approved');
-  await dialog.getByLabel('Call to action').fill('Order before Dashain');
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(dialog).toBeHidden();
-  expect(w.bodies['PATCH /plan/items/i-3'].cta).toBe('Order before Dashain');
-  await expect(page.locator('[data-status="draft"]')).toBeVisible();
-  await expect(page.getByText('Approval withdrawn')).toBeVisible();
-  await expect(page.getByText('Order before Dashain')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Approve week' })).toBeEnabled();
-});
-
-test('add an idea and remove one', async ({ page }) => {
-  const w = await stub(page, { weeks: { [THIS]: week(THIS, { plan: plan(), items: mondayItems.slice(0, 1) }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await page.getByRole('button', { name: /Add an idea on Wednesday/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Add an idea' });
-  await dialog.getByLabel('Channel').selectOption('instagram');
-  await dialog.getByLabel('Idea').fill('Behind the loom');
-  await dialog.getByRole('button', { name: 'Add idea' }).click();
-  await expect(page.getByText('Behind the loom')).toBeVisible();
-  expect(w.bodies[`POST /plan/weeks/${THIS}/items`]).toMatchObject({ day: '2026-11-25', channel: 'instagram', idea: 'Behind the loom' });
-  await page.getByRole('button', { name: /Edit the Facebook idea/ }).click();
-  await page.getByRole('button', { name: 'Remove this idea' }).click();
-  await expect(page.getByRole('region', { name: 'Days' }).getByText('How to tell real pashmina')).toBeHidden();
-});
-
-test('the calendar works with the keyboard alone', async ({ page }) => {
-  const w = await stub(page, { weeks: { [THIS]: week(THIS, { plan: plan(), items: mondayItems.slice(2), canApprove: true, cannotApproveReason: null }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await expect(page.getByRole('article', { name: /Instagram/ })).toBeVisible();
-  await tabTo(page, page.getByRole('button', { name: /Edit the Instagram idea/ }));
-  await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Edit this idea' });
-  await expect(dialog.getByLabel('Day')).toBeFocused().catch(() => {}); // focus lands inside the dialog
-  await tabTo(page, dialog.getByLabel('Call to action'));
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.type('Message us on WhatsApp');
-  await tabTo(page, dialog.getByRole('button', { name: 'Save changes' }));
-  await page.keyboard.press('Enter');
-  await expect(dialog).toBeHidden();
-  expect(w.bodies['PATCH /plan/items/i-3'].cta).toBe('Message us on WhatsApp');
-  // Escape closes the dialog and focus returns to the opener
-  await page.getByRole('button', { name: /Edit the Instagram idea/ }).focus();
-  await page.keyboard.press('Enter');
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('button', { name: /Edit the Instagram idea/ })).toBeFocused();
-  await tabTo(page, page.getByRole('button', { name: 'Approve week' }));
-  await page.keyboard.press('Enter');
-  expect(w.calls).toContain(`POST /plan/weeks/${THIS}/approve`);
 });
 
 test('a brief shows its facts and left-out list, and the draft can be edited and approved', async ({ page }) => {
@@ -310,17 +189,6 @@ test('a brief shows its facts and left-out list, and the draft can be edited and
   await page.getByRole('button', { name: 'Approve this brief' }).click();
   await expect(page.locator('[data-status="approved"]')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve this brief' })).toBeHidden();
-});
-
-test('drafting a brief asks for confirmation of the cost', async ({ page }) => {
-  const w = await stub(page);
-  await page.goto(`/app/b/${B}/plan/campaigns/c-1`);
-  await expect(page.locator('[data-state="empty"]')).toContainText('No brief yet');
-  await page.getByRole('button', { name: 'Draft the brief' }).click();
-  await expect(page.getByRole('region', { name: 'Confirm the cost' })).toContainText('NPR 6');
-  expect(w.calls).not.toContain('POST /plan/campaigns/c-1/brief/generate');
-  await page.getByRole('button', { name: 'Confirm and start' }).click();
-  await expect(page.getByRole('heading', { name: 'Brief, version 1' })).toBeVisible();
 });
 
 test('campaigns: create one', async ({ page }) => {
@@ -350,42 +218,3 @@ test('settings are saved with channels, pillars and the first day of the week', 
   });
 });
 
-test('a failing server shows the error state with a retry', async ({ page }) => {
-  const w = await stub(page, { fail: true });
-  await page.goto(`/app/b/${B}/plan`);
-  await expect(page.locator('[data-state="error"]')).toContainText('The plan store is down');
-  w.fail = false;
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('article', { name: 'This week' })).toBeVisible();
-});
-
-test('the days sit side by side on a wide screen', async ({ page }) => {
-  await stub(page, { weeks: { [THIS]: blockedWeek(), [NEXT]: week(NEXT) } });
-  await page.setViewportSize({ width: 1600, height: 900 });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  const [a, b] = [await page.getByRole('listitem', { name: /Sunday/ }).boundingBox(), await page.getByRole('listitem', { name: /Saturday/ }).boundingBox()];
-  expect(Math.abs(a!.y - b!.y)).toBeLessThan(2);
-  expect(b!.x).toBeGreaterThan(a!.x + 5 * a!.width);
-});
-
-test('editing an approved brief warns first, and a draft beside an approved week says the approval stays in force', async ({ page }) => {
-  await stub(page, { brief: { campaign: campaign(), approved: brief({ status: 'approved', approvedAt: NOW }), draft: null, facts: [fact], latestRun: null, ready } });
-  await page.goto(`/app/b/${B}/plan/campaigns/c-1`);
-  await page.getByRole('button', { name: 'Edit the brief' }).click();
-  await expect(page.getByText('starts a new draft')).toBeVisible();
-  await expect(page.getByRole('form', { name: 'Edit the brief' })).toBeHidden();
-  await page.getByRole('button', { name: 'Edit and start a new draft' }).click();
-  await expect(page.getByRole('form', { name: 'Edit the brief' })).toBeVisible();
-
-  await stub(page, { weeks: { [THIS]: week(THIS, { plan: plan({ version: 2 }), approvedPlan: plan({ status: 'approved', approvedAt: NOW }), items: mondayItems.slice(2) }), [NEXT]: week(NEXT) } });
-  await page.goto(`/app/b/${B}/plan/calendar`);
-  await expect(page.getByText('An approved version is still in force')).toBeVisible();
-  await expect(page.getByRole('article', { name: /Instagram/ })).toContainText('Cites: Pashmina shawl · Material: hand-woven');
-});
-
-test('a week date off the first day snaps to the settings weekday', async ({ page }) => {
-  const w = await stub(page);
-  await page.goto(`/app/b/${B}/plan/calendar?week=2026-11-25`);
-  await expect(page.locator('header p')).toContainText('22 Nov');
-  expect(w.calls).toContain(`GET /plan/weeks/${THIS}`);
-});

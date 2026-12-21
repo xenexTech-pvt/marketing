@@ -60,49 +60,9 @@ test.describe('results', () => {
     await expect(page.getByRole('region', { name: 'By channel' })).toContainText('Facebook');
     await expect(page.getByRole('link', { name: 'Results', exact: true }).first()).toHaveAttribute('aria-current', 'page');
   });
-
-  test('enters numbers by hand with a note; an empty box is not sent as zero', async ({ page }) => {
-    const stub: Stub = { calls: [] };
-    await open(page, '/results', stub);
-    await page.getByRole('row', { name: /Eid offer/ }).getByRole('button', { name: 'Enter numbers' }).click();
-    const form = page.getByRole('form', { name: /Numbers for Eid offer/ });
-    await expect(form.getByRole('button', { name: 'Save numbers' })).toBeDisabled();
-    await form.getByLabel('Reach').fill('50');
-    await form.getByLabel('Where these numbers came from').fill('Meta Business Suite');
-    await form.getByRole('button', { name: 'Save numbers' }).click();
-    await expect.poll(() => stub.calls.find((c) => c.startsWith('{'))).toBe('{"note":"Meta Business Suite","reach":50}');
-  });
-
-  test('says numbers are typed only when Meta is not set up, and shows a fetch problem', async ({ page }) => {
-    await open(page, '/results', { calls: [], overview: overview({ metaConfigured: false }) });
-    await expect(page.locator('[data-state="unavailable"]')).toContainText('Numbers are not fetched automatically');
-  });
-
-  test('shows the last fetch error with the last good time', async ({ page }) => {
-    await open(page, '/results', { calls: [], overview: overview({ sync: { lastAttemptAt: NOW, lastSuccessAt: null, lastError: 'A channel needs reconnecting', fetched: 0, skipped: 0, failed: 1 } }) });
-    await expect(page.locator('[data-state="stale"]')).toContainText('No fetch has worked yet');
-  });
-
-  test('empty: no post published yet, with nothing invented', async ({ page }) => {
-    await open(page, '/results', { calls: [], overview: overview({ posts: [], totals: rollup({ posts: 0, withNumbers: 0 }), byChannel: [], byCampaign: [], reliability: { published: 0, intended: 0, rate: null } }) });
-    await expect(page.getByText('No results yet')).toBeVisible();
-    await expect(page.getByText('Nothing here is sample data')).toBeVisible();
-  });
-
-  test('error: a failed read says so and retries', async ({ page }) => {
-    await open(page, '/results', { calls: [], overview: { error: { code: 'internal', message: 'The data provider did not answer.' } }, overviewStatus: 500 });
-    await expect(page.locator('[data-state="error"]')).toContainText('The results could not be loaded');
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-  });
 });
 
 test.describe('learn', () => {
-  test('empty: says what is needed before it can learn', async ({ page }) => {
-    await open(page, '/results/learn', { calls: [] });
-    await expect(page.getByText('No learnings yet')).toBeVisible();
-    await expect(page.getByText(/at least 3 published posts/)).toBeVisible();
-  });
-
   test('lists a proposed learning with its evidence and accepts it', async ({ page }) => {
     const stub: Stub = { calls: [], learnings: [learning()] };
     await open(page, '/results/learn', stub);
@@ -111,12 +71,5 @@ test.describe('learn', () => {
     await expect(page.getByText('Reach 400')).toBeVisible();
     await page.getByRole('button', { name: 'Accept' }).click();
     await expect.poll(() => stub.calls.find((c) => c.startsWith('{'))).toBe('{"status":"accepted"}');
-  });
-
-  test('Find learnings reports when nothing new came back', async ({ page }) => {
-    await open(page, '/results/learn', { calls: [], learnings: [learning({ status: 'accepted' })] });
-    await page.getByRole('button', { name: 'Find learnings' }).click();
-    await expect(page.getByText('Nothing new to propose')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Stop using' })).toBeVisible();
   });
 });

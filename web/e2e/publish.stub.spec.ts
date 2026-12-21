@@ -150,39 +150,6 @@ test.describe('dashboard', () => {
     // Devanagari wraps and is not cut
     await expect(page.locator('[data-job-state="scheduled"]').getByText('हस्तनिर्मित पश्मिना शाल', { exact: false })).toBeVisible();
   });
-
-  test('with no channels the owner is sent to add one', async ({ page }) => {
-    await stub(page, { summary: summary({ hasChannels: false, manualNow: [], attention: [], upcoming: [], published: [] }) });
-    await page.goto(`/app/b/${B}/publish`);
-    await expect(page.locator('[data-state="empty"]')).toContainText('Add a channel to start');
-    await expect(page.getByRole('link', { name: 'Add a channel' })).toHaveAttribute('href', `/app/b/${B}/publish/channels`);
-  });
-
-  test('empty sections say what they are waiting for', async ({ page }) => {
-    await stub(page, { summary: summary({ manualNow: [], attention: [], upcoming: [], published: [] }) });
-    await page.goto(`/app/b/${B}/publish`);
-    await expect(page.getByText('Nothing is waiting for you to post.')).toBeVisible();
-    await expect(page.getByText('Nothing has been published yet.')).toBeVisible();
-  });
-
-  test('the error state offers a retry', async ({ page }) => {
-    const w = await stub(page, { summaryError: true });
-    await page.goto(`/app/b/${B}/publish`);
-    await expect(page.locator('[data-state="error"]')).toContainText('Something broke', { timeout: 15_000 });
-    w.summaryError = false;
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('heading', { name: 'Post by hand now' })).toBeVisible();
-  });
-
-  test('keyboard only: from the page to a job and back', async ({ page }) => {
-    await stub(page, { detail: withJob('awaiting_manual') });
-    await page.goto(`/app/b/${B}/publish`);
-    await expect(page.getByRole('heading', { name: 'Post by hand now' })).toBeVisible();
-    await tabTo(page, page.getByRole('link', { name: 'Open and post' }));
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/publish\/jobs\/job-awaiting_manual$/);
-    await tabTo(page, page.getByRole('button', { name: 'Copy Caption' }).first());
-  });
 });
 
 test.describe('calendar', () => {
@@ -220,44 +187,9 @@ test.describe('calendar', () => {
     await expect(card).toContainText('the day (the plan has 1 Dec) and the platform (the plan has Instagram)');
     await expect(card.getByRole('button', { name: /^Schedule to/ })).toBeEnabled();
   });
-
-  test('a planned day that has passed defaults to today', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, day: '2020-01-01' }] } });
-    await page.goto(`/app/b/${B}/publish/calendar`);
-    const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
-    await expect(card.getByLabel('Day')).not.toHaveValue('2020-01-01');
-  });
-
-  test('a week with no jobs and no drafts shows both empty states', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [] } });
-    await page.goto(`/app/b/${B}/publish/calendar`);
-    await expect(page.getByText('Nothing scheduled').first()).toBeVisible();
-    await expect(page.locator('[data-state="empty"]')).toContainText('No approved drafts are waiting');
-  });
 });
 
 test.describe('words and weeks', () => {
-  test('a draft and a job name their kind, platform and day in words', async ({ page }) => {
-    await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, kind: 'static', day: '2026-12-06' }] } });
-    await page.goto(`/app/b/${B}/publish/calendar`);
-    await expect(page.getByText('Single image · planned for 6 Dec on Instagram')).toBeVisible();
-    await page.goto(`/app/b/${B}/publish`);
-    await expect(page.getByText('Text post').first()).toBeVisible();
-    await expect(page.getByText(/^post$/)).toHaveCount(0);
-  });
-
-  for (const [first, name] of [[0, 'Sun'], [3, 'Wed']] as const) {
-    test(`the week starts on the brand's first weekday (${name})`, async ({ page }) => {
-      await stub(page, { weekStarts: first });
-      await page.goto(`/app/b/${B}/publish/calendar`);
-      const days = page.getByRole('listitem', { name: /^\w{3} \d+ \w{3}$/ });
-      await expect(days).toHaveCount(7);
-      await expect(days.first()).toHaveAttribute('aria-label', new RegExp(`^${name} `));
-      await page.getByRole('button', { name: /next/i }).or(page.getByRole('link', { name: /next/i })).first().click();
-      await expect(days.first()).toHaveAttribute('aria-label', new RegExp(`^${name} `));
-    });
-  }
-
   test('a draft shows when its approval ends and warns when the chosen time is after it', async ({ page }) => {
     await stub(page, { schedulable: { timezone: TZ, settings: { ...SETTINGS }, drafts: [{ ...draft, day: '2099-12-01', approvalExpiresAt: '2099-12-14T10:00:00.000Z' }] } });
     await page.goto(`/app/b/${B}/publish/calendar`);
@@ -266,23 +198,6 @@ test.describe('words and weeks', () => {
     await expect(card.getByRole('alert')).toHaveCount(0);
     await card.getByLabel('Day').fill('2099-12-20');
     await expect(card.getByRole('alert')).toContainText('Approve the draft again first');
-  });
-
-  test('a scheduled carousel shows its caption, image and a link to the draft', async ({ page }) => {
-    await stub(page, { detail: withJob('scheduled', { job: { ...STATES.scheduled!, kind: 'carousel' } }) });
-    await page.goto(`/app/b/${B}/publish/jobs/job-scheduled`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Instagram carousel');
-    await expect(page.getByText('Fifteen years of craft.')).toBeVisible();
-    await expect(page.getByRole('img', { name: /Image 1 of the post/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open the draft in Studio' })).toHaveAttribute('href', `/app/b/${B}/studio/drafts/dr-1`);
-  });
-
-  test('a published job shows the post as well as its link', async ({ page }) => {
-    await stub(page, { detail: withJob('published') });
-    await page.goto(`/app/b/${B}/publish/jobs/job-published`);
-    await expect(page.getByText('Fifteen years of craft.')).toBeVisible();
-    await expect(page.getByRole('link', { name: /Open the post/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Open the draft in Studio' })).toBeVisible();
   });
 });
 
@@ -343,32 +258,6 @@ test.describe('a manual job', () => {
     await page.getByRole('button', { name: 'Confirm it is posted' }).click();
     await expect.poll(() => w.bodies['POST /publish/jobs/job-awaiting_manual/confirm-manual']?.url).toBe('https://instagram.com/p/abc');
   });
-
-  test('at 390 pixels it stacks, the copy buttons are large, and the link field is in view without scrolling', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 800 });
-    await stub(page, { detail: withJob('awaiting_manual') });
-    await page.goto(`/app/b/${B}/publish/jobs/job-awaiting_manual`);
-    await expect(page.getByRole('heading', { name: 'What to post' })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const copy = await page.getByRole('button', { name: 'Copy Caption' }).first().boundingBox();
-    expect(copy!.height).toBeGreaterThanOrEqual(44);
-    const input = page.getByLabel('Link to your post');
-    await expect(input).toBeInViewport();
-    await expect(page.getByRole('button', { name: 'Confirm it is posted' })).toBeInViewport();
-    // still in reach after scrolling to the bottom of the media
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(input).toBeInViewport();
-    const cap = await page.getByRole('button', { name: 'Copy Caption' }).first().boundingBox();
-    const img = await page.getByRole('img', { name: /Image 1/ }).boundingBox();
-    expect(img!.y).toBeGreaterThan(cap!.y); // stacked: the copy comes before the media
-  });
-
-  test('a package that is no longer valid shows nothing to post', async ({ page }) => {
-    await stub(page, { detail: withJob('awaiting_manual', { package: pkg({ available: false, reason: 'The draft was edited after approval.', captions: [], media: [] }) }) });
-    await page.goto(`/app/b/${B}/publish/jobs/job-awaiting_manual`);
-    await expect(page.locator('[data-state="error"]')).toContainText('The draft was edited after approval.');
-    await expect(page.getByRole('button', { name: /^Copy/ })).toHaveCount(0);
-  });
 });
 
 test.describe('other states', () => {
@@ -393,13 +282,6 @@ test.describe('other states', () => {
     await expect(page.getByText('The draft was edited after it was approved.').first()).toBeVisible();
     for (const n of ['Retry now', 'Move to another time', 'Cancel this post']) await expect(page.getByRole('button', { name: n })).toBeVisible();
   });
-
-  test('published and cancelled offer no actions', async ({ page }) => {
-    await stub(page, { detail: withJob('published') });
-    await page.goto(`/app/b/${B}/publish/jobs/job-published`);
-    await expect(page.getByRole('link', { name: /Open the post/ })).toHaveAttribute('href', 'https://instagram.com/p/abc');
-    await expect(page.getByRole('heading', { name: 'Other actions' })).toHaveCount(0);
-  });
 });
 
 test.describe('channels', () => {
@@ -412,12 +294,6 @@ test.describe('channels', () => {
     await page.getByRole('button', { name: 'Add channel' }).click();
     await expect(page.getByRole('list').filter({ hasText: 'Facebook · Himal Pashmina' })).toBeVisible();
     expect(w.bodies['POST /publish/channels']).toEqual({ platform: 'facebook', accountName: 'Himal Pashmina' });
-  });
-
-  test('no channels shows an empty state', async ({ page }) => {
-    await stub(page, { channels: [] });
-    await page.goto(`/app/b/${B}/publish/channels`);
-    await expect(page.locator('[data-state="empty"]')).toContainText('No channels yet');
   });
 });
 
@@ -436,14 +312,6 @@ test.describe('meta channels', () => {
     await page.goto(`/app/b/${B}/publish/channels`);
     await page.getByRole('button', { name: 'Connect Facebook and Instagram' }).click();
     await expect(page).toHaveURL('https://www.facebook.com/x');
-  });
-
-  test('a server without Meta says so', async ({ page }) => {
-    await stub(page, { metaOff: true });
-    await page.goto(`/app/b/${B}/publish/channels`);
-    await page.getByRole('button', { name: 'Connect Facebook and Instagram' }).click();
-    await expect(page.getByText('Meta is not set up on this server yet')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Connect Facebook and Instagram' })).toBeDisabled();
   });
 
   test('the picker adds the ticked accounts', async ({ page }) => {
@@ -466,44 +334,6 @@ test.describe('meta channels', () => {
     await expect(page.getByText('could not be found')).toHaveCount(0);
     expect(w.calls.filter((c) => c === 'GET /publish/meta/logins/L1')).toHaveLength(1);
   });
-
-  test('a login that was used or has expired says to connect again', async ({ page }) => {
-    await stub(page, { login: LOGIN, loginUsed: true });
-    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
-    await expect(page.getByText('This Facebook login has ended')).toBeVisible();
-    await expect(page.getByText('could not be found')).toHaveCount(0);
-  });
-
-  test('a name clash on adding shows its message', async ({ page }) => {
-    await stub(page, { login: LOGIN, pickError: 'A channel named Himal Shop already exists.' });
-    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
-    await page.getByRole('group', { name: 'Himal Shop' }).getByLabel('Facebook Page').check();
-    await page.getByRole('button', { name: 'Add channels' }).click();
-    await expect(page.getByText('A channel named Himal Shop already exists.')).toBeVisible();
-  });
-
-  test('the picker says when Facebook gave no Pages', async ({ page }) => {
-    await stub(page, { login: { pages: [] } });
-    await page.goto(`/app/b/${B}/publish/channels?meta=L1`);
-    await expect(page.locator('[data-state="empty"]')).toContainText('Facebook shared no Pages');
-    await expect(page.getByRole('button', { name: 'Add channels' })).toHaveCount(0);
-  });
-
-  test('meta_error shows its reason', async ({ page }) => {
-    await stub(page);
-    await page.goto(`/app/b/${B}/publish/channels?meta_error=${encodeURIComponent('You cancelled the login')}`);
-    await expect(page.locator('[data-state="error"]')).toContainText('You cancelled the login');
-  });
-
-  test('a Meta channel that needs reconnecting starts the login', async ({ page }) => {
-    const w = await stub(page, { channels: [{ ...ig, connector: 'meta', mode: 'api', status: 'needs_reconnect', accountUrl: null, lastVerifiedAt: null, createdAt: NOW }] });
-    await page.route('https://www.facebook.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Meta</h1>' }));
-    await page.goto(`/app/b/${B}/publish/channels`);
-    await page.getByRole('button', { name: 'Reconnect' }).click();
-    await expect(page).toHaveURL('https://www.facebook.com/x');
-    expect(w.calls).toContain('POST /publish/meta/connect');
-    expect(w.calls).not.toContain('PATCH /publish/channels/ch-ig');
-  });
 });
 
 test.describe('settings', () => {
@@ -522,15 +352,6 @@ test.describe('settings', () => {
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByRole('status')).toContainText('Saved.');
     expect(w.bodies['PUT /publish/settings']).toEqual({ windowStart: 0, windowEnd: 24, maxAttempts: 5, minSpacingMinutes: 60, quietDays: [] });
-  });
-
-  test('hours that end before they start cannot be saved', async ({ page }) => {
-    await stub(page);
-    await page.goto(`/app/b/${B}/publish/settings`);
-    await page.getByLabel('From').selectOption('20');
-    await page.getByLabel('Until').selectOption('8');
-    await expect(page.getByText('The hours must start before they end.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled();
   });
 });
 

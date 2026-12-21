@@ -22,10 +22,10 @@ test('post an existing photo without a plan and require explicit owner self-appr
   await page.goto('/app/b' + b + '/assets');
   await page.getByLabel('Select Garden').check();
   await page.getByRole('link', { name: /Make a post/ }).click();
-  await page.getByLabel('Alt text', { exact: true }).fill('Morning in the garden');
+  await page.getByLabel(/^Alt text for/).fill('Morning in the garden');
   await page.getByLabel('Facebook', { exact: true }).check();
-  await page.getByLabel('Caption', { exact: true }).fill('Morning in the garden');
-  await page.getByLabel('Call to action', { exact: true }).fill('Visit us');
+  await page.getByLabel('Caption in English').fill('Morning in the garden');
+  await page.getByLabel('Call to action in English').fill('Visit us');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/studio\/drafts\//);
   const draftId = page.url().split('/').pop();

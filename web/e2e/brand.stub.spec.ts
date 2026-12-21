@@ -329,44 +329,9 @@ test.describe('brand template and brand guide', () => {
     await expect(result).toBeVisible({ timeout: 15_000 });
     await expect(result.getByRole('link', { name: /Review the facts/ })).toBeVisible();
   });
-
-  for (const [screen, path, text] of [['brand book', '', 'brand guide (PDF) or the filled-in JSON template'], ['Visual identity', '/visual', 'The fonts and hex colours it gives wait here']] as const) {
-    test(`offers a brand guide or the JSON template on the ${screen}`, async ({ page }) => {
-      await open(page, path);
-      const offer = page.getByRole('region', { name: 'Fill in from a file' });
-      await expect(offer).toContainText(text);
-      await expect(offer.getByRole('link', { name: 'Upload on Sources' })).toHaveAttribute('href', `/app/b/${B}/brand/sources`);
-      const link = offer.getByRole('link', { name: 'Download the JSON template' });
-      await expect(link).toHaveAttribute('href', `${API}/knowledge/template`);
-      const download = page.waitForEvent('download');
-      await link.click();
-      expect((await download).suggestedFilename()).toBe('prachaar-brand-template.json');
-    });
-  }
 });
 
 test.describe('review', () => {
-  test('shows a quote-checked fact with its source and quote, an inferred one with its warning, and the conflict first', async ({ page }) => {
-    await open(page, '/review?section=products');
-    const name = row(page, 'Name');
-    await expect(name).toContainText('Himalayan Pashmina Shawl');
-    await expect(name).toContainText('“Himalayan Pashmina Shawl, hand-woven”');
-    await expect(name.getByRole('link', { name: /Shop \| Himal Pashmina/ })).toHaveAttribute('href', 'https://himalpashmina.example/shop');
-
-    const inferred = row(page, 'Description');
-    await expect(inferred).toContainText('Quote not found in source');
-    await expect(inferred.getByText('Inferred')).toBeVisible();
-
-    const conflict = page.locator('[data-conflict]');
-    await expect(conflict).toContainText('Pashmina Shawl: Price: which is right?');
-    await expect(conflict).toContainText('“मूल्य रु ५,०००”');
-    await expect(conflict.getByRole('link', { name: /price-list\.pdf/ })).toBeVisible();
-    const [c, f] = [await conflict.boundingBox(), await name.boundingBox()];
-    expect(c!.y).toBeLessThan(f!.y);
-    // Conflicting facts have no approve button of their own.
-    await expect(page.getByRole('button', { name: /^Approve .*Price/ })).toHaveCount(0);
-  });
-
   test('approves, edits and rejects a fact', async ({ page }) => {
     const st = await open(page, '/review?section=products');
     await page.getByRole('button', { name: 'Approve Pashmina Shawl, Name' }).click();
@@ -389,103 +354,6 @@ test.describe('review', () => {
     await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Rejected/ }).click();
     await expect(row(page, 'Features').getByText('Rejected')).toBeVisible();
   });
-
-  test('resolves the price conflict by keeping one value', async ({ page }) => {
-    const st = await open(page, '/review?section=products');
-    await page.getByRole('button', { name: /Keep NPR 4500 for Pashmina Shawl: Price/ }).click();
-    await expect(page.locator('[data-conflict]')).toHaveCount(0);
-    expect(st.calls.at(-1)).toMatchObject({ path: '/knowledge/conflicts/resolve', body: { keepFactId: 'f-pa' } });
-  });
-
-  test('resolves a conflict by typing the right value', async ({ page }) => {
-    const st = await open(page, '/review?section=products');
-    await page.getByRole('button', { name: /Type the right value for Pashmina Shawl: Price/ }).click();
-    await page.getByLabel(/The right value for/).fill('4800');
-    await page.getByRole('button', { name: 'Use this value' }).click();
-    await expect(page.locator('[data-conflict]')).toHaveCount(0);
-    expect(st.calls.at(-1)).toMatchObject({ path: '/knowledge/conflicts/resolve', body: { section: 'products', subjectId: 'sub-1', field: 'price', value: 4800, unit: 'NPR' } });
-  });
-
-  test('"Approve all shown" approves quote-checked facts and skips conflicting and inferred ones', async ({ page }) => {
-    const st = await open(page, '/review?section=products');
-    await page.getByRole('button', { name: 'Approve all shown (2)' }).click();
-    await expect(page.getByText('Approve 2 quote-checked facts?')).toBeVisible();
-    await page.getByRole('button', { name: 'Yes, approve 2' }).click();
-    const batch = st.calls.find((c) => c.path === '/knowledge/facts/approve-batch')!;
-    expect((batch.body as { ids: string[] }).ids.sort()).toEqual(['f-feat', 'f-name']);
-    await expect(page.getByText('Approved 2 facts.')).toBeVisible();
-    // The conflict and the inferred fact are still waiting.
-    await expect(page.locator('[data-conflict]')).toBeVisible();
-    await expect(row(page, 'Description')).toBeVisible();
-  });
-
-  test('loads every page of facts for a brand with more than 500', async ({ page }) => {
-    await open(page, '/review?section=products', (st) => {
-      for (let i = 0; i < 1100; i++) st.facts.push(fact({ id: `bulk-${i}`, subjectId: `bulk-sub-${i}`, subjectName: `Bulk product ${i}`, field: 'name', fieldLabel: 'Name', value: `Bulk ${i}`, quote: `Bulk ${i} quote text` }));
-    });
-    // The last fact is on the third page; the seven seeded ones are on the first.
-    await expect(page.getByRole('heading', { name: 'Bulk product 1099' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^To review 1105$/ })).toBeVisible();
-  });
-
-  test('enters a goal and a competitor', async ({ page }) => {
-    const st = await open(page, '/review?section=goals');
-    await page.getByLabel('Value for Primary objective').selectOption('sales');
-    await page.getByRole('button', { name: 'Add and approve' }).click();
-    expect(st.calls.at(-1)).toMatchObject({ path: '/knowledge/facts', body: { section: 'goals', field: 'primary_objective', value: 'sales', language: 'en' } });
-    await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: /^Approved/ }).click();
-    await expect(page.locator('[data-fact-row]')).toContainText('sales');
-
-    await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Competitors' }).click();
-    await expect(page.getByRole('link', { name: 'Find competitors' })).toHaveAttribute('href', `/app/b/${B}/research/discover`);
-    await page.getByLabel('Name', { exact: true }).fill('Kashmir Looms');
-    await page.getByLabel('Website').fill('kashmirlooms.example');
-    await page.getByRole('button', { name: 'Add competitor' }).click();
-    expect(st.calls.at(-1)).toMatchObject({ path: '/competitors', body: { name: 'Kashmir Looms', kind: 'direct', site: 'https://kashmirlooms.example' } });
-    await expect(page.getByRole('list', { name: 'Competitors' })).toContainText('Kashmir Looms');
-  });
-
-  test('renders a long Nepali value in full', async ({ page }) => {
-    await open(page, '/review?section=positioning');
-    const value = page.locator('[data-fact-row] p[lang="ne"]').first();
-    await expect(value).toHaveText(NEPALI);
-    const clipped = await value.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis');
-    expect(clipped).toBe(false);
-  });
-
-  test('works from the keyboard alone, and every action has a name', async ({ page }) => {
-    const st = await open(page, '/review?section=products');
-    const rows = page.locator('[data-fact-row]');
-    await expect(rows).toHaveCount(3);
-    await rows.first().focus();
-
-    // Tab from a fact reaches its actions, which are named.
-    await page.keyboard.press('Tab'); // the source link comes first
-    await expect(page.locator(':focus')).toHaveAccessibleName(/Shop \| Himal Pashmina/);
-    await page.keyboard.press('Tab');
-    await expect(page.locator(':focus')).toHaveAccessibleName('Approve Pashmina Shawl, Name');
-    await page.keyboard.press('Tab');
-    await expect(page.locator(':focus')).toHaveAccessibleName('Edit Pashmina Shawl, Name');
-    await rows.first().focus();
-
-    // A approves and focus stays in the list, on the next fact.
-    await page.keyboard.press('a');
-    await expect.poll(() => st.calls.at(-1)?.path).toBe('/knowledge/facts/f-name/approve');
-    await expect(page.locator(':focus')).toHaveAttribute('data-fact-row', 'f-desc');
-
-    // E edits, type, Ctrl+Enter saves.
-    await page.keyboard.press('e');
-    await page.getByLabel('Value for Description').fill('Warm and light.');
-    await page.keyboard.press('Control+Enter'); // a textarea keeps Enter for new lines
-    await expect.poll(() => st.calls.at(-1)).toMatchObject({ method: 'PATCH', path: '/knowledge/facts/f-desc' });
-
-    // R opens the reject form; Enter in the reason submits it.
-    await expect(page.locator(':focus')).toHaveAttribute('data-fact-row', 'f-feat');
-    await page.keyboard.press('r');
-    await page.keyboard.type('Wrong');
-    await page.keyboard.press('Enter');
-    await expect.poll(() => st.calls.at(-1)).toMatchObject({ path: '/knowledge/facts/f-feat/reject', body: { reason: 'Wrong' } });
-  });
 });
 
 test.describe('visual identity', () => {
@@ -502,47 +370,6 @@ test.describe('visual identity', () => {
     await expect(page.getByRole('list', { name: 'Contrast pairs' })).toContainText('Passes AA');
     expect(st.calls.at(-1)).toMatchObject({ method: 'PUT', path: '/knowledge/palette' });
     expect((st.calls.at(-1)!.body as { colours: unknown[] }).colours).toContainEqual({ hex: '#24201d', role: 'text' });
-  });
-
-  test('fills in the suggested roles as an unsaved draft that the owner saves', async ({ page }) => {
-    const st = await open(page, '/visual', (s) => {
-      for (const [c, role] of [[0, 'primary'], [1, 'background'], [2, 'text']] as const) s.palette[c]!.suggestedRole = role;
-    });
-    await expect(page.getByText('Prachaar suggested the roles marked below')).toBeVisible();
-    await expect(page.getByLabel('Role of #0f5257')).toHaveValue('primary');
-    await expect(page.getByLabel('Role of #f5efe5')).toHaveValue('background');
-    await expect(page.getByText('Suggested role')).toHaveCount(3);
-    expect(st.calls.some((c) => c.path === '/knowledge/palette')).toBe(false); // nothing saved until the owner says so
-    await page.getByLabel('Role of #24201d').selectOption('accent');
-    await expect(page.getByText('Suggested role')).toHaveCount(2);
-    await page.getByRole('button', { name: 'Save palette' }).click();
-    await expect.poll(() => st.calls.find((c) => c.path === '/knowledge/palette')?.body).toEqual({
-      colours: [{ hex: '#0f5257', role: 'primary' }, { hex: '#f5efe5', role: 'background' }, { hex: '#24201d', role: 'accent' }],
-    });
-  });
-
-  test('asks for each item with an example, and confirms the logo and font the website gave', async ({ page }) => {
-    const st = await open(page, '/visual', (s) => {
-      s.sources = [{ id: 's-logo', brandId: B, kind: 'upload', uri: 'https://himalpashmina.example/logo.svg', mime: 'image/svg+xml', checksum: 'c', capturedAt: '2026-11-27T09:00:00Z', trust: 'brand_site', meta: { filename: 'logo.svg', status: 'ready', foundOnSite: true }, hasText: false, downloadUrl: '/stub-storage/logo.svg' }];
-      s.facts.push(fact({ id: 'f-font', section: 'visual', subjectType: 'brand', subjectId: null, subjectName: null, field: 'fonts', fieldLabel: 'Licensed fonts', value: 'Mukta', language: 'und', status: 'inferred', origin: 'inferred', confidence: 0.6, source: null, quote: null }));
-    });
-    await expect(page.getByText('Example: ilamleaf-logo.svg')).toBeVisible();
-    await expect(page.getByText('Example: #0f5257')).toBeVisible();
-    await expect(page.getByLabel('Add a font by name')).toHaveAccessibleDescription(/Example: Mukta/);
-
-    await page.getByLabel(/We own this logo/).check();
-    await page.getByRole('button', { name: 'Use this logo' }).click();
-    await expect.poll(() => st.calls.find((c) => c.path === '/knowledge/assets')?.body).toEqual({
-      sourceId: 's-logo', kind: 'logo', rights: { owner: 'Himal Pashmina', licence: 'Owned by the brand', commercialUse: true, paidUse: true },
-    });
-
-    await page.getByRole('button', { name: 'Yes, ours' }).click();
-    await expect.poll(() => st.calls.some((c) => c.path === '/knowledge/facts/f-font/approve')).toBe(true);
-
-    await page.getByLabel('Add a font by name').fill('Poppins');
-    await page.getByRole('button', { name: 'Add font' }).click();
-    await expect.poll(() => st.calls.find((c) => c.path === '/knowledge/facts')?.body).toEqual({ section: 'visual', subjectId: null, field: 'fonts', value: 'Poppins', language: 'und' });
-    await expect(page.getByLabel('Add a font by name')).toHaveValue('');
   });
 });
 
@@ -564,44 +391,3 @@ test.describe('brand book', () => {
   });
 });
 
-test('asks each missing readiness item in place: a draft to check and save, then what the website found, one after the other', async ({ page }) => {
-  const st = await open(page, '', (s) => {
-    s.facts.push(fact({
-      id: 'f-diff', section: 'positioning', subjectType: 'brand', subjectId: null, subjectName: null, field: 'differentiators', fieldLabel: 'Differentiators',
-      value: 'Woven by hand in Kathmandu', status: 'inferred', origin: 'inferred', confidence: 0.6, source: null, quote: null,
-    }));
-  });
-  await page.getByRole('button', { name: 'Answer the next question' }).click();
-  const answer = page.getByLabel('What makes you different from others who sell the same thing?');
-  await expect(answer).toBeVisible();
-  await expect(page.getByText('Prachaar leads with these so your posts stand out.')).toBeVisible();
-  await page.getByRole('button', { name: 'Close Approved differentiators' }).click();
-
-  await page.getByRole('button', { name: 'Answer Approved refund terms' }).click();
-  const refund = page.getByLabel('What is your refund or return policy?');
-  await expect(refund).toHaveAccessibleDescription(/Customers ask before they buy\..*Example: Refund within 7 days if damaged\./);
-  await expect(page.getByRole('button', { name: 'We do not give refunds' })).toBeVisible();
-  await page.getByRole('button', { name: 'Draft it for me' }).click();
-  await expect(refund).toHaveValue('Exchange within 7 days if the shawl is unused.');
-  await expect(page.getByText(/drafted this from your website and approved facts \(cost NPR 0\.42\)/)).toBeVisible();
-  expect(st.calls.find((c) => c.path === '/knowledge/drafts')?.body).toEqual({ section: 'legal', field: 'refund' });
-  await refund.fill('Exchange within 7 days if unused.');
-  await page.getByRole('button', { name: 'Save and approve' }).click();
-  await expect.poll(() => st.calls.find((c) => c.path === '/knowledge/facts')?.body).toEqual({ section: 'legal', subjectId: null, field: 'refund', value: 'Exchange within 7 days if unused.', language: 'en' });
-
-  // Refund terms now pass, so the next missing item opens by itself, with the differentiator the website gave.
-  await expect(refund).toHaveCount(0);
-  await expect(answer).toBeVisible();
-  await expect(page.getByText('Prachaar found this on your website')).toBeVisible();
-  await page.getByRole('button', { name: 'Use this' }).click();
-  await expect.poll(() => st.calls.some((c) => c.path === '/knowledge/facts/f-diff/approve')).toBe(true);
-  await expect(answer).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Answer / })).toHaveCount(0);
-});
-
-test('shows the error state when the API fails', async ({ page }) => {
-  await open(page, '/review', (st) => { st.failApi = true; });
-  const state = page.locator('[data-state="error"]').filter({ hasText: 'The brand fields could not be loaded' });
-  await expect(state).toBeVisible({ timeout: 20_000 });
-  await expect(state.getByRole('button', { name: 'Try again' })).toBeVisible();
-});

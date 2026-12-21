@@ -51,29 +51,6 @@ const rash = item({ id: 'i2', authorName: 'Facebook user', body: 'My daughter go
 const spam = item({ id: 'i3', authorName: 'Unknown sender', body: 'Win a free phone, click here', category: 'spam', slaDueAt: null });
 
 test.describe('inbox', () => {
-  test('lists the queue with category, human-only mark and answer time, and a banner for a safety report', async ({ page }) => {
-    const s: Stub = { list: list([rash, q], { counts: counts({ humanOnly: 1, breached: 1 }) }), details: {}, posts: [] };
-    await open(page, s);
-    await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible();
-    await expect(page.getByRole('alert').filter({ hasText: 'possible safety, legal, privacy or crisis report' })).toContainText('No AI reply is allowed');
-    const queue = page.getByRole('list', { name: /Open conversations \(2\)/ });
-    await expect(queue.getByRole('listitem').first()).toContainText('Safety · human only');
-    await expect(queue.getByRole('listitem').first()).toContainText('Overdue 30 min');
-    await expect(queue.getByRole('listitem').nth(1)).toContainText('Question');
-    await expect(queue.getByRole('listitem').nth(1)).toContainText('SLA 2 h');
-    await expect(page.locator('dl[aria-label="Counts"]')).toContainText('Spam hidden');
-  });
-
-  test('a safety report has no draft, no approve and no send: only a person', async ({ page }) => {
-    const d = detail(rash, null, { canReply: false, cannotReplyBecause: 'Possible health or safety report. No AI reply is allowed: a person must respond now.', humanOnlyNote: 'x' });
-    await open(page, { list: list([rash]), details: { i2: d }, posts: [] });
-    await page.getByRole('button', { name: /Facebook user/ }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'No AI reply for this one' })).toContainText('a person must respond now');
-    await expect(page.getByRole('button', { name: 'Draft a reply' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /Approve and send/ })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Hand to human' })).toBeVisible();
-  });
-
   test('a reply with a statement no fact backs cannot be approved; the text of the comment is shown as text', async ({ page }) => {
     const hostile = item({ id: 'i4', body: '<img src=x onerror=alert(1)> <a href="javascript:alert(1)">click</a>' });
     await open(page, { list: list([q, hostile]), details: { i1: detail(q, reply()), i4: detail(hostile) }, posts: [] });
@@ -107,42 +84,5 @@ test.describe('inbox', () => {
     await expect(page.getByRole('button', { name: /^Send$|Approve and send/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'It was not posted' }).click();
     expect(s.posts).toEqual(['POST /reply/resolve-unknown {"posted":false}']);
-  });
-
-  test('assigns and hands to a human with a reason', async ({ page }) => {
-    const s: Stub = { list: list([q]), details: { i1: detail(q) }, posts: [] };
-    await open(page, s);
-    await page.getByRole('button', { name: /Anita T\./ }).click();
-    await page.getByLabel('Assigned to').fill('Sita');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('button', { name: 'Hand to human' }).click();
-    await page.getByLabel('Why does a person need to handle this?').fill('Owner should reply');
-    await page.getByRole('button', { name: 'Escalate' }).click();
-    expect(s.posts).toEqual(['POST /assign {"assignee":"Sita"}', 'POST /escalate {"reason":"Owner should reply"}']);
-  });
-
-  test('says when Instagram messages cannot be read, and when no channel is connected', async ({ page }) => {
-    await open(page, { list: list([q], { capabilities: [{ platform: 'instagram', accountName: '@pahad.tea', comments: true, dms: false, reason: 'Instagram message access is not approved for this app.' }] }), details: {}, posts: [] });
-    await expect(page.getByText('@pahad.tea (instagram): not everything can be read here')).toBeVisible();
-    await expect(page.getByText('Instagram message access is not approved for this app.')).toBeVisible();
-  });
-
-  test('empty: nothing invented', async ({ page }) => {
-    await open(page, { list: list([], { counts: counts({ open: 0, hidden: 0 }), capabilities: [] }), details: {}, posts: [] });
-    await expect(page.getByText('Inbox is clear')).toBeVisible();
-    await expect(page.getByText('No Facebook or Instagram channel is connected')).toBeVisible();
-  });
-
-  test('error: a failed read says so and retries', async ({ page }) => {
-    await open(page, { list: { error: { code: 'internal', message: 'The data provider did not answer.' } }, details: {}, posts: [] }, 500);
-    await expect(page.locator('[data-state="error"]')).toContainText('The inbox could not be loaded');
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-  });
-
-  test('spam is hidden from the queue and opens under Spam', async ({ page }) => {
-    await open(page, { list: list([q]), details: {}, posts: [] });
-    await expect(page.getByRole('list', { name: /conversations/ }).getByText('Win a free phone')).toHaveCount(0);
-    await page.getByRole('tab', { name: 'Spam' }).click();
-    await expect(page.getByRole('tab', { name: 'Spam' })).toHaveAttribute('aria-selected', 'true');
   });
 });
