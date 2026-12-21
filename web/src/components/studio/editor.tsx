@@ -8,6 +8,7 @@ import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } fr
 import { Async, BackLink, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { ChecksPanel, CharCount, VersionsPanel, captionLength, useAltSuggest } from './checks';
+import { ChannelPick, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from './own';
 import { SlidePictures } from './pictures';
 import { Preview } from './preview';
 import { CHECK_LABEL, LANGUAGE_LABEL, NO_COST, cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useDraft, useTemplates, whyUnavailable, type Asset, type DraftView, type Ratio, type Template } from './lib';
@@ -25,6 +26,9 @@ type Form = {
   scenes: Schemas['StudioScene'][];
   template: Template;
   ratios: Ratio[];
+  /** own posts: the files in posting order and the platforms */
+  media: OwnMedia[];
+  channels: string[];
 };
 
 const toForm = (v: DraftView): Form => ({
@@ -36,9 +40,11 @@ const toForm = (v: DraftView): Form => ({
   scenes: v.content.scenes,
   template: v.content.template,
   ratios: v.content.ratios,
+  media: (v.content.media ?? []).map((m) => ({ assetId: m.assetId, alt: m.alt ?? '' })),
+  channels: v.draft.kind === 'own' ? v.channels : [],
 });
 
-const toPatch = (f: Form, baseVersion: number): Schemas['StudioContentPatch'] => ({
+const toPatch = (f: Form, baseVersion: number, own: Schemas['Asset'][] | null): Schemas['StudioContentPatch'] => ({
   copies: f.copies
     .map((c) => ({
       language: c.language,
@@ -50,7 +56,8 @@ const toPatch = (f: Form, baseVersion: number): Schemas['StudioContentPatch'] =>
   ...(f.slides.length ? { slides: f.slides } : {}),
   ...(f.scenes.length ? { scenes: f.scenes } : {}),
   template: f.template,
-  ...(f.ratios.length ? {ratios:f.ratios}:{}),
+  ...(f.ratios.length ? { ratios: f.ratios } : {}),
+  ...(own ? { media: toBody(f.media, own), channels: f.channels as NonNullable<Schemas['StudioContentPatch']['channels']> } : {}),
   baseVersion,
 });
 
@@ -72,7 +79,8 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
   const isReady = v.draft.status === 'ready';
   const reason = dirty ? 'Save your changes first: Ready applies to a saved version.' : v.cannotMarkReadyReason ?? 'Something still blocks this draft.';
   const canReady = !dirty && v.canMarkReady && !isReady;
-  const title = v.planItem?.idea ?? `${label(v.channel)} ${label(v.draft.kind).toLowerCase()}`;
+  const own = v.draft.kind === 'own';
+  const title = v.planItem?.idea ?? (own ? 'Your own post' : `${label(v.channel)} ${label(v.draft.kind).toLowerCase()}`);
   const blocking = v.findings.filter((f) => f.blocking);
 
   return (
@@ -82,7 +90,7 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
         title={title}
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{label(v.channel)} · {label(v.draft.kind)}</span>
+            <span>{own ? v.channels.map((c) => label(c)).join(', ') : `${label(v.channel)} · ${label(v.draft.kind)}`}</span>
             <span className="num">Version {v.version.version}, written by {v.version.origin === 'model' ? 'the model' : 'you'}</span>
             <StatusBadge status={isReady ? 'completed' : 'draft'} label={isReady ? `Ready as version ${v.draft.readyVersion}` : undefined} />
           </span>
@@ -106,7 +114,7 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
           {isReady ? 'Ready. Editing it makes a new version and puts it back to draft.' : canReady ? 'Nothing blocks this draft. Mark it ready when you are happy with it.' : reason}
         </p>
         <MutationError error={render.error ?? ready.error} />
-        {!v.planApproved ? (
+        {!v.planApproved && !own ? (
           <StateBlock state="stale" size="inline" title="This plan item is no longer approved">
             {v.planItem ? 'Its week went back to draft.' : 'The plan item was deleted.'} The draft stays readable and editable, but it cannot be written again.
           </StateBlock>
@@ -219,9 +227,10 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
   const [initial] = useState(() => toForm(v));
   const [f, setF] = useState<Form>(initial);
   const templates = useTemplates(brandId);
+  const assets = useAssets(brandId);
   const dirty = JSON.stringify(f) !== JSON.stringify(initial);
   const patch = useAct(brandId, () =>
-    unwrap(api.PATCH('/api/brands/{brandId}/studio/drafts/{id}', { params: { path: { brandId, id: v.draft.id } }, body: toPatch(f, v.version.version) })),
+    unwrap(api.PATCH('/api/brands/{brandId}/studio/drafts/{id}', { params: { path: { brandId, id: v.draft.id } }, body: toPatch(f, v.version.version, v.draft.kind === 'own' ? (assets.data ?? []) : null) })),
   );
   // The header owns the Save button; this form owns the data.
   const submit = () => patch.mutate();
@@ -233,6 +242,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
   const upd = <T,>(list: T[], i: number, part: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...part } : x));
   const tpl = templates.data?.templates ?? (['headline', 'offer', 'quote'] as const).map((name) => ({ name, label: name[0]!.toUpperCase() + name.slice(1), description: '' }));
   const sizes = templates.data?.ratios ?? (['1:1', '4:5', '9:16', '16:9'] as const).map((ratio) => ({ ratio, label: ratio, width: 0, height: 0 }));
+  const issues = v.draft.kind === 'own' ? ownIssues(f.media, f.channels, assets.data ?? []) : [];
   const slideWord = v.draft.kind === 'static' ? 'Image' : 'Slide';
 
   return (
@@ -241,6 +251,17 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
       className="grid gap-6"
       onSubmit={(e) => { e.preventDefault(); if (dirty) submit(); }}
     >
+      {v.draft.kind === 'own' ? (
+        <fieldset className="panel grid gap-4 p-4">
+          <legend className="sr-only">Photos or video</legend>
+          <h2 className="text-lg font-semibold" aria-hidden>Photos or video</h2>
+          <p className="text-sm text-muted">Posted exactly as uploaded: one video, or 1 to 10 photos in this order.</p>
+          <MediaPicker brandId={brandId} value={f.media} onChange={(m) => set('media', m)} />
+          <ChannelPick value={f.channels} onChange={(c) => set('channels', c)} />
+          <Issues issues={issues} />
+        </fieldset>
+      ) : null}
+
       {v.draft.kind === 'video' ? (
         <fieldset className="panel grid gap-3 p-4">
           <legend className="sr-only">Script</legend>

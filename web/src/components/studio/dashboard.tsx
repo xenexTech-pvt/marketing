@@ -1,7 +1,6 @@
 'use client';
 
 import { useBrand } from '@/components/app';
-import { useLibrary, NO_FILTERS } from '../assets/data';
 import type { Schemas } from '@/lib/api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, FileText, ImageOff, Sparkles } from 'lucide-react';
@@ -10,7 +9,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Async, CostConfirm, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId, WeekNav } from '@/components/app';
 import { api, unwrap, type Money } from '@/lib/api/client';
-import { cancelRun, fetchRun, retryRun, runKey, useAct, useOverview, type Overview, type OverviewItem } from './lib';
+import { cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useOverview, LANGUAGE_LABEL, type Overview, type OverviewItem } from './lib';
+import { ChannelPick, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from './own';
 import { addDays, formatYmd, weekRange } from '@/lib/time';
 import { label } from '@/lib/labels';
 
@@ -23,9 +23,9 @@ export function Dashboard() {
   const go = (w?: string) => router.push(`/app/b/${brandId}/studio${w ? `?week=${w}` : ''}`);
   return (
     <>
-      <PageHeader actions={<Link className="btn btn-primary" href={'/app/b/'+brandId+'/studio?media='}>New post</Link>} title="Studio" description="Each approved plan item becomes a draft: the copy, and the picture or video where the format needs one." />
-      {media!==null && <Composer key={media} brandId={brandId} initial={media.split(',').filter(Boolean)}/>}
-      <Async q={overview} what="studio week">{(o) => <>{o.own?.map(d=><Link className="block border-b border-line py-3" key={d.id} href={'/app/b/'+brandId+'/studio/drafts/'+d.id}>{d.excerpt || 'Own post'} · {d.channels.join(', ')} · {d.status}</Link>)}<Week brandId={brandId} o={o} onWeek={go} /></>}</Async>
+      <PageHeader title="Studio" description="Each approved plan item becomes a draft: the copy, and the picture or video where the format needs one." actions={<Link className="btn btn-primary" href={`/app/b/${brandId}/studio?media=`}>New post</Link>} />
+      {media !== null ? <Composer key={media} brandId={brandId} initial={media.split(',').filter(Boolean)} /> : null}
+      <Async q={overview} what="studio week">{(o) => <><OwnPosts brandId={brandId} own={o.own} /><Week brandId={brandId} o={o} onWeek={go} /></>}</Async>
     </>
   );
 }
@@ -195,33 +195,84 @@ function Thumb({ url, drafted, textOnly, alt }: { url: string | null; drafted: b
   );
 }
 
-function Composer({brandId,initial}:{brandId:string;initial:string[]}) {
- const router=useRouter();
- const brand=useBrand(brandId);
- const lib=useLibrary(brandId,NO_FILTERS);
- const [ids,setIds]=useState(initial);
- const save=useAct(brandId,async(form:FormData)=>{
-  const read=(name:string)=>String(form.get(name)??'').trim();
-  const body:Schemas['StudioOwnCreate']={
-   media:ids.map(assetId=>({assetId,alt:read(assetId)})),
-   channels:form.getAll('platform') as Schemas['StudioOwnCreate']['channels'],
-   copies:(brand.data?.languages??[]).map(language=>({language,factIds:[],caption:read(language+'caption'),hashtags:read(language+'hashtags').split(/[\s,]+/).filter(Boolean),cta:read(language+'cta')}))
-  };
-  const v=await unwrap(api.POST('/api/brands/{brandId}/studio/drafts/own',{params:{path:{brandId}},body}));
-  router.push('/app/b/'+brandId+'/studio/drafts/'+v.draft.id);
- });
- return <form className="panel mb-6 grid gap-5 p-5" onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget))}}>
- <h2 className="text-lg font-semibold">Choose up to ten photos or one video</h2>
- <Async q={lib} what="library">{data=><div className="grid gap-3 sm:grid-cols-3">
- {data.items.filter(a=>!a.rightsView.blocked && a.kind!=='font').map(a=><div key={a.id}>
- <label className="flex items-center gap-2"><input type="checkbox" checked={ids.includes(a.id)} onChange={e=>setIds(e.target.checked?[...ids,a.id]:ids.filter(id=>id!==a.id))}/>
- {a.kind!=='video' && <img className="size-14 object-cover" alt="" src={a.source.downloadUrl}/>}{a.name}</label>
- {ids.includes(a.id)&&<label>Alt text<input className="input" name={a.id}/></label>}</div>)}
- <Link className="underline" href={'/app/b/'+brandId+'/assets'}>Upload in Assets</Link></div>}</Async>
- <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 font-semibold">Channels</legend>{['facebook','instagram','tiktok','youtube','linkedin','x','whatsapp','email','website'].map(p=><label key={p}><input type="checkbox" name="platform" value={p}/> {label(p)}</label>)}</fieldset>
- <Async q={brand} what="brand">{b=><>{b.languages.map(l=><fieldset key={l} className="grid gap-3"><legend className="font-semibold">{l}</legend>
- <label>Caption<textarea className="input" rows={4} name={l+'caption'}/></label>
- <label>Hashtags<input className="input" name={l+'hashtags'}/></label>
- <label>Call to action<input className="input" name={l+'cta'}/></label></fieldset>)}</>}</Async>
- <MutationError error={save.error}/><button className="btn btn-primary" disabled={save.isPending||!ids.length||!brand.data}>Save draft</button></form>
+/** A post made of the owner's own photos or one video: no plan item, no model. */
+function Composer({ brandId, initial }: { brandId: string; initial: string[] }) {
+  const router = useRouter();
+  const brand = useBrand(brandId);
+  const assets = useAssets(brandId);
+  const [media, setMedia] = useState<OwnMedia[]>(() => initial.map((assetId) => ({ assetId, alt: '' })));
+  const [channels, setChannels] = useState<string[]>([]);
+  const [text, setText] = useState<Record<string, { caption: string; hashtags: string; cta: string }>>({});
+  const issues = ownIssues(media, channels, assets.data ?? []);
+  const save = useAct(brandId, async () => {
+    const body: Schemas['StudioOwnCreate'] = {
+      media: toBody(media, assets.data ?? []),
+      channels: channels as Schemas['StudioOwnCreate']['channels'],
+      copies: (brand.data?.languages ?? []).map((language) => {
+        const t = text[language] ?? { caption: '', hashtags: '', cta: '' };
+        return { language, factIds: [], caption: t.caption.trim(), hashtags: t.hashtags.split(/[\s,]+/).map((h) => h.replace(/^#+/, '')).filter(Boolean), cta: t.cta.trim() };
+      }),
+    };
+    const v = await unwrap(api.POST('/api/brands/{brandId}/studio/drafts/own', { params: { path: { brandId } }, body }));
+    router.push(`/app/b/${brandId}/studio/drafts/${v.draft.id}`);
+  });
+  return (
+    <form aria-label="New post from your own media" className="panel mb-6 grid gap-5 p-5" onSubmit={(e) => { e.preventDefault(); if (!issues.length) save.mutate(); }}>
+      <div className="grid gap-1">
+        <h2 className="text-lg font-semibold">New post from your own photos or video</h2>
+        <p className="max-w-[65ch] text-sm text-muted">Choose up to ten photos or one video from the library. They are posted exactly as uploaded; no model is used.</p>
+      </div>
+      <MediaPicker brandId={brandId} value={media} onChange={setMedia} />
+      <ChannelPick value={channels} onChange={setChannels} />
+      <Async q={brand} what="brand">
+        {(b) => (
+          <>
+            {b.languages.map((l) => {
+              const t = text[l] ?? { caption: '', hashtags: '', cta: '' };
+              const set = (part: Partial<typeof t>) => setText({ ...text, [l]: { ...t, ...part } });
+              return (
+                <fieldset key={l} className="grid gap-3">
+                  <legend className="font-semibold">{LANGUAGE_LABEL[l] ?? l}</legend>
+                  <div className="field"><label className="label" htmlFor={`own-${l}-caption`}>Caption in {LANGUAGE_LABEL[l] ?? l}</label><textarea id={`own-${l}-caption`} className="input" rows={4} lang={l} value={t.caption} onChange={(e) => set({ caption: e.target.value })} /></div>
+                  <div className="field"><label className="label" htmlFor={`own-${l}-tags`}>Hashtags in {LANGUAGE_LABEL[l] ?? l}</label><input id={`own-${l}-tags`} className="input" lang={l} value={t.hashtags} onChange={(e) => set({ hashtags: e.target.value })} /><p className="hint">Separate with spaces. No # needed.</p></div>
+                  <div className="field"><label className="label" htmlFor={`own-${l}-cta`}>Call to action in {LANGUAGE_LABEL[l] ?? l}</label><input id={`own-${l}-cta`} className="input" lang={l} value={t.cta} onChange={(e) => set({ cta: e.target.value })} /></div>
+                </fieldset>
+              );
+            })}
+          </>
+        )}
+      </Async>
+      <Issues issues={issues} />
+      <MutationError error={save.error} />
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary" disabled={save.isPending || !brand.data || issues.length > 0}>{save.isPending ? 'Saving…' : 'Save draft'}</button>
+        <Link className="btn btn-quiet" href={`/app/b/${brandId}/studio`}>Cancel</Link>
+      </div>
+    </form>
+  );
+}
+
+/** The brand's own posts, newest first: they belong to no week. */
+function OwnPosts({ brandId, own }: { brandId: string; own: Overview['own'] }) {
+  if (!own.length) return null;
+  return (
+    <section aria-labelledby="own-h" className="mb-8 grid gap-3">
+      <h2 id="own-h" className="text-lg font-semibold">Your own posts ({own.length})</h2>
+      <ul className="grid gap-2">
+        {own.map((d) => (
+          <li key={d.id}>
+            <Link href={`/app/b/${brandId}/studio/drafts/${d.id}`} className="panel flex items-center gap-3 p-3 hover:border-line-strong">
+              {d.thumbnailUrl ? <img src={d.thumbnailUrl} alt="" className="size-14 shrink-0 rounded object-cover" /> : <span className="grid size-14 shrink-0 place-items-center rounded bg-surface"><ImageOff className="size-5 text-muted" aria-hidden /></span>}
+              <span className="grid min-w-0 flex-1 gap-0.5">
+                <span className="font-medium break-words">{d.excerpt || 'No caption yet'}</span>
+                <span className="text-xs text-muted">{d.channels.map((c) => label(c)).join(', ')} · {d.hasVideo ? 'Video' : `${d.mediaCount} ${d.mediaCount === 1 ? 'photo' : 'photos'}`}</span>
+              </span>
+              {d.blockingCount ? <span className="text-xs font-medium text-danger">{d.blockingCount} {d.blockingCount === 1 ? 'check blocks' : 'checks block'} Ready</span> : null}
+              <StatusBadge status={d.status === 'ready' ? 'completed' : 'draft'} label={d.status === 'ready' ? 'Ready' : 'Draft'} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }

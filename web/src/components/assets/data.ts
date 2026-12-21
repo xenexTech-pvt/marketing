@@ -44,3 +44,7 @@ export function refreshAssets(client: QueryClient, brandId: string) {
 
 /** Whether the upload is a picture the browser can draw, by its file name (the contract carries no type). */
 export const isImage = (a: Pick<Asset, 'source'>) => /\.(png|jpe?g|webp|svg)$/i.test(String(a.source.meta.filename ?? ''));
+
+/** A video asset's length in seconds, when the upload was probed. */
+export const videoSeconds = (a: Pick<Asset, 'source'>): number | null => { const v = (a.source.meta as { video?: { seconds?: number } }).video; return v?.seconds ?? null; };
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;

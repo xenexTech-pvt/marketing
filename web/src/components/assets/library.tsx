@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { FileImage, Search } from 'lucide-react';
+import { FileImage, Film, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
 import { formatDateOnly } from '@/lib/time';
 import { AssetDetail } from './detail';
 import {
-  FOLDERS, folderName, isImage, NO_FILTERS, STATES, useLibrary, type Asset, type Filters, type Folder, type Library, type RightsState,
+  clock, FOLDERS, folderName, isImage, NO_FILTERS, STATES, useLibrary, videoSeconds, type Asset, type Filters, type Folder, type Library, type RightsState,
 } from './data';
 import { RightsBadge } from './rights';
 import { UploadPanel } from './upload';
@@ -15,7 +15,7 @@ import { UploadPanel } from './upload';
 /** The brand's creative assets with their rights. Approvals and Studio read the same record this screen edits. */
 export function AssetLibrary() {
   const brandId = useBrandId()!;
-  const [picked,pick]=useState<string[]>([]);
+  const [picked, pick] = useState<string[]>([]);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [uploading, setUploading] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -36,7 +36,7 @@ export function AssetLibrary() {
         <Async q={lib} what="asset library" rows={4}>
           {(data) => (
             <>
-              {picked.length>0 && <Link className="btn btn-primary" href={'/app/b/'+brandId+'/studio?media='+picked.join(',')}>Make a post ({picked.length})</Link>}
+              {picked.length > 0 ? <div className="mb-4"><Link className="btn btn-primary" href={`/app/b/${brandId}/studio?media=${picked.join(',')}`}>Make a post ({picked.length})</Link></div> : null}
               <Alerts data={data} filters={filters} onShow={(state) => set({ state, archived: false })} />
               {data.counts.total === 0 && data.counts.archived === 0 ? (
                 <StateBlock
@@ -68,7 +68,14 @@ export function AssetLibrary() {
                           </StateBlock>
                         ) : (
                           <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-                            {data.items.map((a) => <div key={a.id}>{!a.rightsView.blocked && <label className="flex gap-2 py-2 text-sm"><input type="checkbox" checked={picked.includes(a.id)} aria-label={'Select '+a.name} onChange={e=>pick(e.target.checked?[...picked,a.id]:picked.filter(id=>id!==a.id))}/>Select</label>}<Card asset={a} selected={a.id === openId} onOpen={() => { setOpenId(a.id); setUploading(false); }} /></div>)}
+                            {data.items.map((a) => (
+                              <li key={a.id}>
+                                {!a.rightsView.blocked && !a.archivedAt && a.kind !== 'font' ? (
+                                  <label className="flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={picked.includes(a.id)} aria-label={`Select ${a.name}`} onChange={(e) => pick(e.target.checked ? [...picked, a.id] : picked.filter((id) => id !== a.id))} />Select for a post</label>
+                                ) : null}
+                                <Card asset={a} selected={a.id === openId} onOpen={() => { setOpenId(a.id); setUploading(false); }} />
+                              </li>
+                            ))}
                           </ul>
                         )}
                       </section>
@@ -139,21 +146,22 @@ function Filter({ data, filters, set }: { data: Library; filters: Filters; set: 
 }
 
 function Card({ asset: a, selected, onOpen }: { asset: Asset; selected: boolean; onOpen: () => void }) {
+  const secs = videoSeconds(a);
   return (
-    <li>
+    <div>
       <button
         type="button" onClick={onOpen} aria-pressed={selected} aria-label={`${a.name}, ${a.rightsView.blocked ? 'blocked: ' : ''}${a.rightsView.reason ?? 'rights OK'}`}
         className={`panel grid w-full overflow-hidden text-left transition-colors hover:border-line-strong ${selected ? 'outline-2 outline-brand' : ''}`}
       >
         <span className="grid h-28 place-items-center bg-[color-mix(in_oklab,var(--theme-ink)_6%,transparent)]">
-          {isImage(a) ? <img src={a.source.downloadUrl} alt="" className="h-full w-full object-cover" /> : <FileImage className="size-8 text-muted" aria-hidden />}
+          {a.kind === 'video' ? (a.posterUrl ? <img src={a.posterUrl} alt="" className="h-full w-full object-cover" /> : <Film className="size-8 text-muted" aria-hidden />) : isImage(a) ? <img src={a.source.downloadUrl} alt="" className="h-full w-full object-cover" /> : <FileImage className="size-8 text-muted" aria-hidden />}
         </span>
         <span className="grid gap-1.5 p-3">
           <span className="text-sm font-semibold break-words">{a.name}</span>
-          <span className="flex flex-wrap items-center gap-1.5"><RightsBadge asset={a} /></span>
+          <span className="flex flex-wrap items-center gap-1.5"><RightsBadge asset={a} />{a.kind === 'video' ? <span className="num text-xs text-muted">Video{secs ? ` · ${clock(secs)}` : ''}</span> : null}</span>
           <span className="text-xs text-muted">{folderName(a.folder)}{a.tags.length ? ` · ${a.tags.join(', ')}` : ''}</span>
         </span>
       </button>
-    </li>
+    </div>
   );
 }

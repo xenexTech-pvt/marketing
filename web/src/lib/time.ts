@@ -20,6 +20,8 @@ const dayLabel = (iso: string, tz: string, year = false) =>
   inZone(tz, { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) }).format(new Date(iso)).replace(',', '');
 /** "10:00" */
 export const timeLabel = (iso: string, tz: string) => inZone(tz, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
+/** "HH:MM" on a 24-hour clock, for a time input. */
+export const clockOf = (iso: string | Date, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: safeTz(tz), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
 /** YYYY-MM-DD of the instant in the timezone. */
 export const dayKey = (iso: string | Date, tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: safeTz(tz) }).format(new Date(iso));
 /** "Tue 1 Dec, 10:00": the text of an instant without its zone name (`Time` adds the name). */

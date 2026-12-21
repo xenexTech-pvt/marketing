@@ -17,7 +17,7 @@ async function stubRun(page: Page, answer: (n: number) => string) {
     if (path === '/api/brands') return send([brand]);
     if (path === `/api/brands/${B}`) return send(brand);
     if (path === `/api/brands/${B}/studio/overview`) {
-      return send({ weekStart: '2026-11-29', planApproved: true, ready: { facts: true }, latestRun: run('running'), monthCost: money('0'), items: [] });
+      return send({ weekStart: '2026-11-29', planApproved: true, ready: { facts: true }, latestRun: run('running'), monthCost: money('0'), items: [], own: [] });
     }
     if (path === `/api/brands/${B}/studio/runs/run-1`) {
       const a = answer(++polls.count);

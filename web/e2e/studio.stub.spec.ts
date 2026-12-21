@@ -20,7 +20,7 @@ const fact = { id: 'f-1', section: 'products', subjectName: 'Pashmina shawl', fi
 const NEPALI = 'हिमालयको चिसोमा न्यानो पश्मिना, हातले बुनेको र नेपालमै बनाइएको';
 
 const overview = (o: object = {}) => ({
-  weekStart: WEEK, planApproved: true, ready: { facts: true }, latestRun: null, monthCost: money('38.5'),
+  weekStart: WEEK, planApproved: true, ready: { facts: true }, latestRun: null, monthCost: money('38.5'), own: [],
   items: [
     { item: planItem('pi-1', { idea: 'Winter shawl carousel' }), draft: card('d-1', { blockingCount: 2, thumbnailUrl: IMG }) },
     { item: planItem('pi-2', { channel: 'facebook', format: 'text', kind: 'post', idea: 'Dashain greeting' }), draft: card('d-2', { kind: 'post', status: 'ready', currentVersion: 2 }) },

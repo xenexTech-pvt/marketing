@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useBrand } from '@/components/app';
 import { useChannels } from '@/components/publish/lib';
 import { label } from '@/lib/labels';
-import { dayKey, wallToIso } from '@/lib/time';
+import { clockOf, dayKey, wallToIso } from '@/lib/time';
 
 export type Destination = { channelId: string; scheduledAt: string };
 
@@ -19,7 +19,9 @@ export function useDestination(brandId: string, platform: string, day: string, p
   const [time, setTime] = useState('10:00');
   const chosen = usable.find((c) => c.id === channelId) ?? usable[0];
   const dest: Destination | null = chosen && date && time ? { channelId: chosen.id, scheduledAt: wallToIso(date, time, tz) } : null;
-  return { tz, usable, loading: channels.isPending, chosen, dest, date, time, setChannel, setDate, setTime };
+  /** Today, five minutes from now: the approval is bound to this time, so Publish must send within it. */
+  const postNow = () => { const at = new Date(Date.now() + 5 * 60_000); setDate(dayKey(at, tz)); setTime(clockOf(at, tz)); };
+  return { tz, postNow, usable, loading: channels.isPending, chosen, dest, date, time, setChannel, setDate, setTime };
 }
 
 export function DestinationFields({ brandId, platform, u }: { brandId: string; platform: string; u: ReturnType<typeof useDestination> }) {
@@ -40,6 +42,7 @@ export function DestinationFields({ brandId, platform, u }: { brandId: string; p
             <div className="field"><label className="label" htmlFor="dest-date">Day</label><input id="dest-date" type="date" className="input" value={u.date} onChange={(e) => u.setDate(e.target.value)} /></div>
             <div className="field"><label className="label" htmlFor="dest-time">Time ({u.tz})</label><input id="dest-time" type="time" className="input" value={u.time} onChange={(e) => u.setTime(e.target.value)} /></div>
           </div>
+          <div><button type="button" className="btn btn-secondary" onClick={u.postNow}>Post now</button><span className="hint ml-3">Sets the time to five minutes from now.</span></div>
           <p className="hint">The approval is for this account and this exact time. Moving the post or switching the account later needs a new approval.</p>
         </>
       )}

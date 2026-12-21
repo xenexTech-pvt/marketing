@@ -9721,6 +9721,27 @@
             "example": "2026-12-01T04:15:00.000Z",
             "description": "ISO 8601 timestamp, UTC"
           },
+          "approvedFor": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "channelId": {
+                "type": "string"
+              },
+              "scheduledAt": {
+                "type": "string",
+                "example": "2026-12-01T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              }
+            },
+            "required": [
+              "channelId",
+              "scheduledAt"
+            ],
+            "description": "The account and time the approval was given for; scheduling must use exactly these. null when it was given without them."
+          },
           "channels": {
             "type": "array",
             "items": {
@@ -9738,6 +9759,7 @@
           "excerpt",
           "thumbnailUrl",
           "approvalExpiresAt",
+          "approvedFor",
           "channels"
         ]
       },
