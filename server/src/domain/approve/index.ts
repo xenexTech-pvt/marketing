@@ -6,3 +6,4 @@ export { validApproval } from './decisions.ts';
 export type { Approval } from './state.ts';
 export type { Destination } from './hash.ts';
 export { queue } from './queue.ts';
+export { factUsage } from './usage.ts';

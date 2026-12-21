@@ -1649,6 +1649,137 @@
           }
         }
       },
+      "FactCounts": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer"
+          },
+          "approved": {
+            "type": "integer"
+          },
+          "unverified": {
+            "type": "integer"
+          },
+          "inferred": {
+            "type": "integer"
+          },
+          "conflicting": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          },
+          "expired": {
+            "type": "integer"
+          },
+          "expiringSoon": {
+            "type": "integer",
+            "description": "Approved facts that end within 30 days."
+          }
+        },
+        "required": [
+          "all",
+          "approved",
+          "unverified",
+          "inferred",
+          "conflicting",
+          "rejected",
+          "expired",
+          "expiringSoon"
+        ],
+        "description": "Current facts by state. `approved` leaves out expired facts."
+      },
+      "FactChange": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-31T18:15:00Z"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string",
+            "example": "fact.reverify"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factId": {
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/FactValue"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "reason",
+          "factId",
+          "version",
+          "label",
+          "value"
+        ]
+      },
+      "FactExpire": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "FactReverify": {
+        "type": "object",
+        "properties": {
+          "verifier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Who confirmed that the source is still true."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Must be true: the verifier has confirmed the source."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-31T18:15:00Z",
+            "description": "The new end date; in the future."
+          }
+        },
+        "required": [
+          "verifier",
+          "confirmed",
+          "expiresAt"
+        ]
+      },
       "ConflictResolve": {
         "anyOf": [
           {
@@ -6533,6 +6664,98 @@
           "paused"
         ]
       },
+      "ApproveFactUsage": {
+        "type": "object",
+        "properties": {
+          "factId": {
+            "type": "string"
+          },
+          "drafts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "draftId": {
+                  "type": "string"
+                },
+                "kind": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/StudioKind"
+                    },
+                    {
+                      "description": "post: copy only. static: one image. carousel: 2 to 10 slides. video: a script and a rendered video."
+                    }
+                  ]
+                },
+                "channel": {
+                  "type": "string"
+                },
+                "day": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "example": "2026-11-29",
+                  "description": "A calendar date, YYYY-MM-DD"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "ready"
+                  ]
+                },
+                "excerpt": {
+                  "type": "string"
+                },
+                "state": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApproveState"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stateReason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "draftId",
+                "kind",
+                "channel",
+                "day",
+                "status",
+                "excerpt",
+                "state",
+                "stateReason"
+              ]
+            },
+            "description": "The drafts whose current version cites the fact, whether or not the fact is approved today. Soonest day first."
+          }
+        },
+        "required": [
+          "factId",
+          "drafts"
+        ]
+      },
+      "ApproveState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "approved",
+          "rejected",
+          "changes_requested",
+          "invalid",
+          "expired",
+          "paused"
+        ],
+        "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused."
+      },
       "ApproveQueue": {
         "type": "object",
         "properties": {
@@ -6604,19 +6827,6 @@
           "draft",
           "latest"
         ]
-      },
-      "ApproveState": {
-        "type": "string",
-        "enum": [
-          "waiting",
-          "approved",
-          "rejected",
-          "changes_requested",
-          "invalid",
-          "expired",
-          "paused"
-        ],
-        "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused."
       },
       "ApproveQueueDraft": {
         "type": "object",
@@ -8733,6 +8943,128 @@
               ]
             }
           },
+          "kpis": {
+            "$ref": "#/components/schemas/HomeKpis"
+          },
+          "readiness": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "score": {
+                "type": "integer"
+              },
+              "band": {
+                "type": "string",
+                "enum": [
+                  "blocked",
+                  "draft_only",
+                  "limited_pilot",
+                  "automation"
+                ]
+              },
+              "gates": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The labels of the criteria that do not pass, at most five."
+              },
+              "missingCount": {
+                "type": "integer"
+              },
+              "href": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "score",
+              "band",
+              "gates",
+              "missing",
+              "missingCount",
+              "href"
+            ],
+            "description": "Null when Brand did not answer."
+          },
+          "unresolved": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string",
+                  "example": "2026-11-27T06:00:00.000Z",
+                  "description": "ISO 8601 timestamp"
+                },
+                "href": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "since",
+                "href"
+              ]
+            },
+            "description": "Publish jobs whose outcome is unknown. They are never retried until the owner says whether the post went out; href is the job."
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "example": "2026-11-27T06:00:00.000Z",
+                  "description": "ISO 8601 timestamp"
+                },
+                "actor": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "ok",
+                    "denied",
+                    "failed"
+                  ]
+                },
+                "href": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "at",
+                "actor",
+                "summary",
+                "result",
+                "href"
+              ]
+            },
+            "description": "The latest audit events of the brand, newest first, at most 8; href is the Audit screen."
+          },
           "costs": {
             "type": [
               "object",
@@ -8786,6 +9118,10 @@
           "partial",
           "paused",
           "modules",
+          "kpis",
+          "readiness",
+          "unresolved",
+          "activity",
           "costs"
         ]
       },
@@ -8860,6 +9196,80 @@
           "soon",
           "later"
         ]
+      },
+      "HomeKpis": {
+        "type": "object",
+        "properties": {
+          "approvals": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "waiting": {
+                "type": "integer"
+              },
+              "expiringSoon": {
+                "type": "integer",
+                "description": "Approved drafts whose approval ends within 24 hours."
+              }
+            },
+            "required": [
+              "waiting",
+              "expiringSoon"
+            ],
+            "description": "Null when Approve did not answer."
+          },
+          "spend": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "month": {
+                "type": "string"
+              },
+              "spent": {
+                "$ref": "#/components/schemas/HomeMoney"
+              },
+              "cap": {
+                "$ref": "#/components/schemas/HomeMoney"
+              },
+              "percent": {
+                "type": "integer",
+                "description": "Spent as a share of the cap, rounded; may pass 100."
+              },
+              "day": {
+                "type": "integer"
+              },
+              "daysInMonth": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "month",
+              "spent",
+              "cap",
+              "percent",
+              "day",
+              "daysInMonth"
+            ],
+            "description": "The brand's spend this month (UTC) against the tenant's monthly cap, which every brand shares. Null when the costs could not be read."
+          },
+          "unresolved": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Publish jobs in `unknown`: sent, outcome not known. Null when Publish did not answer."
+          }
+        },
+        "required": [
+          "approvals",
+          "spend",
+          "unresolved"
+        ],
+        "description": "There is no leads figure: the product has no leads source yet."
       },
       "HomeMoney": {
         "type": "object",
@@ -10240,6 +10650,19 @@
           },
           {
             "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ],
+              "description": "Only approved facts that end within 30 days."
+            },
+            "required": false,
+            "description": "Only approved facts that end within 30 days.",
+            "name": "expiring",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -10610,6 +11033,248 @@
         "responses": {
           "200": {
             "description": "The new, rejected version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/facts/counts": {
+      "get": {
+        "tags": [
+          "facts"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FactCounts"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/facts/changes": {
+      "get": {
+        "tags": [
+          "facts"
+        ],
+        "description": "The last 100 changes to any fact, newest first, from the audit log.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FactChange"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/facts/{id}/expire": {
+      "post": {
+        "tags": [
+          "facts"
+        ],
+        "description": "Ends an approved fact now. Drafts that cite it lose their approval.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactExpire"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version, expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fact"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/facts/{id}/reverify": {
+      "post": {
+        "tags": [
+          "facts"
+        ],
+        "description": "The verifier confirms the source is still true and the fact gets a new end date. Works on an expired fact too.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FactReverify"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new version",
             "content": {
               "application/json": {
                 "schema": {
@@ -15715,6 +16380,55 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApproveSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/approve/facts/{factId}/usage": {
+      "get": {
+        "tags": [
+          "approve"
+        ],
+        "description": "The drafts whose current version cites the fact, with their approval state today. Another brand's fact id is a 404.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "factId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveFactUsage"
                 }
               }
             }

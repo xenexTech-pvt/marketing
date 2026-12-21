@@ -175,3 +175,14 @@ export const Settings = z
   .openapi('ApproveSettings');
 export const SettingsView = Settings.extend({ paused: z.boolean(), pausedReason: z.string().nullable(), pausedAt: iso.nullable() }).openapi('ApproveSettingsView');
 export const PauseBody = z.object({ reason: z.string().trim().min(1).max(500) }).openapi('ApprovePause');
+
+export const FactUsage = z
+  .object({
+    factId: z.string(),
+    drafts: z.array(z.object({
+      draftId: z.string(), kind: Kind, channel: z.string(), day, status: z.enum(['draft', 'ready']), excerpt: z.string(),
+      state: orNull(State), // null while the draft has no decision and is not ready
+      stateReason: z.string().nullable(),
+    })).openapi({ description: 'The drafts whose current version cites the fact, whether or not the fact is approved today. Soonest day first.' }),
+  })
+  .openapi('ApproveFactUsage');

@@ -5,6 +5,7 @@ import { withBrand } from '../../db/tenant.ts';
 import { BrandParams } from '../../http/brand.ts';
 import { errorResponse as E, createRouter, json } from '../../http/router.ts';
 import { approvedFacts } from '../knowledge/index.ts';
+import { factUsage } from './usage.ts';
 import { approve, bulkApprove, reject, requestChanges } from './decisions.ts';
 import { comparison, preview, queue, toDecision } from './queue.ts';
 import { getSettings, setPaused, setSettings, type ApproveSettings } from './settings.ts';
@@ -28,6 +29,18 @@ export const routes = createRouter()
       const { brandId } = c.req.valid('param');
       const q = await withBrand(brandId, async (tx) => queue(tx, brandId, await approvedFacts(tx, brandId), await routeStudio.reads()));
       return c.json(q.summary, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/facts/{factId}/usage`, tags,
+      request: { params: BrandParams.extend({ factId: z.string().openapi({ param: { name: 'factId', in: 'path' } }) }) },
+      description: 'The drafts whose current version cites the fact, with their approval state today. Another brand\'s fact id is a 404.',
+      responses: { 200: json(C.FactUsage), 404: E },
+    }),
+    async (c) => {
+      const { brandId, factId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, async (tx) => factUsage(tx, brandId, factId, await approvedFacts(tx, brandId), await routeStudio.reads())), 200);
     },
   )
   .openapi(

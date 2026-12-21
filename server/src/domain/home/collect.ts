@@ -61,7 +61,8 @@ export async function publish(tx: Tx, c: Ctx): Promise<Collected> {
   const upcoming = s.upcoming.map((j) => ({ title: j.excerpt || `A ${j.channel?.platform ?? ''} post`.replace('  ', ' '), at: j.dueAt, href: app(c, `/publish/jobs/${j.id}`) }));
   const status = !s.hasChannels ? 'No channel connected' : s.upcoming.length ? `${plural(s.upcoming.length, 'post', 'posts')} scheduled in the next 7 days` : 'Nothing scheduled in the next 7 days';
   const done = s.counts.published ? `; ${plural(s.counts.published, 'post', 'posts')} published` : '';
-  return { items, status: status + done, extra: { upcoming } };
+  const unresolved = unknown.map((j) => ({ id: j.id, title: j.excerpt || `A ${j.channel?.platform ?? ''} post`.replace('  ', ' '), since: j.dueAt, href: app(c, `/publish/jobs/${j.id}`) }));
+  return { items, status: status + done, extra: { upcoming, unresolved } };
 }
 
 export async function approve(tx: Tx, c: Ctx): Promise<Collected> {
@@ -85,7 +86,12 @@ export async function approve(tx: Tx, c: Ctx): Promise<Collected> {
     'A check found something that must be fixed before it can be approved.', blocked.length === 1 ? app(c, `/studio/drafts/${blocked[0]!.draftId}`) : app(c, '/studio'), { count: blocked.length === 1 ? null : blocked.length }));
   return {
     items, status: waiting.length ? `${plural(waiting.length, 'draft', 'drafts')} waiting for approval` : 'Nothing waiting for approval',
-    extra: { paused: q.summary.paused ? { reason: q.summary.pausedReason, at: q.summary.pausedAt } : null },
+    extra: {
+      approvals: {
+        waiting: q.summary.counts.waiting,
+        expiringSoon: q.items.filter((i) => i.state === 'approved' && i.latest?.expiresAt && Date.parse(i.latest.expiresAt) <= c.now.getTime() + DAY).length,
+      },
+      paused: q.summary.paused ? { reason: q.summary.pausedReason, at: q.summary.pausedAt } : null },
   };
 }
 
@@ -160,6 +166,9 @@ export async function research(tx: Tx, c: Ctx): Promise<Collected> {
 
 export async function brand(tx: Tx, c: Ctx): Promise<Collected> {
   const items: Item[] = [];
+  const r = await readiness(tx, c.brandId);
+  const missing = r.dimensions.flatMap((d) => d.criteria.filter((x) => !x.pass));
+  const extra = { readiness: { score: r.score, band: r.band, gates: r.gates.map((g) => g.label), missing: missing.slice(0, 5).map((m) => m.label), missingCount: missing.length, href: app(c, '/brand') } };
   const approvedCount = (await approvedFacts(tx, c.brandId)).length;
   const imports = await listImports(tx, c.brandId);
   const run = imports.filter((r) => r.state === 'awaiting_approval').length;
@@ -178,13 +187,11 @@ export async function brand(tx: Tx, c: Ctx): Promise<Collected> {
   if (pending.length) items.push(make('facts_review', 'brand', approvedCount ? 'soon' : 'today', approvedCount ? (pending.length === 1 ? 'A fact is waiting for review' : `${pending.length} facts are waiting for review`) : 'Review the facts we found',
     approvedCount ? 'Only approved facts reach a draft.' : 'Approve the true ones; nothing can be planned or written until at least one fact is approved.', app(c, '/brand/review'), { count: pending.length === 1 ? null : pending.length }));
   if (approvedCount) {
-    const r = await readiness(tx, c.brandId);
-    const missing = r.dimensions.flatMap((d) => d.criteria.filter((x) => !x.pass));
     if (r.gates.length) items.push(make('readiness_gates', 'brand', 'later', r.gates.length === 1 ? 'A readiness gate is blocking the brand' : `${r.gates.length} readiness gates are blocking the brand`,
       r.gates[0]!.label, r.gates[0]!.fixPath, { count: r.gates.length === 1 ? null : r.gates.length }));
     if (missing.length) items.push(make('readiness_missing', 'brand', 'later', missing.length === 1 ? 'A readiness criterion is missing' : `${missing.length} readiness criteria are missing`,
       `Readiness is ${r.score} of 100; next: ${missing[0]!.label.toLowerCase()}.`, missing[0]!.ask ? app(c, '/brand') : missing[0]!.fixPath, { count: missing.length === 1 ? null : missing.length }));
-    return { items, status: `Readiness ${r.score} of 100` };
+    return { items, status: `Readiness ${r.score} of 100`, extra };
   }
-  return { items, status: pending.length ? `${plural(pending.length, 'fact', 'facts')} to review` : 'No facts yet' };
+  return { items, status: pending.length ? `${plural(pending.length, 'fact', 'facts')} to review` : 'No facts yet', extra };
 }

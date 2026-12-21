@@ -1,7 +1,7 @@
-import { and, asc, eq, gt, gte, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, lte, or, sql, like, type SQL } from 'drizzle-orm';
 import type { ApprovedFact } from '../../../contracts/common.ts';
 import type { FactOut, FactSourceOut } from '../../../contracts/knowledge.ts';
-import { sources } from '../../../db/schema/core.ts';
+import { auditEvents, sources } from '../../../db/schema/core.ts';
 import { facts, subjects } from '../../../db/schema/knowledge.ts';
 import { isUuid, type Tx } from '../../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../../http/errors.ts';
@@ -9,6 +9,7 @@ import { presignDownload } from '../../../storage/index.ts';
 import { audit } from '../../audit/index.ts';
 import { verifyQuote } from '../../sources/index.ts';
 import { fieldDef, sectionDef, type FieldDef, type SectionKey } from '../catalogue.ts';
+import { EXPIRING_DAYS } from '../rights.ts';
 import { sameValue, validValue } from './values.ts';
 
 export type Fact = FactOut;
@@ -101,10 +102,27 @@ function statusWhere(status: FactStatus): SQL | undefined {
   return eq(facts.status, status);
 }
 
+/** How many current facts there are in each state, for the filter chips. `expiringSoon` counts approved facts that end within EXPIRING_DAYS. */
+export async function factCounts(tx: Tx, brandId: string) {
+  const own = and(eq(facts.brandId, brandId), eq(facts.isCurrent, true));
+  const count = async (where?: SQL) => (await tx.select({ n: sql<number>`count(*)::int` }).from(facts).where(and(own, where)))[0]!.n;
+  const soon = new Date(Date.now() + EXPIRING_DAYS * 86_400_000);
+  return {
+    all: await count(),
+    approved: await count(statusWhere('approved')),
+    unverified: await count(eq(facts.status, 'unverified')),
+    inferred: await count(eq(facts.status, 'inferred')),
+    conflicting: await count(eq(facts.status, 'conflicting')),
+    rejected: await count(eq(facts.status, 'rejected')),
+    expired: await count(statusWhere('expired')),
+    expiringSoon: await count(and(statusWhere('approved'), lte(facts.expiresAt, soon))),
+  };
+}
+
 /** The brand's current facts, oldest first, a page at a time. */
 export async function listFacts(
   tx: Tx, brandId: string,
-  f: { section?: string; status?: FactStatus; subjectId?: string; cursor?: string; limit?: number } = {},
+  f: { section?: string; status?: FactStatus; subjectId?: string; expiring?: boolean; cursor?: string; limit?: number } = {},
 ): Promise<{ items: Fact[]; next: string | null }> {
   if (f.cursor !== undefined && !isUuid(f.cursor)) throw new ValidationError('Not a valid cursor');
   if (f.subjectId !== undefined && !isUuid(f.subjectId)) return { items: [], next: null };
@@ -117,6 +135,7 @@ export async function listFacts(
       f.section ? eq(facts.section, f.section) : undefined,
       f.status ? statusWhere(f.status) : undefined,
       f.subjectId ? eq(facts.subjectId, f.subjectId) : undefined,
+      f.expiring ? and(live(), lte(facts.expiresAt, new Date(Date.now() + EXPIRING_DAYS * 86_400_000))) : undefined,
       f.cursor ? gt(facts.id, f.cursor) : undefined,
     ),
     asc(facts.id),
@@ -431,6 +450,58 @@ export async function resolveConflict(
     if (!notLive(r)) await addVersion(tx, r, { status: 'rejected' }, 'fact.reject', 'conflict resolved');
   const values = ownerValue(i.value, i.unit ?? null, i.language, toDate(i.expiresAt));
   return showOne(tx, (await insertFact(tx, { ...key, ...values }, 'fact.resolve')).id);
+}
+
+/** Changes the current version in place (same id), so drafts that cite it keep citing it. The audit event records the change. */
+async function amend(tx: Tx, f: Row, change: Partial<typeof facts.$inferInsert>, action: string, reason?: string): Promise<Fact> {
+  const [row] = await tx.update(facts).set(change).where(and(eq(facts.id, f.id), eq(facts.isCurrent, true))).returning();
+  if (!row) throw new ConflictError('This fact has changed since it was loaded; reload it');
+  await audit(tx, { brandId: row.brandId, actor: OPERATOR, action, objectType: 'fact', objectId: row.id, objectVersion: row.version, result: 'ok', reason });
+  return showOne(tx, row.id);
+}
+
+/**
+ * Ends a fact's life now: its expiry becomes a moment already past. Approved facts only. From that instant
+ * `approvedFacts` leaves it out, so every draft that cites it loses its approval (Approve reads the facts on every look).
+ * The fact keeps its id, so the drafts still point at it.
+ */
+export async function expireFact(tx: Tx, brandId: string, factId: string, reason?: string): Promise<Fact> {
+  const f = await getCurrent(tx, brandId, factId);
+  if (f.status !== 'approved') throw new ConflictError(`Only an approved fact can be marked expired; this one is ${f.status}`);
+  if (f.expiresAt && f.expiresAt.getTime() <= Date.now()) throw new ConflictError('This fact has expired already');
+  return amend(tx, f, { expiresAt: new Date(Date.now() - 1000) }, 'fact.expire', reason);
+}
+
+/**
+ * Confirms an approved fact (expired or not) is still true and gives it a new end date. `verifier` is who confirmed it:
+ * it becomes the fact's verifier. The value is unchanged and so is the id, so drafts keep citing it.
+ * 400 for an end date that is not in the future; 409 for a fact that is not approved.
+ */
+export async function reverifyFact(tx: Tx, brandId: string, factId: string, i: { verifier: string; expiresAt: string }): Promise<Fact> {
+  const f = await getCurrent(tx, brandId, factId);
+  if (f.status !== 'approved') throw new ConflictError(`Only an approved fact can be re-verified; this one is ${f.status}`);
+  const verifier = i.verifier.trim().slice(0, 100);
+  if (!verifier) throw new ValidationError('Say who confirmed the fact');
+  const end = new Date(i.expiresAt);
+  if (!(end.getTime() > Date.now())) throw new ValidationError('The new end date must be in the future');
+  return amend(tx, f, { verifiedBy: verifier, verifiedAt: new Date(), expiresAt: end }, 'fact.reverify', `confirmed by ${verifier}`);
+}
+
+export type FactChange = { id: string; at: string; actor: string; action: string; reason: string | null; factId: string; version: number | null; label: string; value: Fact['value'] | null };
+
+/** The brand's fact changes, newest first, from the audit log. */
+export async function factChanges(tx: Tx, brandId: string, limit = 100): Promise<FactChange[]> {
+  const rows = await tx
+    .select({ e: auditEvents, f: { section: facts.section, field: facts.field, value: facts.value } })
+    .from(auditEvents)
+    .leftJoin(facts, sql`${facts.id}::text = ${auditEvents.objectId}`)
+    .where(and(eq(auditEvents.brandId, brandId), eq(auditEvents.objectType, 'fact'), like(auditEvents.action, 'fact.%')))
+    .orderBy(desc(auditEvents.seq))
+    .limit(limit);
+  return rows.map(({ e, f }) => ({
+    id: e.id, at: e.createdAt.toISOString(), actor: e.actor, action: e.action, reason: e.reason, factId: e.objectId, version: e.objectVersion,
+    label: f ? (fieldDef(f.section, f.field)?.label ?? f.field) : 'A fact', value: (f?.value ?? null) as Fact['value'] | null,
+  }));
 }
 
 // ── Subjects ───────────────────────────────────────────────────────────────

@@ -24,6 +24,18 @@ export const Item = z
   })
   .openapi('HomeItem');
 
+const Kpis = z
+  .object({
+    approvals: z.object({ waiting: z.number().int(), expiringSoon: z.number().int().openapi({ description: 'Approved drafts whose approval ends within 24 hours.' }) }).nullable()
+      .openapi({ description: 'Null when Approve did not answer.' }),
+    spend: z.object({
+      month: z.string(), spent: HomeMoney, cap: HomeMoney, percent: z.number().int().openapi({ description: 'Spent as a share of the cap, rounded; may pass 100.' }),
+      day: z.number().int(), daysInMonth: z.number().int(),
+    }).nullable().openapi({ description: 'The brand\'s spend this month (UTC) against the tenant\'s monthly cap, which every brand shares. Null when the costs could not be read.' }),
+    unresolved: z.number().int().nullable().openapi({ description: 'Publish jobs in `unknown`: sent, outcome not known. Null when Publish did not answer.' }),
+  })
+  .openapi('HomeKpis', { description: 'There is no leads figure: the product has no leads source yet.' });
+
 export const Home = z
   .object({
     brand: z.object({ id: z.string(), name: z.string(), timezone: z.string() }),
@@ -33,6 +45,15 @@ export const Home = z
     partial: z.array(Module).openapi({ description: 'Modules that did not answer; their items are left out.' }),
     paused: z.object({ reason: z.string().nullable(), at: iso.nullable() }).nullable().openapi({ description: 'Set while the brand is paused in Approve.' }),
     modules: z.array(z.object({ module: Module, status: z.string().nullable().openapi({ description: 'Null when the module did not answer.' }), href: z.string() })),
+    kpis: Kpis,
+    readiness: z.object({
+      score: z.number().int(), band: z.enum(['blocked', 'draft_only', 'limited_pilot', 'automation']),
+      gates: z.array(z.string()), missing: z.array(z.string()).openapi({ description: 'The labels of the criteria that do not pass, at most five.' }), missingCount: z.number().int(), href: z.string(),
+    }).nullable().openapi({ description: 'Null when Brand did not answer.' }),
+    unresolved: z.array(z.object({ id: z.string(), title: z.string(), since: iso, href: z.string() }))
+      .openapi({ description: 'Publish jobs whose outcome is unknown. They are never retried until the owner says whether the post went out; href is the job.' }),
+    activity: z.array(z.object({ id: z.string(), at: iso, actor: z.string(), summary: z.string(), result: z.enum(['ok', 'denied', 'failed']), href: z.string() }))
+      .openapi({ description: 'The latest audit events of the brand, newest first, at most 8; href is the Audit screen.' }),
     costs: z
       .object({
         month: z.string(),

@@ -43,6 +43,8 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/knowledge/facts/approve-batch': { ids: ['$fact'] },
   'PATCH /api/brands/:brandId/knowledge/facts/:id': { value: 'Hand-woven since 1990' },
   'POST /api/brands/:brandId/knowledge/facts/:id/reject': { reason: 'Wrong' },
+  'POST /api/brands/:brandId/knowledge/facts/:id/expire': { reason: 'Gone' },
+  'POST /api/brands/:brandId/knowledge/facts/:id/reverify': { verifier: 'Owner', confirmed: true, expiresAt: '2099-01-01T00:00:00.000Z' },
   'POST /api/brands/:brandId/knowledge/conflicts/resolve': { keepFactId: '$fact' },
   'POST /api/brands/:brandId/knowledge/subjects': { type: 'product', name: 'Scarf' },
   'POST /api/brands/:brandId/knowledge/drafts': { section: 'positioning', field: 'value_proposition' },

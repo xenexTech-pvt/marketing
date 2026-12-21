@@ -13,7 +13,14 @@ const modules = (status: Record<string, string | null> = {}) =>
     module: m, href: at(`/${m}`), status: m in status ? status[m] : `${m} is fine`,
   }));
 const costs = { month: '2026-11', total: money('244.20'), byModule: [{ module: 'brand', cost: money('66') }, { module: 'research', cost: money('0') }, { module: 'plan', cost: money('46.20') }, { module: 'studio', cost: money('132') }] };
-const base = { brand: { id: B, name: brand.name, timezone: brand.timezone }, now: NOW, upcoming: [], partial: [], paused: null, modules: modules(), costs };
+const kpis = { approvals: { waiting: 7, expiringSoon: 2 }, spend: { month: '2026-11', spent: money('18420'), cap: money('40000'), percent: 46, day: 15, daysInMonth: 30 }, unresolved: 1 };
+const readiness = { score: 82, band: 'limited_pilot', gates: [], missing: ['Consent source on 2 forms', 'A logo'], missingCount: 2, href: at('/brand') };
+const unresolved = [{ id: 'j-7', title: 'Brewing in 3 minutes', since: '2026-11-28T03:00:00.000Z', href: at('/publish/jobs/j-7') }];
+const activity = [
+  { id: 'a-1', at: '2026-11-28T03:30:00.000Z', actor: 'operator', summary: 'Fact reverify', result: 'ok', href: at('/audit') },
+  { id: 'a-2', at: '2026-11-28T03:10:00.000Z', actor: 'operator', summary: 'Publish send (failed)', result: 'failed', href: at('/audit') },
+];
+const base = { kpis, readiness, unresolved, activity, brand: { id: B, name: brand.name, timezone: brand.timezone }, now: NOW, upcoming: [], partial: [], paused: null, modules: modules(), costs };
 
 const busy = {
   ...base,
@@ -160,4 +167,56 @@ test('a draft waiting to be marked ready links to the draft with its own button'
   await stub(page, { ...base, items: [item({ kind: 'drafts_ready', module: 'studio', urgency: 'soon', title: 'A draft is waiting to be marked ready', detail: 'Only a draft you mark ready can go to Approve.', href: at('/studio/drafts/d-1') })] });
   await page.goto(at(''));
   await expect(page.getByRole('link', { name: /Mark ready/ })).toHaveAttribute('href', at('/studio/drafts/d-1'));
+});
+
+test('the KPI strip shows approvals waiting and expiring, spend against the cap and unresolved outcomes, and no leads tile', async ({ page }) => {
+  await stub(page, busy);
+  await page.goto(at(''));
+  const strip = page.getByRole('region', { name: 'Key numbers' });
+  await expect(strip.getByRole('listitem')).toHaveCount(3);
+  await expect(strip).not.toContainText(/leads/i);
+  await expect(strip.getByRole('link', { name: /Waiting for approval/ })).toContainText('7');
+  await expect(strip.getByRole('link', { name: /Waiting for approval/ })).toContainText('2 approved drafts expire within 24 hours');
+  await expect(strip.getByRole('link', { name: /Waiting for approval/ })).toHaveAttribute('href', at('/approve'));
+  const spend = strip.getByRole('link', { name: /Month spend vs cap/ });
+  await expect(spend).toContainText('NPR 18,420');
+  await expect(spend).toContainText(/of NPR 40,000.*46%.*day 15 of 30/);
+  await expect(strip.getByRole('link', { name: /Unresolved outcomes/ })).toContainText('Do not retry yet');
+});
+
+test('a quiet brand shows zeros and plain notes, and a module that did not answer shows Unknown, not 0', async ({ page }) => {
+  await stub(page, { ...base, items: [], kpis: { approvals: null, spend: null, unresolved: 0 }, unresolved: [], partial: ['approve'] });
+  await page.goto(at(''));
+  const strip = page.getByRole('region', { name: 'Key numbers' });
+  await expect(strip.getByRole('link', { name: /Waiting for approval/ })).toContainText('Unknown');
+  await expect(strip.getByRole('link', { name: /Month spend vs cap/ })).toContainText('The cost could not be read');
+  await expect(strip.getByRole('link', { name: /Unresolved outcomes/ })).toContainText('Every send has an answer');
+  await expect(page.getByText('Nothing is waiting on an answer from a platform.')).toBeVisible();
+});
+
+test('the readiness card, the unresolved action with a Reconcile link to its job, and recent activity linking to Audit', async ({ page }) => {
+  await stub(page, busy);
+  await page.goto(at(''));
+  const ready = page.locator('section[aria-labelledby="ready-h"]');
+  await expect(ready).toContainText('82');
+  await expect(ready).toContainText('Limited pilot');
+  await expect(ready).toContainText('Missing: Consent source on 2 forms; A logo.');
+  await expect(ready.getByRole('link', { name: 'Open the brand book' })).toHaveAttribute('href', at('/brand'));
+  const un = page.locator('section[aria-labelledby="unres-h"]');
+  await expect(un).toContainText('Brewing in 3 minutes');
+  await expect(un).toContainText('Unknown');
+  await expect(un.getByRole('link', { name: /Reconcile/ })).toHaveAttribute('href', at('/publish/jobs/j-7'));
+  const act = page.locator('section[aria-labelledby="act-h"]');
+  await expect(act.getByRole('listitem')).toHaveCount(2);
+  await expect(act).toContainText('Fact reverify');
+  await expect(act).toContainText('Publish send (failed)');
+  await expect(act.getByRole('link', { name: 'Open the audit log' })).toHaveAttribute('href', at('/audit'));
+});
+
+test('the header has New campaign and Review approvals, and each queue row says why now', async ({ page }) => {
+  await stub(page, busy);
+  await page.goto(at(''));
+  await expect(page.getByRole('link', { name: 'New campaign' })).toHaveAttribute('href', at('/plan/campaigns'));
+  await expect(page.getByRole('link', { name: 'Review approvals' })).toHaveAttribute('href', at('/approve'));
+  await expect(page.locator('article[data-urgency="now"]').first()).toContainText('Why now: Post it on the platform');
 });
