@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "api:types": "openapi-typescript ../server/openapi.json -o src/lib/api/schema.d.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test --project=stub --workers=4 && playwright test --project=api",
+    "e2e:stub": "playwright test --project=stub --workers=4",
+    "e2e:api": "playwright test --project=api"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.4",

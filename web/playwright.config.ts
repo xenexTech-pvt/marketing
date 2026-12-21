@@ -7,12 +7,16 @@ const API_PORT = process.env.API_PORT ?? '8000';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: false,
-  // One worker: the mock model's answer queue is shared by the whole API process.
+  // One worker by default: the specs against the real API share one API process, its database and the mock model's
+  // answer queue. The stub specs stub every API call, so `pnpm e2e:stub` runs them on four workers (--workers).
   workers: 1,
   retries: 0,
   reporter: 'list',
   use: { storageState:'../server/.session-'+API_PORT+'.json', baseURL: `http://127.0.0.1:${WEB_PORT}`, trace: 'retain-on-failure' },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'stub', testMatch: /\.stub\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
+    { name: 'api', testMatch: /(?<!\.stub)\.spec\.ts$/, use: { ...devices['Desktop Chrome'] } },
+  ],
   webServer: [
     {
       // A fresh database (mkt_e2e_<port>) and the mock model; see server/scripts/e2e-server.ts.
