@@ -15,7 +15,7 @@ type Rights = Schemas['AssetRights'];
 
 type Pending = { key: number; name: string; pct: number; error?: string };
 
-export function SourcesScreen() {
+export function SourcesScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const brandId = useBrandId()!;
   const sources = useSources(brandId);
   const assets = useAssets(brandId);
@@ -68,7 +68,7 @@ export function SourcesScreen() {
 
   return (
     <>
-      <PageHeader title="Sources" description="Give Prachaar the website and the files that describe the brand. It reads them, shows what it would cost, and starts only when you confirm." />
+      {embedded ? null : <PageHeader title="Sources" description="Give Prachaar the website and the files that describe the brand. It reads them, shows what it would cost, and starts only when you confirm." />}
       <div className="grid gap-6">
         <section aria-labelledby="src-site" className="panel grid gap-4 p-5">
           <h2 id="src-site" className="flex items-center gap-2 text-lg font-semibold"><Globe className="size-[1.125rem]" strokeWidth={1.75} aria-hidden /> Website</h2>

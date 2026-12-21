@@ -8,6 +8,7 @@ import type { Schemas } from '@/lib/api/client';
 import { AskCard } from './ask';
 import { useBook, Value, type Fact } from './data';
 import { FromFile } from './from-file';
+import { StagesBlock } from './stages';
 
 type Readiness = Schemas['Readiness'];
 
@@ -71,7 +72,7 @@ export function BookScreen() {
   );
 }
 
-function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
+export function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
   const all = r.dimensions.flatMap((d) => d.criteria);
   const askable = (c: (typeof all)[number]) => !c.pass && !!c.ask;
   const [open, setOpen] = useState<string | null>(null);
@@ -100,6 +101,7 @@ function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
           </ul>
         </div>
       ) : null}
+      <StagesBlock stages={r.stages} />
       <div className="panel grid gap-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid gap-1">

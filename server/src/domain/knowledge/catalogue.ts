@@ -104,8 +104,11 @@ export const CATALOGUE: SectionDef[] = [
   {
     key: 'audience', label: 'Audience', subject: 'segment',
     fields: [
+      f('description', 'Description', 'longtext', { example: 'Women aged 25 to 45 in Kathmandu who buy tea as a gift.', question: 'Describe these customers in a sentence.' }),
       f('geography', 'Geography', 'text', { example: 'Kathmandu Valley' }),
       f('language', 'Language', 'text', { example: 'Nepali' }),
+      f('pains', 'Pains', 'text', { ...many, example: 'Cannot tell which tea is fresh', question: 'What frustrates them today? One pain per line.' }),
+      f('channels', 'Channels', 'list', { example: 'Facebook, Instagram, WhatsApp', question: 'Where do they spend time? One channel per line.' }),
       f('problem', 'Problem', 'longtext', {
         example: 'Tea lovers in Kathmandu cannot find fresh, honest loose-leaf tea.', question: 'What problem do these customers have that you solve?',
         why: 'Good marketing starts from the customer\'s problem, not the product.',

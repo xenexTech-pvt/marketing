@@ -35,6 +35,8 @@ export const useCompetitors = (b: string) => useQuery({ queryKey: key(b, 'compet
 export const useSources = (b: string) => useQuery({ queryKey: key(b, 'sources'), queryFn: () => unwrap(api.GET('/api/brands/{brandId}/sources', path(b))) });
 export const useAssets = (b: string) => useQuery({ queryKey: key(b, 'assets'), queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/assets', path(b))) });
 export const useSubjects = (b: string) => useQuery({ queryKey: key(b, 'subjects'), queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/subjects', { params: { path: { brandId: b }, query: {} } })) });
+export const useProducts = (b: string) => useQuery({ queryKey: key(b, 'products'), queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/products', path(b))) });
+export const useSegments = (b: string) => useQuery({ queryKey: key(b, 'segments'), queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/segments', path(b))) });
 export const useImports = (b: string) => useQuery({ queryKey: key(b, 'imports'), queryFn: () => unwrap(api.GET('/api/brands/{brandId}/knowledge/imports', path(b))) });
 export const importKey = (b: string, runId: string) => key(b, `import-${runId}`);
 

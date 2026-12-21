@@ -51,7 +51,7 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 | S05 Knowledge | Built 2026-12-21: fact table, filters, used in, re-verify, mark expired, change history. Left: voice rules tab inside this screen, stable fact numbers |
 | S09 Campaign | Assets, Timeline, Audience, Approvals and Results tabs, task graph, cost panel with cap enforcement, pause and resume |
 | S10 Studio | Master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate, brief panel |
-| S02, S04 | Readiness score with gates, onboarding wizard, product and price table, audience segments, standard error and empty states |
+| S02, S04 | Built 2026-12-21: wizard, readiness stages (drafting, approving, publishing) with fix links, product and price table with approved-price rule, audience segments. Left: per-brand readiness and role on the brand list, open-unknowns list, segment evidence and funnel stage |
 | S06 | Built 2026-12-21: tags per competitor with a filter on the overview, Changed today (observations of the last 24 hours), a required reason when dismissing an opportunity, kept and shown in the Dismissed list. Left: Add competitor and Run pulse from this screen's header, source-stale banner, Contributor-style denied state (the shared one is used), confidence with source counts |
 | S20 | Built 2026-12-21: Funnel and revenue, Experiments, Competitors and Cost tabs on Results. Left: Channels, Content and Campaigns tabs as separate tabs (the Overview holds the roll-ups), weekly report and CSV export, reach-by-week chart, hook rate and watch time, ad spend (paid media is not built), CTR/CPL against ad spend |
 

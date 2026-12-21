@@ -154,5 +154,26 @@ export async function readiness(tx: Tx, brandId: string): Promise<ReadinessOut> 
     gates.push({ label: `Add the licence of ${String(a.meta.filename ?? a.variant ?? 'an asset')}`, fixPath: at('sources') });
 
   const score = Math.round(dimensions.reduce((t, d) => t + d.earned, 0));
-  return { score, band: band(score, gates.length > 0), gates, dimensions };
+  const resulting = band(score, gates.length > 0);
+
+  // What each stage still needs, from the same data: a gate stops both approving and publishing; drafting needs something true to write from.
+  const missing = (label: string): { label: string; fixPath: string }[] => {
+    const c = dimensions.flatMap((d) => d.criteria).find((x) => x.label === label);
+    return c && !c.pass ? [{ label: c.label, fixPath: c.fixPath }] : [];
+  };
+  const stage = (key: 'drafting' | 'approving' | 'publishing', label: string, reasons: { label: string; fixPath: string }[]) => ({
+    key, label, blocked: reasons.length > 0, reasons,
+  });
+  const stages = [
+    stage('drafting', 'Drafting posts', [...missing('At least one product'), ...missing('Approved voice traits')]),
+    stage('approving', 'Approving posts', [...gates, ...missing('At least one approver')]),
+    stage('publishing', 'Publishing posts', [
+      ...(resulting === 'blocked' && !gates.length ? [{ label: `Readiness ${score} is below 50`, fixPath: at('') }] : []),
+      ...gates,
+      ...missing('Approved refund terms'),
+      ...missing('An approved privacy policy or terms link'),
+      ...missing('At least one approver'),
+    ]),
+  ];
+  return { score, band: resulting, gates, stages, dimensions };
 }

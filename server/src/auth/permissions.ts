@@ -32,6 +32,7 @@ const RULES: Rule[] = [
   { method: W, path: /^\/publish\//, role: 'approver' },
   { method: W, path: /^\/knowledge\/facts\/(approve-batch|[^/]+\/(approve|reject|expire|reverify))$/, role: 'approver' },
   { method: W, path: /^\/knowledge\/conflicts\/resolve$/, role: 'approver' },
+  { method: W, path: /^\/knowledge\/products\/[^/]+\/price$/, role: 'approver' },
   { method: W, path: /^\/plan\/(weeks\/[^/]+|campaigns\/[^/]+\/brief)\/approve$/, role: 'approver' },
   { method: W, path: /^\/research\/competitors\/[^/]+\/battlecard\/approve$/, role: 'approver' },
   { method: W, path: /^\/inbox\/items\/[^/]+\/reply\/(approve|send|resolve-unknown)$/, role: 'approver' },

@@ -1900,6 +1900,332 @@
           "name"
         ]
       },
+      "ProductRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified",
+              "conflict",
+              "expired",
+              "unknown"
+            ],
+            "description": "`unknown`: no price fact at all; the screen shows [ask owner]. `verified`: an approved, unexpired price."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The approved price, else the one waiting for approval or past its end; null when there is none."
+          },
+          "rivals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceOffer"
+            },
+            "description": "The conflicting prices, while `state` is conflict."
+          },
+          "claims": {
+            "type": "integer",
+            "description": "Approved claims about the product."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sku",
+          "description",
+          "state",
+          "price",
+          "rivals",
+          "claims"
+        ]
+      },
+      "PriceOffer": {
+        "type": "object",
+        "properties": {
+          "factId": {
+            "type": "string"
+          },
+          "value": {
+            "$ref": "#/components/schemas/FactValue"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/FactStatus"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "stated",
+              "inferred",
+              "owner"
+            ]
+          },
+          "verifiedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verifiedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The end of the price's validity; null when it has none."
+          },
+          "source": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "page",
+                  "upload"
+                ]
+              },
+              "uri": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "uri",
+              "title"
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "citable": {
+            "type": "boolean",
+            "description": "True only for an approved, unexpired price: the only kind a draft may quote."
+          }
+        },
+        "required": [
+          "factId",
+          "value",
+          "unit",
+          "status",
+          "origin",
+          "verifiedBy",
+          "verifiedAt",
+          "expiresAt",
+          "source",
+          "quote",
+          "citable"
+        ]
+      },
+      "ProductCreate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "sku": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "language": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 10
+          }
+        },
+        "required": [
+          "name",
+          "language"
+        ],
+        "description": "A product and the owner's own name, SKU and description. A price is never part of this: set it with PUT products/{id}/price."
+      },
+      "PriceSet": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              {
+                "type": "number"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "example": "2026-12-31T18:15:00Z",
+            "description": "When the price stops being valid; null for no end."
+          },
+          "language": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 10
+          }
+        },
+        "required": [
+          "value",
+          "unit",
+          "language"
+        ],
+        "description": "Approver only. The price becomes an approved fact (origin owner) that drafts may cite."
+      },
+      "SegmentList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            }
+          },
+          "waiting": {
+            "type": "integer",
+            "description": "Segment facts still waiting for approval; they are not in `items`."
+          }
+        },
+        "required": [
+          "items",
+          "waiting"
+        ],
+        "description": "Approved segments only: a segment without an approved fact is not listed."
+      },
+      "Segment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pains": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "channels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "desiredOutcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The approved facts this segment is made of."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "pains",
+          "channels",
+          "problem",
+          "desiredOutcome",
+          "language",
+          "factIds"
+        ]
+      },
       "Asset": {
         "type": "object",
         "properties": {
@@ -2518,6 +2844,54 @@
             },
             "description": "Mandatory blockers; shown above the score."
           },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "drafting",
+                    "approving",
+                    "publishing"
+                  ]
+                },
+                "label": {
+                  "type": "string"
+                },
+                "blocked": {
+                  "type": "boolean"
+                },
+                "reasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "fixPath": {
+                        "type": "string",
+                        "description": "App path that fixes it, e.g. /app/b/{brandId}/brand/review?section=products"
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "fixPath"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "blocked",
+                "reasons"
+              ]
+            },
+            "description": "What each stage still needs from the brand, each reason linking to where it is fixed. Computed from the same data as the score."
+          },
           "dimensions": {
             "type": "array",
             "items": {
@@ -2588,6 +2962,7 @@
           "score",
           "band",
           "gates",
+          "stages",
           "dimensions"
         ]
       },
@@ -17469,6 +17844,247 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/products": {
+      "get": {
+        "tags": [
+          "products"
+        ],
+        "description": "Every product with the one price a draft may quote, or why it has none.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductRow"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "products"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created, or the existing product of that name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/products/{id}/price": {
+      "put": {
+        "tags": [
+          "products"
+        ],
+        "description": "Approver or Owner. The price is an approved fact, so drafts may quote it until `expiresAt`; 409 while the price conflicts.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductRow"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/segments": {
+      "get": {
+        "tags": [
+          "segments"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SegmentList"
                 }
               }
             }
