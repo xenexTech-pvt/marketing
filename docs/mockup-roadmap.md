@@ -12,6 +12,15 @@ The owner opted out of login for now. Not planned until they say so: S01 Sign-in
 
 Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. Still to do in Phase 1: Meta live, Results, Learn, comment inbox, S07 Research workspace, S08 Strategy, the claim, alt-text and voice checks.
 
+## Next first (owner, 2026-12-21): your own post, before AI generation
+
+The owner wants to post media made outside Prachaar (designs and videos made locally) through the platform, so the path from upload to a live post on Facebook and Instagram is proven before AI content relies on it.
+
+- **Upload:** photos (PNG, JPEG, WebP) and videos (MP4 or MOV, H.264, within Meta's size and length limits) into the Asset library with their rights. Videos are a new asset kind, `video`, checked by their bytes as images are and probed with ffprobe for length, size and codec.
+- **Compose:** a new draft kind, `own`, made without a plan item and without a model: pick 1 to 10 photos or one video from the library, write the caption, hashtags and call to action per language, and pick channels. Media go out as uploaded, with no template drawn over them. Platform fit (Instagram needs media, carousel counts, aspect ratios and video length) is checked when the post is saved and again at scheduling, through the existing `fit.ts`.
+- **Same rules as every post:** the existing checks run (unverified numbers against approved facts, prohibited words, rights of every asset), the owner approves it on Approve (approval bound to the channel and time), and Publish sends it through `validApproval`, as "Post now" or at a scheduled time, by the Meta connector or the manual channel.
+- **Needs from the owner:** a Meta app (the rollout steps in `docs/status.md`, section on Meta) and the `META_*`, `PUBLIC_URL` and `SECRETS_KEY` settings. Until then, the manual channel proves everything except the Meta send.
+
 ## Phase 1: close the MVP loop
 
 The MVP is Meta live, live models, Results, Learn and a comment inbox (decided 2026-12-13). Items marked (MVP) come from that scope; the rest are mockup gaps that sit inside the same loop.
