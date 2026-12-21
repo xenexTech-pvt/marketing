@@ -292,7 +292,7 @@ export default function Home() {
               <div className="span-5 stack-4">
                 <h2 id="questions-h">Questions</h2>
                 <p>Approval, ads, results, data and models.</p>
-                <p><a className="link" href="mailto:hello@prachaar.example">Email us</a></p>
+                <p><a className="link" href="mailto:prachaar@xenextech.com">Email us</a></p>
                 <Mascot art="think-right" narrow="think-left" className="faq__mascot" />
               </div>
               <div className="faq span-6 start-7">
@@ -310,7 +310,7 @@ export default function Home() {
               <div className="span-6 stack-5">
                 <h2 id="apply-h">Pilot for brands in Nepal</h2>
                 <p className="t-lead">The pilot starts with one brand: its facts, its first week of posts and a report of what each asset cost.</p>
-                <form className="form" action="mailto:pilot@prachaar.example" method="post" encType="text/plain" data-endpoint="" data-sent="Your pilot application is in. We reply by email." noValidate>
+                <form className="form" action="mailto:prachaar@xenextech.com" method="post" encType="text/plain" data-endpoint="" data-sent="Your pilot application is in. We reply by email." noValidate>
                   <div className="field"><label htmlFor="f-name">Name</label>
                     <input id="f-name" name="name" type="text" autoComplete="name" required aria-describedby="f-name-err" />
                     <p className="field__error" id="f-name-err" hidden>Write your name.</p></div>
@@ -368,7 +368,7 @@ export default function Home() {
             <div className="grid">
               <div className="span-4 footer__col"><h3>Product</h3><ul><li><a href="#queue">Queue</a></li><li><a href="#features">Features</a></li><li><a href="#channels">Channels</a></li></ul></div>
               <div className="span-4 footer__col"><h3>Pilot</h3><ul><li><a href="#apply">Application</a></li><li><a href="#questions">Questions</a></li></ul></div>
-              <div className="span-4 footer__col"><h3>Contact</h3><ul><li><a href="mailto:hello@prachaar.example">Email us</a></li></ul></div>
+              <div className="span-4 footer__col"><h3>Contact</h3><ul><li><a href="mailto:prachaar@xenextech.com">Email us</a></li><li><a href="/privacy">Privacy policy</a></li><li><a href="/data-deletion">Delete your data</a></li></ul></div>
             </div>
             <div className="footer__legal">
               <div className="footer__fine">
