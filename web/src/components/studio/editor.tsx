@@ -19,6 +19,7 @@ const SLIDES = { min: 2, max: 10 };
 const SCENES = { min: 1, max: 10 };
 const SENTENCES = { min: 1, max: 30 };
 type Form = {
+  media?: Schemas['StudioContentPatch']['media'];
   copies: { language: string; sentences: Sentence[]; hashtags: string; cta: string }[];
   /** from: the slide's index in the version the form started from (none for a new slide), so its pictures follow it. */
   slides: NonNullable<Schemas['StudioContentPatch']['slides']>;
@@ -28,6 +29,7 @@ type Form = {
 };
 
 const toForm = (v: DraftView): Form => ({
+  media:v.content.media,
   copies: [
     ...v.content.copies.map((c) => ({ language: c.language, sentences: c.sentences, hashtags: (c.hashtags ?? []).join(' '), cta: c.cta ?? '' })),
     ...v.missingLanguages.map((language) => ({ language, sentences: [{ text: '', claim: false, factIds: [] }], hashtags: '', cta: '' })),
@@ -39,6 +41,7 @@ const toForm = (v: DraftView): Form => ({
 });
 
 const toPatch = (f: Form, baseVersion: number): Schemas['StudioContentPatch'] => ({
+  media:f.media,
   copies: f.copies
     .map((c) => ({
       language: c.language,
@@ -241,6 +244,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
       className="grid gap-6"
       onSubmit={(e) => { e.preventDefault(); if (dirty) submit(); }}
     >
+      {f.media?.map((m,i)=><label key={m.assetId}>Alt text for media {i+1}<input className="input" maxLength={500} value={m.alt??''} onChange={e=>set('media',upd(f.media!,i,{alt:e.target.value}))}/></label>)}
       {v.draft.kind === 'video' ? (
         <fieldset className="panel grid gap-3 p-4">
           <legend className="sr-only">Script</legend>

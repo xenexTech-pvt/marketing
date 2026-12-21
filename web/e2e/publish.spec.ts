@@ -72,12 +72,6 @@ test.describe('publish, full flow against the real API and mock model', () => {
     await api('post', `${b}/studio/drafts/${staticId}/ready`);
     await api('post', `${b}/studio/drafts/${postId}/ready`);
 
-    for (const id of [staticId, postId]) {
-      await page.goto(`/app/b/${brand.id}/approve/${id}`);
-      await page.getByRole('button', { name: 'Approve version 1' }).click();
-      await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
-    }
-
     // ---- the settings screen: open every hour of the day, so a time a minute ahead is inside the publishing hours
     await page.goto(`/app/b/${brand.id}/publish`);
     await expect(page.getByText('Add a channel to start')).toBeVisible();
@@ -100,15 +94,23 @@ test.describe('publish, full flow against the real API and mock model', () => {
 
     // ---- calendar: the image post to Instagram, refused for X with the reason; the text post to X
     // Instagram's job is due in 1 to 2 minutes; X's three minutes later, so the edit below lands first.
+    const igAt = minuteAfter(75);
+    const xAt = igAt + 3 * 60_000;
+    const ig = wall(igAt);
+    const x = wall(xAt);
+    for (const [id, when] of [[staticId, ig], [postId, x]] as const) {
+      await page.goto(`/app/b/${brand.id}/approve/${id}`);
+      await page.getByLabel('Day', { exact: true }).fill(when.date);
+      await page.getByLabel('Time (' + TZ + ')').fill(when.time);
+      await page.getByRole('button', { name: 'Approve version 1' }).click();
+      await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
+    }
+
     await page.goto(`/app/b/${brand.id}/publish/calendar`);
     const card = (text: string) => page.getByRole('listitem').filter({ hasText: text }).last();
     const igCard = card('Hand-woven in Patan');
     await expect(igCard.getByLabel(/X · @himal_x/)).toBeDisabled();
     await expect(igCard).toContainText(/Cannot schedule here: .*characters.*at most 280/);
-    const igAt = minuteAfter(75);
-    const xAt = igAt + 3 * 60_000;
-    const ig = wall(igAt);
-    const x = wall(xAt);
     await igCard.getByLabel(/Instagram · @himalpashmina/).check();
     await igCard.getByLabel('Day').fill(ig.date);
     await igCard.getByLabel('Time').fill(ig.time);

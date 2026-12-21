@@ -95,6 +95,7 @@ test.describe('studio, real API and mock model', () => {
     // Slide 2 gets a photo from the brand's assets: the only photo offered is the one with a licence.
     await page.getByRole('button', { name: 'Choose a photo for slide 2' }).click();
     await page.getByRole('group', { name: 'Photos for slide 2' }).getByRole('button', { name: /photo.jpg/ }).click();
+    await page.getByLabel('Alt text, slide 2').fill('A hand-woven shawl.');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByText('Version 2, written by you')).toBeVisible();
     await expect(page.getByText('Number not in a cited fact')).toHaveCount(0);
