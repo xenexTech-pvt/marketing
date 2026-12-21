@@ -56,14 +56,14 @@ const spent = async () => Number((await t.adminQuery(`select coalesce(sum(cost_n
 describe('picture runs', () => {
   it('estimate is count times the picture price, and a run stores the options under the brand prefix', async () => {
     const { s, d } = await drafted();
-    expect(await estimatePictures(s.brand, d.id, 0, 3)).toEqual({ usd: '0.0900', npr: '13.96' });
-    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 3, s.facts)).runId);
-    expect(run).toMatchObject({ kind: 'picture', state: 'completed', targets: [d.id], counts: { slide: 0, asked: 3, pictures: 3 } });
-    expect(Number(run.actual!.npr)).toBeCloseTo(13.96, 2);
+    expect(await estimatePictures(s.brand, d.id, 0, 1)).toEqual({ usd: '0.0300', npr: '4.65' });
+    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 1, s.facts)).runId);
+    expect(run).toMatchObject({ kind: 'picture', state: 'completed', targets: [d.id], counts: { slide: 0, asked: 1, pictures: 1 } });
+    expect(Number(run.actual!.npr)).toBeCloseTo(4.65, 2);
     expect(mockImages.calls[0]!.prompt).toContain(BRIEF);
     expect(mockImages.calls[0]!.aspectRatio).toBe('4:5'); // an Instagram image renders at 1:1 and 4:5
     const ps = await pictures(s, d.id);
-    expect(ps).toHaveLength(3);
+    expect(ps).toHaveLength(1);
     const tenant = (await t.adminQuery(`select tenant_id from brands where id = $1`, [s.brand]))[0]!.tenant_id;
     for (const p of ps) {
       expect(p.objectKey.startsWith(brandPrefix(tenant, s.brand))).toBe(true);
@@ -75,19 +75,19 @@ describe('picture runs', () => {
 
   it('refuses a text post, a video, a quote slide, an empty brief and the cap, and another brand draft first', async () => {
     const post = await drafted({ formats: ['text'] });
-    await expect(estimatePictures(post.s.brand, post.d.id, 0, 3)).rejects.toBeInstanceOf(ConflictError);
+    await expect(estimatePictures(post.s.brand, post.d.id, 0, 1)).rejects.toBeInstanceOf(ConflictError);
     const video = await drafted({ formats: ['short_video'] });
-    await expect(estimatePictures(video.s.brand, video.d.id, 0, 3)).rejects.toBeInstanceOf(ConflictError);
+    await expect(estimatePictures(video.s.brand, video.d.id, 0, 1)).rejects.toBeInstanceOf(ConflictError);
     const { s, d } = await drafted();
     await expect(estimatePictures(s.brand, d.id, 1, 3)).rejects.toBeInstanceOf(ConflictError); // a static post has one slide
-    await expect(estimatePictures(post.s.brand, d.id, 0, 3)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(estimatePictures(post.s.brand, d.id, 0, 1)).rejects.toBeInstanceOf(NotFoundError);
     config.AI_MONTHLY_CAP_NPR = '0';
-    await expect(startPictures(s.brand, d.id, 0, 3, s.facts)).rejects.toBeInstanceOf(BudgetError);
+    await expect(startPictures(s.brand, d.id, 0, 1, s.facts)).rejects.toBeInstanceOf(BudgetError);
     config.AI_MONTHLY_CAP_NPR = saved.cap;
     await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d.id, { template: 'quote' }, s.facts));
-    await expect(estimatePictures(s.brand, d.id, 0, 3)).rejects.toThrow("A quote's photo is the person quoted");
+    await expect(estimatePictures(s.brand, d.id, 0, 1)).rejects.toThrow("A quote's photo is the person quoted");
     const bare = await drafted({ slides: [{ headline: 'Pashmina' }] });
-    await expect(estimatePictures(bare.s.brand, bare.d.id, 0, 3)).rejects.toThrow('Write a picture brief');
+    await expect(estimatePictures(bare.s.brand, bare.d.id, 0, 1)).rejects.toThrow('Write a picture brief');
     expect(mockImages.calls).toEqual([]);
   });
 
@@ -97,40 +97,24 @@ describe('picture runs', () => {
       `insert into studio_runs (tenant_id, brand_id, kind, targets, state, counts) select tenant_id, id, 'picture', $2, 'running', '{"slide":0}' from brands where id = $1`,
       [s.brand, JSON.stringify([d.id])],
     );
-    await expect(startPictures(s.brand, d.id, 0, 3, s.facts)).rejects.toThrow('already being made for this slide');
+    await expect(startPictures(s.brand, d.id, 0, 1, s.facts)).rejects.toThrow('already being made for this slide');
   });
 
-  it('keeps what came back and retries only the rest', async () => {
-    const { s, d } = await drafted();
-    mockImages.queue([await png(), await png()]);
-    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 3, s.facts)).runId);
-    expect(run).toMatchObject({ state: 'completed', counts: { asked: 3, pictures: 2 } });
-    expect(await t.adminQuery(`select input_tokens from cost_events where run_id = $1`, [run.id])).toEqual([{ input_tokens: 2 }]);
-    await retryRun(s.brand, run.id, s.facts);
-    expect(await wait(s.brand, run.id)).toMatchObject({ state: 'completed', counts: { asked: 3, pictures: 3 } });
-    expect(mockImages.calls.map((c) => c.count)).toEqual([3, 1]);
-    expect(await pictures(s, d.id)).toHaveLength(3);
-  });
-
-  it('fails retryably and keeps the pictures made when the cap runs out mid-run', async () => {
-    config.IMAGE_MODEL = 'mock-single';
-    const { s, d } = await drafted();
-    let release!: () => void;
-    const held = new Promise<void>((r) => (release = r));
-    mockImages.queue(held.then(png).then((p) => [p]));
-    const { runId } = await startPictures(s.brand, d.id, 0, 3, s.facts);
-    for (let i = 0; i < 200 && !mockImages.calls.length; i++) await new Promise((r) => setTimeout(r, 25));
-    config.AI_MONTHLY_CAP_NPR = String((await spent()) + 1); // the first picture is reserved; nothing more fits
-    release();
-    const run = await wait(s.brand, runId);
-    expect(run).toMatchObject({ state: 'failed_retryable', counts: { asked: 3, pictures: 1 } });
-    expect(run.error).toContain("of this month's AI budget is left");
-    expect(await pictures(s, d.id)).toHaveLength(1);
+  it('limits each generation to one picture',async()=>{
+    const {s,d}=await drafted();
+    await expect(startPictures(s.brand,d.id,0,2,s.facts)).rejects.toThrow();
+    expect(mockImages.calls).toHaveLength(0);
+    mockImages.queue([await png()]);
+    const first=await wait(s.brand,(await startPictures(s.brand,d.id,0,1,s.facts)).runId);
+    expect(first.counts.pictures).toBe(1);
+    await expect(retryRun(s.brand,first.id,s.facts)).rejects.toThrow();
+    config.AI_MONTHLY_CAP_NPR=String((await spent())+1);
+    await expect(startPictures(s.brand,d.id,0,1,s.facts)).rejects.toBeInstanceOf(BudgetError);
   });
 
   it('makes a picked picture one asset with a generated source and the model licence, and the slide then says it is AI-generated', async () => {
     const { s, d } = await drafted();
-    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 3, s.facts)).runId);
+    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 1, s.facts)).runId);
     const [p] = await pictures(s, d.id);
     const asset = await withBrand(s.brand, (tx) => pictureAsset(tx, s.brand, d.id, p!.id));
     expect(asset).toMatchObject({ kind: 'photo', variant: 'generated', licensed: true, rights: { licence: 'Test picture', commercialUse: true } });
@@ -193,7 +177,7 @@ describe('picture runs', () => {
       return (start(fn as never, o as never) as (...a: unknown[]) => Promise<unknown>)(...args);
     }) as never);
     try {
-      await startPictures(s.brand, d.id, 0, 3, s.facts);
+      await startPictures(s.brand, d.id, 0, 1, s.facts);
     } finally {
       spy.mockRestore();
     }
@@ -205,23 +189,23 @@ describe('picture runs', () => {
 
   it('a call replayed after a crash is not paid for again or stored twice', async () => {
     const { s, d } = await drafted();
-    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 3, s.facts)).runId);
+    const run = await wait(s.brand, (await startPictures(s.brand, d.id, 0, 1, s.facts)).runId);
     await t.adminQuery(`update studio_runs set state = 'running' where id = $1`, [run.id]);
     const before = mockImages.calls.length;
-    await makePictures(s.brand, run.id, d.id, 0, 3, undefined, 0, 'wf-x:0');
-    const replay = makePictures(s.brand, run.id, d.id, 0, 3, undefined, 0, 'wf-x:0');
+    await makePictures(s.brand, run.id, d.id, 0, 1, undefined, 0, 'wf-x:0');
+    const replay = makePictures(s.brand, run.id, d.id, 0, 1, undefined, 0, 'wf-x:0');
     await expect(replay).rejects.toBeInstanceOf(AiError);
-    await expect(makePictures(s.brand, run.id, d.id, 0, 3, undefined, 0, 'wf-x:0')).rejects.toThrow('interrupted');
+    await expect(makePictures(s.brand, run.id, d.id, 0, 1, undefined, 0, 'wf-x:0')).rejects.toThrow('interrupted');
     expect(mockImages.calls.length - before).toBe(1);
-    expect(await pictures(s, d.id)).toHaveLength(6);
-    expect((await withBrand(s.brand, (tx) => getRun(tx, s.brand, run.id))).counts.pictures).toBe(6);
+    expect(await pictures(s, d.id)).toHaveLength(2);
+    expect((await withBrand(s.brand, (tx) => getRun(tx, s.brand, run.id))).counts.pictures).toBe(2);
   });
 
   it('answers 503 when IMAGE_MODEL is unset, after the brand check', async () => {
     const { s, d } = await drafted();
     const other = await t.makeBrand();
     config.IMAGE_MODEL = undefined;
-    await expect(estimatePictures(other, d.id, 0, 3)).rejects.toBeInstanceOf(NotFoundError);
-    await expect(estimatePictures(s.brand, d.id, 0, 3)).rejects.toBeInstanceOf(ImagesUnavailable);
+    await expect(estimatePictures(other, d.id, 0, 1)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(estimatePictures(s.brand, d.id, 0, 1)).rejects.toBeInstanceOf(ImagesUnavailable);
   });
 });

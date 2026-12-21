@@ -35,7 +35,7 @@ async function rowsOf(tx: Tx, brandId: string, limit: number, only?: string): Pr
       select id, 'plan', case kind when 'week' then 'Week plan draft' else 'Campaign brief draft' end, null, state::text, error, started_at, finished_at, created_at, workflow_id, null
         from plan_runs where brand_id = ${brandId}
       union all
-      select id, 'studio', case kind when 'generate' then 'Studio drafts' when 'render' then 'Studio render' else 'Studio picture' end, null, state::text, error, started_at, finished_at, created_at, workflow_id, null
+      select id, 'studio', case kind when 'generate' then 'Studio drafts' when 'render' then 'Studio render' when 'picture_plan' then 'Studio shot plan' else 'Studio picture' end, null, state::text, error, started_at, finished_at, created_at, workflow_id, null
         from studio_runs where brand_id = ${brandId}
       union all
       select id, 'research_watch', 'Competitor watch (' || trigger || ')', null, state::text, error, started_at, finished_at, created_at, workflow_id, null

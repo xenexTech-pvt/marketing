@@ -12,10 +12,15 @@ let t: TestDb;
 let stop: () => Promise<void>;
 const app = createApp();
 const call = async (method: string, path: string, body?: unknown) => {
-  const res = await app.request(`/api${path}`, { method, headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+  const res = await app.request(`/api${path}`, {
+    method,
+    headers: body !== undefined ? { 'content-type': 'application/json' } : {},
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
   return { status: res.status, body: (await res.json()) as any };
 };
-const denied = async (id: string) => (await t.adminQuery(`select 1 from audit_events where result = 'denied' and object_id = $1`, [id])).length;
+const denied = async (id: string) =>
+  (await t.adminQuery(`select 1 from audit_events where result = 'denied' and object_id = $1`, [id])).length;
 const settle = async (brand: string, runId: string) => {
   for (let i = 0; i < 200; i++) {
     const r = await withBrand(brand, (tx) => getRun(tx, brand, runId));
@@ -25,7 +30,9 @@ const settle = async (brand: string, runId: string) => {
   throw new Error('run did not finish');
 };
 const answer = (priceId: string) => ({
-  copies: [{ language: 'en', sentences: [{ text: 'A warm shawl.', claim: true, factIds: [priceId] }], hashtags: [], cta: 'Order today' }],
+  copies: [
+    { language: 'en', sentences: [{ text: 'A warm shawl.', claim: true, factIds: [priceId] }], hashtags: [], cta: 'Order today' },
+  ],
   slides: [{ headline: 'Pashmina' }, { headline: 'Hand-woven' }],
 });
 
@@ -49,7 +56,16 @@ describe('studio API', () => {
     mockAi.queue(answer(b.price.id));
     const { runId } = await startGenerate(b.brand, b.itemIds, b.facts);
     await settle(b.brand, runId);
-    const draft = await withBrand(b.brand, async (tx) => (await getDraft(tx, b.brand, (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [b.brand]))[0]!.id, b.facts)));
+    const draft = await withBrand(
+      b.brand,
+      async (tx) =>
+        await getDraft(
+          tx,
+          b.brand,
+          (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [b.brand]))[0]!.id,
+          b.facts,
+        ),
+    );
     const base = `/brands/${a}/studio`;
     expect((await call('GET', `${base}/drafts/${draft.id}`)).status).toBe(404);
     expect((await call('PATCH', `${base}/drafts/${draft.id}`, { template: 'offer' })).status).toBe(404);
@@ -70,27 +86,70 @@ describe('studio API', () => {
 
   it('picture estimate, start, list and asset round trip, and 404 through another brand', async () => {
     const s = await studioBrand(t, { formats: ['carousel'] });
-    mockAi.queue({ ...answer(s.price.id), slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn' }, { headline: 'Hand-woven' }] });
+    mockAi.queue({
+      ...answer(s.price.id),
+      slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn' }, { headline: 'Hand-woven' }],
+    });
     await settle(s.brand, (await startGenerate(s.brand, s.itemIds, s.facts)).runId);
     const id = (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [s.brand]))[0]!.id;
     const base = `/brands/${s.brand}/studio/drafts/${id}/pictures`;
     const est = await call('POST', `${base}/estimate`, { slide: 0 });
-    expect(est).toMatchObject({ status: 200, body: { estimate: { usd: '0.0900' }, count: 3 } });
+    expect(est).toMatchObject({ status: 200, body: { estimate: { usd: '0.0300' }, count: 1 } });
     expect(est.body.remaining.npr).toBeTruthy();
     expect((await call('POST', `${base}/estimate`, { slide: 0, count: 5 })).status).toBe(400);
     expect((await call('POST', `${base}/estimate`, { slide: 1 })).status).toBe(409); // slide 2 has no brief
-    const run = await call('POST', base, { slide: 0, count: 2 });
-    expect(run).toMatchObject({ status: 201, body: { kind: 'picture', counts: { slide: 0, asked: 2 } } });
-    expect(await settle(s.brand, run.body.id)).toMatchObject({ state: 'completed', counts: { pictures: 2 } });
+    const shot = {
+      subject: 'loom',
+      setting: 'Nepal',
+      composition: 'wide',
+      light: 'day',
+      mood: 'calm',
+      palette: 'blue',
+      camera: '50 mm',
+      avoid: 'crowds',
+    };
+    mockAi.queue(shot);
+    const planning = await call('POST', base, { slide: 0, plan: true });
+    expect(await settle(s.brand, planning.body.id)).toMatchObject({ state: 'completed', kind: 'picture_plan' });
+    const run = await call('POST', base, { slide: 0, shot: { ...shot, light: 'sunrise' } });
+    expect(run).toMatchObject({ status: 201, body: { kind: 'picture', counts: { slide: 0, asked: 1 } } });
+    expect(await settle(s.brand, run.body.id)).toMatchObject({ state: 'completed', counts: { pictures: 1 } });
     const list = await call('GET', base);
     expect(list.status).toBe(200);
-    expect(list.body.pictures).toHaveLength(2);
-    expect(list.body.pictures[0]).toMatchObject({ slide: 0, width: 8, height: 8, assetId: null, inUse: false, url: expect.stringContaining('http') });
+    expect(list.body.plans).toMatchObject([{ slide: 0, shot: { light: 'sunrise' } }]);
+    expect(list.body.pictures).toHaveLength(1);
+    expect(list.body.pictures[0]).toMatchObject({
+      slide: 0,
+      width: 8,
+      height: 8,
+      assetId: null,
+      inUse: false,
+      url: expect.stringContaining('http'),
+    });
     expect(list.body.pictures[0]).not.toHaveProperty('objectKey');
     const asset = await call('POST', `${base}/${list.body.pictures[0].id}/asset`);
     expect(asset).toMatchObject({ status: 200, body: { kind: 'photo', variant: 'generated', licensed: true } });
-    await call('PATCH', `/brands/${s.brand}/studio/drafts/${id}`, { slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn', photoAssetId: asset.body.id }, { headline: 'Hand-woven' }] });
-    expect((await call('GET', base)).body.pictures.find((p: { id: string }) => p.id === list.body.pictures[0].id)).toMatchObject({ assetId: asset.body.id, inUse: true });
+    await call('PATCH', `/brands/${s.brand}/studio/drafts/${id}`, {
+      slides: [{ headline: 'Pashmina', picture: 'Tea gardens at dawn', photoAssetId: asset.body.id }, { headline: 'Hand-woven' }],
+    });
+    expect((await call('GET', base)).body.pictures.find((p: { id: string }) => p.id === list.body.pictures[0].id)).toMatchObject({
+      assetId: asset.body.id,
+      inUse: true,
+    });
+    mockAi.queue(
+      {
+        suggestions: [
+          { assetId: asset.body.id, reason: 'Matches' },
+          { assetId: 'unlisted', reason: 'Invalid' },
+        ],
+      },
+      { ...shot, light: 'dusk' },
+    );
+    const revised = await call('POST', base, { slide: 0, plan: true, shot, feedback: 'Dusk' });
+    expect((await settle(s.brand, revised.body.id)).state).toBe('completed');
+    expect((await call('GET', base)).body.plans).toMatchObject([
+      { slide: 0, shot: { light: 'dusk' }, suggestions: [{ assetId: asset.body.id }] },
+    ]);
     const other = await t.makeBrand();
     expect((await call('GET', `/brands/${other}/studio/drafts/${id}/pictures`)).status).toBe(404);
     expect((await call('POST', `/brands/${other}/studio/drafts/${id}/pictures/${list.body.pictures[0].id}/asset`)).status).toBe(404);
@@ -98,7 +157,10 @@ describe('studio API', () => {
 
   it('templates says whether pictures are available, and their price', async () => {
     const s = await t.makeBrand();
-    expect((await call('GET', `/brands/${s}/studio/templates`)).body.pictures).toEqual({ available: true, perPicture: { usd: '0.0300', npr: expect.any(String) } });
+    expect((await call('GET', `/brands/${s}/studio/templates`)).body.pictures).toEqual({
+      available: true,
+      perPicture: { usd: '0.0300', npr: expect.any(String) },
+    });
     const saved = config.IMAGE_MODEL;
     config.IMAGE_MODEL = undefined;
     try {
@@ -112,10 +174,21 @@ describe('studio API', () => {
     const s = await studioBrand(t, { formats: ['text'], approve: false });
     const r = await call('GET', `/brands/${s.brand}/studio/overview?weekStart=${SUN}`);
     expect(r.status).toBe(200);
-    expect(r.body).toMatchObject({ weekStart: SUN, planApproved: false, items: [], latestRun: null, ready: { facts: true }, monthCost: { npr: '0.00' } });
+    expect(r.body).toMatchObject({
+      weekStart: SUN,
+      planApproved: false,
+      items: [],
+      latestRun: null,
+      ready: { facts: true },
+      monthCost: { npr: '0.00' },
+    });
     const empty = await t.makeBrand();
     await withBrand(empty, async () => undefined);
-    expect((await call('GET', `/brands/${empty}/studio/overview`)).body).toMatchObject({ planApproved: false, items: [], ready: { facts: false } });
+    expect((await call('GET', `/brands/${empty}/studio/overview`)).body).toMatchObject({
+      planApproved: false,
+      items: [],
+      ready: { facts: false },
+    });
   });
 
   it('runs the whole flow through the API: estimate, draft, view with render URLs, overview, ready', async () => {
@@ -123,7 +196,11 @@ describe('studio API', () => {
     const base = `/brands/${s.brand}/studio`;
     expect((await call('GET', `${base}/templates`)).body.ratios).toHaveLength(4);
     const est = await call('POST', `${base}/drafts/estimate`, { planItemIds: s.itemIds });
-    expect(est.body).toMatchObject({ count: 2, estimate: { npr: expect.stringMatching(/^\d+\.\d\d$/) }, remaining: { npr: expect.any(String) } });
+    expect(est.body).toMatchObject({
+      count: 2,
+      estimate: { npr: expect.stringMatching(/^\d+\.\d\d$/) },
+      remaining: { npr: expect.any(String) },
+    });
     mockAi.queue(answer(s.price.id), answer(s.price.id));
     const started = await call('POST', `${base}/drafts`, { planItemIds: s.itemIds });
     expect(started).toMatchObject({ status: 201, body: { kind: 'generate', state: 'running' } });
@@ -134,7 +211,13 @@ describe('studio API', () => {
     expect(ov.body.items.every((i: any) => i.draft && i.draft.status === 'draft')).toBe(true);
     expect(ov.body.monthCost.npr).not.toBe('0.00');
     const id = ov.body.items[0].draft.id;
-    expect((await call('GET', `${base}/drafts/${id}`)).body).toMatchObject({ canMarkReady: false, cannotMarkReadyReason: expect.stringContaining('blocking'), renders: [], planApproved: true, latestRun: { kind: 'generate' } });
+    expect((await call('GET', `${base}/drafts/${id}`)).body).toMatchObject({
+      canMarkReady: false,
+      cannotMarkReadyReason: expect.stringContaining('blocking'),
+      renders: [],
+      planApproved: true,
+      latestRun: { kind: 'generate' },
+    });
     expect((await call('POST', `${base}/drafts/${id}/ready`)).status).toBe(409);
     expect((await call('POST', `${base}/drafts/${ov.body.items[1].draft.id}/render`)).status).toBe(409); // a text post has nothing to render
     const edited = await call('PATCH', `${base}/drafts/${id}`, { template: 'offer', baseVersion: 1 });
@@ -147,7 +230,12 @@ describe('studio API', () => {
     mockAi.queue(answer(s.price.id));
     await settle(s.brand, (await startGenerate(s.brand, s.itemIds, s.facts)).runId);
     const id = (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [s.brand]))[0]!.id;
-    const r = await call('PATCH', `/brands/${s.brand}/studio/drafts/${id}`, { slides: [{ headline: 'Hand-woven', claim: true, factIds: [s.proof.id] }, { headline: 'Best in Nepal', claim: true }] });
+    const r = await call('PATCH', `/brands/${s.brand}/studio/drafts/${id}`, {
+      slides: [
+        { headline: 'Hand-woven', claim: true, factIds: [s.proof.id] },
+        { headline: 'Best in Nepal', claim: true },
+      ],
+    });
     expect(r.status).toBe(200);
     expect(r.body.content.slides).toEqual([{ headline: 'Hand-woven', claim: true, factIds: [s.proof.id] }]);
     expect(r.body.leftOut).toEqual([{ language: 'en', text: 'Best in Nepal', where: 'slide 2', reason: 'no approved fact' }]);
@@ -166,11 +254,18 @@ describe('studio API', () => {
     await settle(s.brand, (await startGenerate(s.brand, s.itemIds, s.facts)).runId);
     const id = (await t.adminQuery(`select id from studio_drafts where brand_id = $1`, [s.brand]))[0]!.id;
     const bad: [string, string, unknown][] = [
-      ['POST', `${base}/drafts`, {}], ['POST', `${base}/drafts`, { planItemIds: [] }], ['POST', `${base}/drafts`, { planItemIds: 'x' }],
-      ['POST', `${base}/drafts`, { planItemIds: Array(51).fill('a') }], ['POST', `${base}/drafts/estimate`, { planItemIds: [1] }],
-      ['PATCH', `${base}/drafts/${id}`, { template: 'neon' }], ['PATCH', `${base}/drafts/${id}`, { ratios: [] }], ['PATCH', `${base}/drafts/${id}`, { baseVersion: 'one' }],
-      ['PATCH', `${base}/drafts/${id}`, { slides: [{ headline: '' }] }], ['PATCH', `${base}/drafts/${id}`, { copies: [{ language: 'en', sentences: [{ text: 'x' }], cta: 'y' }] }],
-      ['GET', `${base}/overview?weekStart=tomorrow`, undefined], ['GET', `${base}/overview?weekStart=2026-11-30`, undefined], // a Monday
+      ['POST', `${base}/drafts`, {}],
+      ['POST', `${base}/drafts`, { planItemIds: [] }],
+      ['POST', `${base}/drafts`, { planItemIds: 'x' }],
+      ['POST', `${base}/drafts`, { planItemIds: Array(51).fill('a') }],
+      ['POST', `${base}/drafts/estimate`, { planItemIds: [1] }],
+      ['PATCH', `${base}/drafts/${id}`, { template: 'neon' }],
+      ['PATCH', `${base}/drafts/${id}`, { ratios: [] }],
+      ['PATCH', `${base}/drafts/${id}`, { baseVersion: 'one' }],
+      ['PATCH', `${base}/drafts/${id}`, { slides: [{ headline: '' }] }],
+      ['PATCH', `${base}/drafts/${id}`, { copies: [{ language: 'en', sentences: [{ text: 'x' }], cta: 'y' }] }],
+      ['GET', `${base}/overview?weekStart=tomorrow`, undefined],
+      ['GET', `${base}/overview?weekStart=2026-11-30`, undefined], // a Monday
     ];
     for (const [m, p, body] of bad) {
       const r = await call(m, p, body);
@@ -179,6 +274,9 @@ describe('studio API', () => {
     }
     // Domain rules are 400 too: a photo that is not the brand's is 404, a language it lacks is 400.
     expect((await call('PATCH', `${base}/drafts/${id}`, { copies: [{ language: 'fr', sentences: [], cta: 'x' }] })).status).toBe(400);
-    expect((await call('PATCH', `${base}/drafts/${id}`, { slides: [{ headline: 'a', photoAssetId: s.price.id }, { headline: 'b' }] })).status).toBe(404);
+    expect(
+      (await call('PATCH', `${base}/drafts/${id}`, { slides: [{ headline: 'a', photoAssetId: s.price.id }, { headline: 'b' }] }))
+        .status,
+    ).toBe(404);
   });
 });

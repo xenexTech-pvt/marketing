@@ -43,7 +43,7 @@ export const mockModel = {
       );
     mockAi.calls.push({ system, parts, maxOutputTokens: options.maxOutputTokens, ...(options.tools ? { tools: options.tools } : {}) });
     if (!answers.length) throw new Error('mockAi: no answer queued for this call');
-    const answer = answers.shift();
+    const answer = await answers.shift();
     const text = answer === REFUSAL ? '' : typeof answer === 'string' ? answer : JSON.stringify(answer);
     const promptChars = JSON.stringify(options.prompt).length;
     return {

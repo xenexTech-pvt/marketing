@@ -34,7 +34,11 @@ export type DraftContent = {
 export type LeftOut = { language: string; text: string; reason: string; where?: string };
 /** One rendered file. `index` is the slide or scene number; a video is index 0 with type 'video'. `logoAssetId` is the logo drawn into it. */
 export type RenderRecord = { ratio: Ratio; key: string; sha256: string; width: number; height: number; overflow: boolean; index: number; type: 'image' | 'video'; logoAssetId?: string; /** A video's length; set on the media of an own post. */ seconds?: number };
+export type ShotSpec = Record<'subject'|'setting'|'composition'|'light'|'mood'|'palette'|'camera'|'avoid',string>;
 export type StudioCounts = {
+  shot?:ShotSpec;
+  version?:number;
+  suggestions?:{assetId:string;reason:string}[];
   drafted?: number;
   failed?: number;
   rendered?: number;
@@ -88,7 +92,7 @@ export const studioRuns = pgTable(
   {
     id: id(),
     ...brandColumns,
-    kind: text('kind', { enum: ['generate', 'render', 'picture'] }).notNull(),
+    kind: text('kind', { enum: ['generate', 'render', 'picture', 'picture_plan'] }).notNull(),
     /** Plan item ids for a generate run, the draft id for a render or picture run. */
     targets: jsonb('targets').$type<string[]>().notNull().default([]),
     counts: jsonb('counts').$type<StudioCounts>().notNull().default({}),

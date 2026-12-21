@@ -13153,7 +13153,7 @@ export interface components {
         StudioRun: {
             id: string;
             /** @enum {string} */
-            kind: "generate" | "render" | "picture";
+            kind: "generate" | "render" | "picture" | "picture_plan";
             /** @description Plan item ids (generate), or the draft id (render, picture). */
             targets: string[];
             state: components["schemas"]["StudioRunState"];
@@ -13469,10 +13469,29 @@ export interface components {
         StudioPictureRequest: {
             /** @description The slide, from 0. Its saved picture brief is what the model is given. */
             slide: number;
-            /** @description How many pictures to make; 3 when left out. */
-            count?: number;
+            plan?: boolean;
+            shot?: components["schemas"]["ShotSpec"];
+            feedback?: string;
+        };
+        ShotSpec: {
+            subject: string;
+            setting: string;
+            composition: string;
+            light: string;
+            mood: string;
+            palette: string;
+            camera: string;
+            avoid: string;
         };
         StudioPictureList: {
+            plans: {
+                suggestions: {
+                    assetId: string;
+                    reason: string;
+                }[];
+                slide: number;
+                shot: components["schemas"]["ShotSpec"];
+            }[];
             /** @description Newest first. */
             pictures: {
                 id: string;

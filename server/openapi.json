@@ -6669,7 +6669,8 @@
             "enum": [
               "generate",
               "render",
-              "picture"
+              "picture",
+              "picture_plan"
             ]
           },
           "targets": {
@@ -7854,20 +7855,120 @@
             "minimum": 0,
             "description": "The slide, from 0. Its saved picture brief is what the model is given."
           },
-          "count": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 4,
-            "description": "How many pictures to make; 3 when left out."
+          "plan": {
+            "type": "boolean"
+          },
+          "shot": {
+            "$ref": "#/components/schemas/ShotSpec"
+          },
+          "feedback": {
+            "type": "string",
+            "maxLength": 1000
           }
         },
         "required": [
           "slide"
+        ],
+        "additionalProperties": false
+      },
+      "ShotSpec": {
+        "type": "object",
+        "properties": {
+          "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "setting": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "composition": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "light": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "mood": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "palette": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "camera": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "avoid": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          }
+        },
+        "required": [
+          "subject",
+          "setting",
+          "composition",
+          "light",
+          "mood",
+          "palette",
+          "camera",
+          "avoid"
         ]
       },
       "StudioPictureList": {
         "type": "object",
         "properties": {
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "suggestions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "assetId": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 600
+                      }
+                    },
+                    "required": [
+                      "assetId",
+                      "reason"
+                    ]
+                  },
+                  "maxItems": 3
+                },
+                "slide": {
+                  "type": "number"
+                },
+                "shot": {
+                  "$ref": "#/components/schemas/ShotSpec"
+                }
+              },
+              "required": [
+                "suggestions",
+                "slide",
+                "shot"
+              ]
+            }
+          },
           "pictures": {
             "type": "array",
             "items": {
@@ -7925,6 +8026,7 @@
           }
         },
         "required": [
+          "plans",
           "pictures"
         ]
       },

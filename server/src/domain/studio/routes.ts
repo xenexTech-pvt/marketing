@@ -1,4 +1,7 @@
+import {ConflictError} from '../../http/errors.ts';
 import { createRoute, z } from '@hono/zod-openapi';
+import {planInput,pricePlan,savedPlans} from './shots.ts';
+import {photoStyleOf} from './pictures.ts';
 import { imagesFor, picturePrice } from '../../ai/index.ts';
 import { Asset } from '../../contracts/knowledge.ts';
 import * as C from '../../contracts/studio.ts';
@@ -144,8 +147,9 @@ export const routes = createRouter()
     }),
     async (c) => {
       const { brandId, id } = c.req.valid('param');
-      const { slide, count = PICTURE_COUNT.default } = c.req.valid('json');
-      const estimate = await estimatePictures(brandId, id, slide, count);
+      const {slide,plan,shot,feedback}=c.req.valid('json');
+      const count=PICTURE_COUNT.default;
+      const estimate = plan?await pricePlan(brandId,await planInput(brandId,id,slide,photoStyleOf(await facts(brandId)),shot,feedback)):await estimatePictures(brandId, id, slide, count);
       return c.json({ estimate, remaining: await withBrand(brandId, (tx) => remainingMonthlyCap(tx)), count }, 200);
     },
   )
@@ -156,8 +160,13 @@ export const routes = createRouter()
     }),
     async (c) => {
       const { brandId, id } = c.req.valid('param');
-      const { slide, count = PICTURE_COUNT.default } = c.req.valid('json');
-      const { runId } = await startPictures(brandId, id, slide, count, await facts(brandId));
+      const {slide,plan,shot,feedback}=c.req.valid('json');
+      const count=PICTURE_COUNT.default;
+      if(!plan){
+        const plans=await withBrand(brandId,tx=>savedPlans(tx,brandId,id));
+        if(!shot||!plans.some(p=>p.slide===slide))throw new ConflictError('Plan this shot first');
+      }
+      const {runId}=await startPictures(brandId,id,slide,count,await facts(brandId),shot,plan,feedback);
       return c.json(await runOf(brandId, runId), 201);
     },
   )
@@ -169,7 +178,7 @@ export const routes = createRouter()
       const pictures = await Promise.all(list.filter((p) => underPrefix(prefix, p.objectKey)).map(async ({ objectKey, createdAt, ...p }) => ({
         ...p, url: await presignDownload(objectKey), createdAt: createdAt.toISOString(),
       })));
-      return c.json({ pictures }, 200);
+      return c.json({pictures,plans:await withBrand(brandId,tx=>savedPlans(tx,brandId,id))},200);
     },
   )
   .openapi(

@@ -12,6 +12,8 @@ import { assertRoleOn } from '../domain/roles/guard.ts';
 import { BudgetError } from '../http/errors.ts';
 import { estimateTokens, type AiPart } from './estimate.ts';
 import { AiError } from './errors.ts';
+export {textModelFor} from './choice.ts';
+import {attemptId} from './images.ts';
 import { textModelFor } from './choice.ts';
 import { mockModel } from './mock.ts';
 import { modelEntry } from './registry.ts';
@@ -80,7 +82,6 @@ async function callModel(model: string, system: string, messages: ModelMessage[]
  * tools, validates the answer against the schema with one repair attempt, and records a cost_events
  * row for every call, failed or not. Throws AiError { retryable } when it cannot return a valid object.
  */
-import {attemptId} from './images.ts';
 export async function extract<T>(o: {
   attempt?:string;
   brandId: string;

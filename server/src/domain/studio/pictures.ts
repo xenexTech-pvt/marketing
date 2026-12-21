@@ -14,7 +14,7 @@ import { createAsset, getAsset } from '../knowledge/index.ts';
 import { saveGeneratedImage } from '../sources/index.ts';
 import { getDraftRow } from './drafts.ts';
 
-export const PICTURE_COUNT = { default: 3, min: 1, max: 4 } as const;
+export const PICTURE_COUNT = { default: 1, min: 1, max: 1 } as const;
 
 /** The size to ask for: the one furthest from square, so every other size the draft renders crops from it. */
 export function pictureRatio(ratios: Ratio[]): Ratio {
@@ -85,15 +85,17 @@ export const pictureCalls = async (brandId: string, count: number) => Math.ceil(
 export async function makePictures(
   brandId: string, runId: string, draftId: string, slide: number, count: number, photoStyle: string | undefined, call: number, attempt: string,
 ): Promise<{ made: number }> {
-  const { brief, template, content, entry } = await withBrand(brandId, async (tx) => {
+  const { brief, template, content, entry,shot } = await withBrand(brandId, async (tx) => {
     // A cancel can land before the workflow exists, where DBOS cannot stop it; no paid call once the run is not running.
-    const [run] = await tx.select({ state: studioRuns.state }).from(studioRuns).where(and(eq(studioRuns.id, runId), eq(studioRuns.brandId, brandId)));
+    const [run] = await tx.select({ state: studioRuns.state,counts:studioRuns.counts }).from(studioRuns).where(and(eq(studioRuns.id, runId), eq(studioRuns.brandId, brandId)));
     if (run?.state !== 'running') throw new ConflictError('The run was cancelled');
-    return assertPicturable(tx, brandId, draftId, slide);
+    const source=await assertPicturable(tx,brandId,draftId,slide);
+    if(run.counts.version && source.draft.currentVersion!==run.counts.version)throw new ConflictError('Draft changed. Plan again.');
+    return {...source,shot:run.counts.shot};
   });
   const n = Math.min(entry.maxPerCall, count - call * entry.maxPerCall);
   if (n <= 0) return { made: 0 };
-  const prompt = picturePrompt({ brief, photoStyle, template: template === 'offer' ? 'offer' : 'headline' });
+  const prompt = picturePrompt({ brief:shot?Object.entries(shot).map(([field,value])=>field+': '+value).join('\n'):brief, photoStyle, template: template === 'offer' ? 'offer' : 'headline' });
   const got = await generateImages({ brandId, runType: 'studio_picture', runId, prompt, aspectRatio: pictureRatio(content.ratios), count: n, attempt });
   const each = got.providerCostUsd !== null && got.images.length ? String(Number((Number(got.providerCostUsd) / got.images.length).toFixed(6))) : null;
   return withBrand(brandId, async (tx) => {

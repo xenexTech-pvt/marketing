@@ -41,7 +41,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Makes pictures for slides when the owner asks for them.',
     excludes: 'Using a picture without the owner picking it, publishing',
     allowedActions: ['Generate pictures for one slide from the brand’s photo style', 'Store the pictures as candidates; the owner decides which become assets'],
-    runTypes: ['studio_picture'],
+    runTypes: ['studio_picture','shot_plan'],
   },
   {
     key: 'community_manager', name: 'Community manager', kind: 'text',

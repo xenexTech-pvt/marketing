@@ -116,12 +116,12 @@ async function stub(page: Page, init: Partial<World> & { failOverview?: boolean;
     }
     if (path === '/studio/drafts/d-1/alt/suggest') return w.altFail ? fail(402, 'budget', 'This call may cost NPR 1.00; NPR 0.50 of this month’s AI budget is left') : send({ alt: 'A woven shawl on a loom in soft light.', cost: money('0.4') });
     if (path === '/studio/drafts/d-1/voice-check') return send(w.voice ?? { notes: [], skipped: null, cost: money('0.6') });
-    if (path === '/studio/drafts/d-1/pictures/estimate') return send({ estimate: money('13.95'), remaining: money('960'), count: body.count ?? 3 });
+    if (path === '/studio/drafts/d-1/pictures/estimate') return send({ estimate: money('4.65'), remaining: money('960'), count: 1 });
     if (path === '/studio/drafts/d-1/pictures' && m === 'POST') {
-      w.runs = [run({ id: 'run-p', kind: 'picture', targets: ['d-1'], estimate: money('13.95'), counts: { slide: body.slide, asked: body.count ?? 3, pictures: 0 } })];
+      w.runs = [run({ id: body.plan?'run-plan':'run-p', kind: body.plan?'picture_plan':'picture', targets: ['d-1'], estimate: money('4.65'), counts: { slide: body.slide, asked: 1, pictures: 0 } })];
       return send(w.runs[0], 201);
     }
-    if (path === '/studio/drafts/d-1/pictures') return send({ pictures: w.pictures });
+    if (path === '/studio/drafts/d-1/pictures') return send({ pictures: w.pictures,plans:w.calls.includes('POST /studio/drafts/d-1/pictures')?[{slide:0,suggestions:[],shot:{subject:'Tea gardens',setting:'Nepal',composition:'Wide',mood:'Calm',camera:'50mm',palette:'Green',light:'Dawn',avoid:'Crowds'}}]:[] });
     if ((x = path.match(/^\/studio\/drafts\/d-1\/pictures\/([\w-]+)\/asset$/))) {
       const n = w.pictures.findIndex((p) => p.id === x![1]) + 1;
       const a = asset(`a-${x[1]}`, `AI picture ${n}.png`, { variant: 'generated', rights: { licence: 'AI-generated with Qwen Image 3' }, source: { id: `s-${x[1]}`, kind: 'upload', uri: `generated:${x[1]}`, meta: { filename: `AI picture ${n}.png`, generated: { model: 'mock' } }, downloadUrl: IMG } });
@@ -535,29 +535,34 @@ test('generates pictures for a slide: price first, then options, and the chosen 
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Version 2, written by you')).toBeVisible();
   expect(lastPatch(w).slides[0].picture).toBe('Morning mist over terraced tea gardens, calm, room at the bottom');
-  await page.getByRole('button', { name: 'Generate pictures for slide 1' }).click();
+  await page.getByRole('button', { name: 'Plan shot for slide 1' }).click();
   const confirm = page.getByRole('region', { name: 'Confirm the cost' });
-  await expect(confirm).toContainText('Making 3 pictures for slide 1');
-  await expect(confirm).toContainText('13.95');
-  await confirm.getByRole('button', { name: 'Confirm and start' }).click();
-  expect(w.bodies.find((b) => b.m === 'POST' && b.path === '/studio/drafts/d-1/pictures')!.body).toEqual({ slide: 0, count: 3 });
-  await expect(page.getByRole('img', { name: 'Option 3 for slide 1' })).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(3);
-  await page.getByRole('button', { name: 'Use this picture option 2 for slide 1' }).click();
-  await expect(page.getByText('AI picture 2.png')).toBeVisible();
+  await expect(confirm).toContainText('plan a shot');
+  await confirm.getByRole('button',{name:'Confirm and start'}).click();
+  await page.getByRole('button',{name:'Dismiss',exact:true}).first().click();
+  await page.getByRole('textbox',{name:'Subject',exact:true}).fill('Tea in mist');
+  await page.getByRole('button',{name:'Generate picture for slide 1'}).click();
+  await expect(confirm).toContainText('Make one picture');
+  await expect(confirm).toContainText('4.65');
+  await confirm.getByRole('button',{name:'Confirm and start'}).click();
+  await page.getByRole('button',{name:'Use this picture option 1 for slide 1'}).click();
+  const body=w.bodies.filter(b=>b.m==='POST'&&b.path==='/studio/drafts/d-1/pictures').at(-1)!.body;
+  expect(body.shot.subject).toBe('Tea in mist');
+  expect(body).not.toHaveProperty('count');
+  await expect(page.getByText('AI picture 1.png')).toBeVisible();
   await expect(page.getByText(/^Unsaved changes/)).toBeVisible();
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(page.getByText('Version 3, written by you')).toBeVisible();
-  expect(lastPatch(w).slides[0].photoAssetId).toBe('a-p-2');
+  expect(lastPatch(w).slides[0].photoAssetId).toBe('a-p-1');
 });
 
 test('Generate waits for a saved brief', async ({ page }) => {
   const draft = visualView();
   await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', picture: 'Tea gardens at dawn' }, { headline: 'B' }, { headline: 'C' }] } } });
   await page.goto(`/app/b/${B}/studio/drafts/d-1`);
-  const generate = page.getByRole('button', { name: 'Generate pictures for slide 1' });
+  const generate = page.getByRole('button', { name: 'Plan shot for slide 1' });
   await expect(generate).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Generate pictures for slide 2' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Plan shot for slide 2' })).toBeDisabled();
   await expect(page.getByText('Write a picture brief for slide 2 first.')).toBeVisible();
   await page.getByLabel('Picture brief, slide 1').fill('Tea gardens at dusk');
   await expect(generate).toBeDisabled();
@@ -576,7 +581,7 @@ test('says when picture generation is not set up', async ({ page }) => {
   const draft = visualView();
   await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', picture: 'Tea gardens at dawn' }, { headline: 'B' }] } }, offer: { available: false, perPicture: null } });
   await page.goto(`/app/b/${B}/studio/drafts/d-1`);
-  await expect(page.getByRole('button', { name: 'Generate pictures for slide 1' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Plan shot for slide 1' })).toBeDisabled();
   await expect(page.getByText('Picture generation is not set up on this server.').first()).toBeVisible();
 });
 
@@ -608,19 +613,14 @@ test('after a slide is removed, the pictures of the slides after it follow them,
   expect(sent.map((s: any) => [s.headline, s.from, s.photoAssetId])).toEqual([['Two', 1, 'a-p-two'], ['Three', 2, undefined]]);
 });
 
-test('a run that brought fewer pictures than asked offers to make the rest, at their price', async ({ page }) => {
-  const draft = visualView();
-  const w = await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', picture: 'Tea gardens at dawn' }, { headline: 'B' }] } }, short: true });
-  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
-  await page.getByRole('button', { name: 'Generate pictures for slide 1' }).click();
-  await page.getByRole('button', { name: 'Confirm and start' }).click();
-  await expect(page.getByText('2 of 3 pictures arrived.')).toBeVisible();
-  await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(2);
-  const rest = page.getByRole('button', { name: /^Make the missing picture/ });
-  await expect(rest).toContainText('NPR 4.65');
-  await rest.click();
-  expect(w.calls).toContain('POST /studio/runs/run-p/retry');
-  await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(3);
+test('planning can be declined before a call',async({page})=>{
+ const w=await stub(page,{draft:visualView()});
+ await page.goto('/app/b/'+B+'/studio/drafts/d-1');
+ await page.getByLabel('Picture brief, slide 1').fill('Tea gardens');
+ await page.getByRole('button',{name:'Save changes'}).click();
+ await page.getByRole('button',{name:'Plan shot for slide 1'}).click();
+ await expect(page.getByRole('region',{name:'Confirm the cost'})).toBeVisible();
+ expect(w.calls).not.toContain('POST /studio/drafts/d-1/pictures');
 });
 
 const claim = (o: object = {}) => ({ where: 'caption en', kind: 'superlative', text: 'best', sentence: 'The best shawl in town.', backed: false, factId: null, ...o });

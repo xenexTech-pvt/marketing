@@ -118,7 +118,7 @@ export const Render = z
 export const RunState = z.enum(['running', 'awaiting_approval', 'completed', 'failed_retryable', 'failed_final', 'cancelled']).openapi('StudioRunState');
 export const StudioRun = z
   .object({
-    id: z.string(), kind: z.enum(['generate', 'render', 'picture']), targets: z.array(z.string()).openapi({ description: 'Plan item ids (generate), or the draft id (render, picture).' }),
+    id: z.string(), kind: z.enum(['generate', 'render', 'picture', 'picture_plan']), targets: z.array(z.string()).openapi({ description: 'Plan item ids (generate), or the draft id (render, picture).' }),
     state: RunState,
     error: z.string().nullable().openapi({ description: 'On a failed run its reason. A completed render run can carry a plain note, such as the video engine being unavailable while the images were kept.' }),
     startedAt: iso.nullable(), finishedAt: iso.nullable(), estimate: orNull(StudioMoney), actual: orNull(StudioMoney),
@@ -229,14 +229,18 @@ export const TemplateList = z
   .openapi('StudioTemplateList');
 
 // ---------- pictures
+const field=z.string().trim().min(1).max(600);
+export const Shot=z.object({subject:field,setting:field,composition:field,light:field,mood:field,palette:field,camera:field,avoid:field}).openapi('ShotSpec');
+export const Suggestions=z.object({suggestions:z.array(z.object({assetId:z.string(),reason:field})).max(3)});
 export const PictureRequest = z
   .object({
     slide: z.number().int().min(0).openapi({ description: 'The slide, from 0. Its saved picture brief is what the model is given.' }),
-    count: z.number().int().min(1).max(4).optional().openapi({ description: 'How many pictures to make; 3 when left out.' }),
+    plan:z.boolean().optional(), shot:Shot.optional(), feedback:z.string().trim().max(1000).optional(),
   })
-  .openapi('StudioPictureRequest');
+  .strict().openapi('StudioPictureRequest');
 export const PictureList = z
   .object({
+    plans:z.array(Suggestions.extend({slide:z.number(),shot:Shot})),
     pictures: z.array(z.object({
       id: z.string(), slide: z.number().int().nullable().openapi({ description: 'The slide, from 0, in the current version; null when the slide it was made for is gone.' }), width: z.number().int(), height: z.number().int(),
       url: z.string().openapi({ description: 'A presigned download URL.' }),

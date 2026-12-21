@@ -74,3 +74,7 @@ DEC-02 pilot brand, DEC-03 language and Nepali scope, DEC-06 social accounts and
 ## Out of scope on purpose
 
 S12 Video and UGC studio, the Creative Studio and Video/Audio navigation groups, WF-006 and the NPR 300 video cost target.
+
+## Research and Studio follow-up
+
+Briefs run in DBOS and support cancellation while running. Studio plans one slide at a time, suggests usable library photos, supports feedback and asks for confirmation before each image. The owner can approve an uploaded post for the selected time or choose Approve and post now. Publishing windows, spacing and the approval gate apply to both.

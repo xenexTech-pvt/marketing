@@ -1,5 +1,6 @@
 // The studio run: copy for several plan items, or the render of one draft. The run ID is the DBOS
 // workflow ID of the first attempt; a retry starts a new workflow for the same run.
+import {rank,plan,type Input} from '../domain/studio/shots.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { ApprovedFact, Money } from '../contracts/common.ts';
@@ -91,3 +92,14 @@ export const studioPictureWorkflow = DBOS.registerWorkflow(
   },
   { name: 'studioPictureRun' },
 );
+
+export const planWorkflow=DBOS.registerWorkflow(async(brandId:string,runId:string,slide:number,input:Input)=>{
+ const key=DBOS.workflowID!;
+ try{
+ const suggestions=input.photos.length?await DBOS.runStep(()=>rank(brandId,runId,input,key+':library'),{name:'library'}):[];
+ const shot=await DBOS.runStep(()=>plan(brandId,runId,input,key+':shot'),{name:'shot'});
+ await DBOS.runStep(()=>setRunState(brandId,runId,'completed',{counts:{slide,version:input.version,suggestions,shot}}),{name:'finish'});
+ }catch(e){
+ await DBOS.runStep(()=>setRunState(brandId,runId,'failed_final',{error:runError(e).slice(0,500)}),{name:'fail'});
+ }
+},{name:'studioPicturePlan'});
