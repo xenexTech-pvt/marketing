@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams, usePathname } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { ShieldCheck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { StateBlock } from './state-block';
@@ -82,101 +83,116 @@ export function SignIn() {
   const a = useAction();
   const verify = step === 'Verify code';
   return (
-    <main className="mx-auto grid min-h-dvh max-w-md content-center p-5">
-      <form
-        className="panel grid gap-4 p-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const f = Object.fromEntries(new FormData(e.currentTarget));
-          a.run(async () => {
-            if (step === 'Reset password') {
-              await call('auth/request-password-reset', { email: f.email, redirectTo: '/reset-password' });
-              a.set('Check your email for a reset link.');
-              return;
-            }
-            if (token) {
-              await call('auth/reset-password', { token, newPassword: f.password });
-              location.replace('/sign-in');
-              return;
-            }
-            if (verify) await call('auth/two-factor/' + (f.backup ? 'verify-backup-code' : 'verify-totp'), { code: f.code });
-            else if (id && !info.data?.hasAccount) await call('invitations/' + id + '/accept', f);
-            else if ((await call('auth/sign-in/email', { ...f, email: info.data?.email ?? f.email }))?.twoFactorRedirect) {
-              change('Verify code');
-              return;
-            }
-            location.replace('/app/brands');
-          });
-        }}
-      >
-        <p className="font-semibold">Prachaar</p>
-        <h1 className="text-2xl font-semibold">{step}</h1>
-        {info.isError && <p role="alert">This link is unavailable. Request a new invitation.</p>}
-        {id && (
-          <p>
-            {info.data?.organization} · {info.data?.email}
-          </p>
-        )}
-        {verify ? (
-          <>
-            <label>
-              Authenticator or backup code
-              <input name="code" required className="input" />
-            </label>
-            <label>
-              <input name="backup" type="checkbox" /> Use backup code
-            </label>
-          </>
-        ) : (
-          <>
-            {!token && !id && (
-              <label>
-                Email
-                <input className="input" type="email" required name="email" />
-              </label>
-            )}
-            {id && !info.data?.hasAccount && (
-              <label>
-                Name
-                <input className="input" required name="name" />
-              </label>
-            )}
-            {step !== 'Reset password' && (
-              <label>
-                Password
-                <input className="input" required type="password" minLength={12} name="password" />
-              </label>
-            )}
-          </>
-        )}
-        {a.status}
-        <button className="btn btn-primary" disabled={a.busy}>
-          {step}
-        </button>
-        {step === 'Sign in' && (
-          <button type="button" onClick={() => change('Reset password')}>
-            Forgot password?
-          </button>
-        )}
-        {step === 'Reset password' && (
-          <button type="button" onClick={() => change('Sign in')}>
-            Back to sign in
-          </button>
-        )}
-        {info.data?.google && !verify && !token && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() =>
+    <main>
+      <section className="grid min-h-svh content-center py-5" aria-labelledby="identity-title">
+        <div className="wrap mx-auto w-[calc(100%-2.5rem)] md:w-[86%]">
+          <form
+            className="panel mx-auto grid w-full max-w-md gap-4 p-6"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const f = Object.fromEntries(new FormData(e.currentTarget));
               a.run(async () => {
-                location.assign((await call('auth/sign-in/social', { provider: 'google', callbackURL: '/app/brands' })).url);
-              })
-            }
+                if (step === 'Reset password') {
+                  await call('auth/request-password-reset', { email: f.email, redirectTo: '/reset-password' });
+                  a.set('Check your email for a reset link.');
+                  return;
+                }
+                if (token) {
+                  await call('auth/reset-password', { token, newPassword: f.password });
+                  location.replace('/sign-in');
+                  return;
+                }
+                if (verify) await call('auth/two-factor/' + (f.backup ? 'verify-backup-code' : 'verify-totp'), { code: f.code });
+                else if (id && !info.data?.hasAccount) await call('invitations/' + id + '/accept', f);
+                else if ((await call('auth/sign-in/email', { ...f, email: info.data?.email ?? f.email }))?.twoFactorRedirect) {
+                  change('Verify code');
+                  return;
+                }
+                location.replace('/app/brands');
+              });
+            }}
           >
-            Continue with Google
-          </button>
-        )}
-      </form>
+            <p className="flex items-center gap-2 font-semibold">
+              <ShieldCheck aria-hidden className="size-5" /> Prachaar
+            </p>
+            <h1 id="identity-title" className="text-2xl font-semibold">
+              {step}
+            </h1>
+            {info.isError && <p role="alert">This link is unavailable. Request a new invitation.</p>}
+            {id && (
+              <p>
+                {info.data?.organization} · {info.data?.email}
+              </p>
+            )}
+            {verify ? (
+              <>
+                <label>
+                  Authenticator or backup code
+                  <input name="code" required autoComplete="one-time-code" className="input" />
+                </label>
+                <label>
+                  <input name="backup" type="checkbox" /> Use backup code
+                </label>
+              </>
+            ) : (
+              <>
+                {!token && !id && (
+                  <label>
+                    Email
+                    <input className="input" type="email" autoComplete="username" required name="email" />
+                  </label>
+                )}
+                {id && !info.data?.hasAccount && (
+                  <label>
+                    Name
+                    <input className="input" required name="name" />
+                  </label>
+                )}
+                {step !== 'Reset password' && (
+                  <label>
+                    Password
+                    <input
+                      className="input"
+                      required
+                      type="password"
+                      minLength={12}
+                      autoComplete={token || (id && !info.data?.hasAccount) ? 'new-password' : 'current-password'}
+                      name="password"
+                    />
+                  </label>
+                )}
+              </>
+            )}
+            {a.status}
+            <button className="btn btn-primary" disabled={a.busy}>
+              {step}
+            </button>
+            {step === 'Sign in' && (
+              <button type="button" onClick={() => change('Reset password')}>
+                Forgot password?
+              </button>
+            )}
+            {step === 'Reset password' && (
+              <button type="button" onClick={() => change('Sign in')}>
+                Back to sign in
+              </button>
+            )}
+            {info.data?.google && !verify && !token && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() =>
+                  a.run(async () => {
+                    location.assign((await call('auth/sign-in/social', { provider: 'google', callbackURL: '/app/brands' })).url);
+                  })
+                }
+              >
+                Continue with Google
+              </button>
+            )}
+          </form>
+        </div>
+      </section>
     </main>
   );
 }
