@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, LiveStatus, MutationError, PageHeader, SourceQuote, StateBlock, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, MutationError, PageHeader, SourceQuote, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { useAct, useCandidates, useCompetitors, useOpportunities, useSources } from './lib';
 
@@ -22,8 +22,13 @@ export function Opportunities() {
   const sources = useSources(brandId);
   const competitors = useCompetitors(brandId);
   const candidates = useCandidates(brandId);
-  const decide = useAct(brandId, (v: { id: string; to: 'accept' | 'dismiss' | 'restore' }) =>
+  const [dismissing, setDismissing] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const decide = useAct(brandId, (v: { id: string; to: 'accept' | 'restore' }) =>
     unwrap(api.POST(`/api/brands/{brandId}/research/opportunities/{id}/${v.to}`, { params: { path: { brandId, id: v.id } } })),
+  );
+  const dismiss = useAct(brandId, (v: { id: string; reason: string }) =>
+    unwrap(api.POST('/api/brands/{brandId}/research/opportunities/{id}/dismiss', { params: { path: { brandId, id: v.id } }, body: { reason: v.reason } })),
   );
   const scan = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/research/opportunities/scan', { params: { path: { brandId } } })));
   const nothingToCompare = competitors.data?.length === 0 && candidates.data?.length === 0;
@@ -47,9 +52,9 @@ export function Opportunities() {
           </button>
         ))}
       </div>
-      <MutationError error={decide.error ?? scan.error} />
+      <MutationError error={decide.error ?? dismiss.error ?? scan.error} />
       {scan.isSuccess ? <p role="status" className="mb-4 text-sm font-medium">{found(scan.data.created.length)}</p> : null}
-      <LiveStatus message={decide.isSuccess ? `${{ accept: 'Accepted', dismiss: 'Dismissed', restore: 'Restored' }[decide.variables.to]} the opportunity.` : ''} />
+      <LiveStatus message={dismiss.isSuccess ? 'Dismissed the opportunity.' : decide.isSuccess ? `${{ accept: 'Accepted', restore: 'Restored' }[decide.variables.to]} the opportunity.` : ''} />
       <Async q={q} what="opportunities">
         {(list) =>
           list.length === 0 ? (
@@ -97,16 +102,39 @@ export function Opportunities() {
                         })}
                       </ul>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      {o.status === 'new' ? (
-                        <>
-                          <button type="button" className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate({ id: o.id, to: 'accept' })}>Accept<span className="sr-only">: {o.title}</span></button>
-                          <button type="button" className="btn btn-secondary" disabled={decide.isPending} onClick={() => decide.mutate({ id: o.id, to: 'dismiss' })}>Dismiss<span className="sr-only">: {o.title}</span></button>
-                        </>
-                      ) : null}
-                      {o.status === 'accepted' ? <Link href={`/app/b/${brandId}/plan`} className="btn btn-primary">Plan a campaign<span className="sr-only">: {o.title}</span></Link> : null}
-                      {o.status === 'dismissed' ? <button type="button" className="btn btn-secondary" disabled={decide.isPending} onClick={() => decide.mutate({ id: o.id, to: 'restore' })}>Restore<span className="sr-only">: {o.title}</span></button> : null}
-                    </div>
+                    {o.status === 'dismissed' ? (
+                      <p className="text-sm"><span className="font-semibold">Dismissed{o.decidedAt ? <> <Time iso={o.decidedAt} year /></> : null}:</span> {o.dismissReason ?? 'No reason was kept.'}</p>
+                    ) : null}
+                    <Can need="editor">
+                      {dismissing === o.id ? (
+                        <form
+                          className="flex flex-wrap items-end gap-2"
+                          aria-label={`Dismiss: ${o.title}`}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            dismiss.mutate({ id: o.id, reason: reason.trim() }, { onSuccess: () => { setDismissing(null); setReason(''); } });
+                          }}
+                        >
+                          <label className="field min-w-0 flex-1">
+                            <span className="label">Why dismiss it?</span>
+                            <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="We do not sell gift boxes" />
+                          </label>
+                          <button type="submit" className="btn btn-primary" disabled={!reason.trim() || dismiss.isPending}>Dismiss</button>
+                          <button type="button" className="btn btn-quiet" onClick={() => { setDismissing(null); setReason(''); }}>Cancel</button>
+                        </form>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {o.status === 'new' ? (
+                            <>
+                              <button type="button" className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate({ id: o.id, to: 'accept' })}>Accept<span className="sr-only">: {o.title}</span></button>
+                              <button type="button" className="btn btn-secondary" onClick={() => { setDismissing(o.id); setReason(''); }}>Dismiss with a reason<span className="sr-only">: {o.title}</span></button>
+                            </>
+                          ) : null}
+                          {o.status === 'accepted' ? <Link href={`/app/b/${brandId}/plan`} className="btn btn-primary">Plan a campaign<span className="sr-only">: {o.title}</span></Link> : null}
+                          {o.status === 'dismissed' ? <button type="button" className="btn btn-secondary" disabled={decide.isPending} onClick={() => decide.mutate({ id: o.id, to: 'restore' })}>Restore<span className="sr-only">: {o.title}</span></button> : null}
+                        </div>
+                      )}
+                    </Can>
                   </article>
                 </li>
               ))}
