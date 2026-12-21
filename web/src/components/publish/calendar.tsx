@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, useBrandId, WeekNav } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, useBrandId, WeekNav } from '@/components/app';
 import { api, errorMessage, unwrap, type Schemas } from '@/lib/api/client';
 import { JobBadge, useAct, useJobs, useSchedulable } from './lib';
 import { addDays, dayKey, formatYmd, timeLabel, WEEKDAYS, wallToIso, weekStartOf } from '@/lib/time';
@@ -21,6 +21,7 @@ export function Calendar() {
   return (
     <>
       <PageHeader title="Calendar" description="A week or a month of posts in your brand’s timezone, and the approved drafts waiting for a time." actions={<PauseButton brandId={brandId} />} />
+      <ReadOnlyNote need="approver" />
       <PausedBanner brandId={brandId} />
       <Async q={q} what="calendar">{(s) => <Async q={plan} what="calendar">{(ps) => <Week brandId={brandId} s={s} first={ps.weekStarts} />}</Async>}</Async>
     </>
@@ -198,7 +199,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
         {afterExpiry ? <p role="alert" className="text-sm text-danger">This time is after the approval ends. Approve the draft again first, or pick an earlier time.</p> : null}
         {differs.length ? <p className="text-sm text-muted">This differs from the plan in {differs.join(' and ')}. You can still schedule it.</p> : null}
         <p className="text-sm text-muted">Times are in {tz}. Posts go out between {pad(s.settings.windowStart)}:00 and {pad(s.settings.windowEnd)}:00 there{s.settings.quietDays.length ? `, never on ${s.settings.quietDays.map((x) => WEEKDAYS[x]).join(' or ')}` : ''}{s.settings.minSpacingMinutes ? `, and at least ${s.settings.minSpacingMinutes} minutes after another post` : ''}.</p>
-        <div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div>
+        <Can need="approver"><div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div></Can>
         {results.length ? <ul aria-label="Scheduling results" role="status" className="grid gap-1 text-sm">{results.map((r) => <li key={r.id} className={r.ok ? 'text-success' : 'text-danger'}>{r.text}</li>)}</ul> : null}
         <MutationError error={book.error} />
       </form>

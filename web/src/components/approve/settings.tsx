@@ -2,7 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Async, MutationError, PageHeader, useBrandId } from '@/components/app';
+import { Async, MutationError, PageHeader, useBrandId, WriteScope } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { useAct } from './lib';
 
@@ -15,7 +15,7 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title="Approve settings" description="Who approves, and how long an approval stays valid before it has to be given again." />
-      <Async q={q} what="settings">{(s) => <Form initial={s.ownerSelfApprove??false} brandId={brandId} approvers={s.approvers} days={s.maxAgeDays} />}</Async>
+      <Async q={q} what="settings">{(s) => <WriteScope need="owner"><Form initial={s.ownerSelfApprove??false} brandId={brandId} approvers={s.approvers} days={s.maxAgeDays} /></WriteScope>}</Async>
     </>
   );
 }

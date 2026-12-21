@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, Film, ImageIcon, Info, Plus, Save, Sparkles, 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react';
-import { Async, BackLink, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, BackLink, Can, MoneyText, MutationError, PageHeader, ReadOnlyNote, RunProgress, StateBlock, StatusBadge, useBrandId, WriteScope } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { ChecksPanel, CharCount, VersionsPanel, captionLength, useAltSuggest } from './checks';
 import { SlidePictures } from './pictures';
@@ -88,7 +88,7 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
           </span>
         }
         actions={
-          <>
+          <Can need="editor">
             {visual ? (
               <button type="button" className="btn btn-secondary" disabled={render.isPending || dirty || !!renderRun} onClick={() => render.mutate(undefined, { onSuccess: (r) => setRenderRun(r.id) })}>
                 <Film className="size-4" aria-hidden />Render <MoneyText value={NO_COST} />
@@ -98,9 +98,10 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
             <button type="button" className="btn btn-primary" disabled={!canReady || ready.isPending} aria-describedby="ready-reason" onClick={() => ready.mutate()}>
               <CircleCheck className="size-4" aria-hidden />{isReady ? 'Marked ready' : ready.isPending ? 'Marking…' : 'Mark ready'}
             </button>
-          </>
+          </Can>
         }
       />
+      <ReadOnlyNote need="editor" />
       <div className="mb-5 grid gap-2">
         <p id="ready-reason" className={`text-sm ${canReady || isReady ? 'text-muted' : 'font-medium text-danger'}`}>
           {isReady ? 'Ready. Editing it makes a new version and puts it back to draft.' : canReady ? 'Nothing blocks this draft. Mark it ready when you are happy with it.' : reason}
@@ -121,8 +122,10 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
         </div>
         <div className="grid min-w-0 gap-6">
           <Findings v={v} blockingCount={blocking.length} />
-          <ChecksPanel key={`checks-${v.version.version}`} brandId={brandId} v={v} />
-          <EditForm key={v.version.version} brandId={brandId} v={v} onDirty={setDirty} save={save} />
+          <WriteScope need="editor" quiet>
+            <ChecksPanel key={`checks-${v.version.version}`} brandId={brandId} v={v} />
+            <EditForm key={v.version.version} brandId={brandId} v={v} onDirty={setDirty} save={save} />
+          </WriteScope>
           <LeftOut v={v} />
           <VersionsPanel v={v} />
         </div>

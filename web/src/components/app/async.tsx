@@ -3,6 +3,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { ApiError, hasStatus } from '@/lib/api/client';
+import { AccessDenied } from './access';
 import { StateBlock, type ViewState } from './state-block';
 
 /** Which state a failure is shown as: by status and code, never by the message's words. */
@@ -37,6 +38,7 @@ export function Async<T>({ q, what, rows, children }: { q: UseQueryResult<T>; wh
     );
   }
   if (q.isPending) return <StateBlock state="loading" title={`Loading the ${what}`} rows={rows} />;
+  if (hasStatus(q.error, 403)) return <AccessDenied need={q.error.need} role={q.error.role} />;
   const gone = hasStatus(q.error, 404);
   return (
     <StateBlock
@@ -52,6 +54,7 @@ export function Async<T>({ q, what, rows, children }: { q: UseQueryResult<T>; wh
 /** A failed write: its message, with the state's own heading when the cause is not the owner's input. */
 export function MutationError({ error }: { error: Error | null }) {
   if (!error) return null;
+  if (hasStatus(error, 403)) return <AccessDenied need={error.need} role={error.role} size="inline" />;
   const state = viewStateOf(error);
   if (state === 'error') return <p role="alert" className="text-sm text-danger">{error.message}</p>;
   return <StateBlock state={state} size="inline" title={state === 'stale' ? 'This changed since you opened it' : undefined}>{error.message}</StateBlock>;

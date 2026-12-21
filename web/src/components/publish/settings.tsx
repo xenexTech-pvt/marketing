@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Async, MutationError, PageHeader, useBrand, useBrandId } from '@/components/app';
+import { Async, MutationError, PageHeader, useBrand, useBrandId, WriteScope } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { WEEKDAYS } from '@/lib/time';
 import { useAct, useSettings } from './lib';
@@ -16,7 +16,7 @@ export function Settings() {
   return (
     <>
       <PageHeader title="Publish settings" description="When posts may go out, and how many times a send is tried before it fails." />
-      <Async q={q} what="settings">{(s) => <Form brandId={brandId} s={s} tz={tz} />}</Async>
+      <Async q={q} what="settings">{(s) => <WriteScope need="owner"><Form brandId={brandId} s={s} tz={tz} /></WriteScope>}</Async>
     </>
   );
 }

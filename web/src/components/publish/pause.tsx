@@ -1,6 +1,6 @@
 'use client';
 
-import { MutationError } from '@/components/app';
+import { Can, MutationError } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { useAct, useSettings } from './lib';
 
@@ -11,12 +11,12 @@ export function PauseButton({ brandId }: { brandId: string }) {
   if (!q.data) return null;
   const paused = q.data.paused;
   return (
-    <>
+    <Can need="approver">
       <button type="button" className={paused ? 'btn btn-primary' : 'btn btn-danger'} disabled={set.isPending} onClick={() => set.mutate(!paused)}>
         {paused ? 'Resume publishing' : 'Pause all'}
       </button>
       <MutationError error={set.error} />
-    </>
+    </Can>
   );
 }
 

@@ -1,3 +1,6 @@
-import {Suspense} from 'react';
-import {SignIn} from '@/components/app/identity';
-export default function Page(){return <Suspense fallback={<p>Loading…</p>}><SignIn/></Suspense>}
+import { Suspense } from 'react';
+import { ResetPassword } from '@/components/app/auth-pages';
+
+export default function Page() {
+  return <Suspense fallback={null}><ResetPassword /></Suspense>;
+}

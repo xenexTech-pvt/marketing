@@ -3,7 +3,7 @@
 import { CircleAlert, Clock3, Lock } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Async, BackLink, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, BackLink, Can, MutationError, NeedsRole, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, hasStatus, unwrap, type Schemas } from '@/lib/api/client';
 import { DestinationFields, useDestination } from './destination';
 import { cap, DECISION_LABEL, fmtDay, Notice, NOTE_MIN, RiskTag, StateTag, useAct, useCompare, usePreview, type Preview } from './lib';
@@ -99,7 +99,9 @@ function Body({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: strin
           <Facts d={d} />
           <Findings d={d} />
         </div>
-        <Decision key={`${d.version}-${d.payloadHash}`} brandId={brandId} draftId={draftId} p={p} d={d} onChanged={onChanged} onDecided={onDecided} />
+        <Can need="approver" fallback={<aside aria-label="Decision" className="panel p-5 lg:sticky lg:top-6"><NeedsRole need="approver" /></aside>}>
+          <Decision key={`${d.version}-${d.payloadHash}`} brandId={brandId} draftId={draftId} p={p} d={d} onChanged={onChanged} onDecided={onDecided} />
+        </Can>
       </div>
     </>
   );

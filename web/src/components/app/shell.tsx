@@ -16,7 +16,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <a href="#main" className="btn btn-primary sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50">
         Skip to content
       </a>
-      <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0">
+      <aside className="border-b border-line bg-surface md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-r md:border-b-0">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pt-4 pb-3 md:flex-col md:items-stretch md:gap-5 md:px-3 md:pt-5">
           <Link href="/app/brands" className="flex items-center gap-2 rounded-md px-1.5 py-1 text-lg font-semibold tracking-tight">
             <Mark className="size-6" label="" />
