@@ -20,7 +20,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Reads the brand site and uploads, finds and watches competitors, and compares them side by side.',
     excludes: 'Publishing, approving facts, choosing the strategy',
     allowedActions: ['Read the brand’s pages and uploaded files', 'Run web and Maps searches', 'Propose facts, competitor profiles and observations for the owner to approve'],
-    runTypes: ['brand_import', 'research_watch', 'research_discovery', 'research_brief'],
+    runTypes: ['brand_import', 'research_watch', 'research_discovery', 'research_brief', 'seo_topics', 'seo_geo', 'seo_brief'],
   },
   {
     key: 'strategist', name: 'Strategist', kind: 'text',

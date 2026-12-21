@@ -12,7 +12,7 @@ import { extractText } from './extract-text.ts';
 import { fetchFile, fetchPage } from './fetch.ts';
 import { bytesMatch, maxBytesOf, MAX_UPLOAD_BYTES, sniff, UPLOAD_TYPES, VIDEO_TYPES } from './uploads.ts';
 
-export { FetchError, fetchFailure, fetchPage, fetchText } from './fetch.ts';
+export { FetchError, fetchFailure, fetchPage, fetchText, probePage, type PageProbe } from './fetch.ts';
 export { pickPages } from './pick-pages.ts';
 export { htmlText } from './html-text.ts';
 export { verifyQuote, normalizeQuote } from './verify-quote.ts';

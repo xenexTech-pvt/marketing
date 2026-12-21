@@ -15,3 +15,4 @@ export * from './paid.ts';
 export * from './platform.ts';
 export * from './crm.ts';
 export * from './journeys.ts';
+export * from './seo.ts';

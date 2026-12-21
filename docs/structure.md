@@ -54,6 +54,7 @@ server/
 | Journeys | `journeys` | `journeys`, `journey_templates`, `journey_enrolments`, `journey_sends`, `journey_suppressions` (`journeys.ts`) | `/brands/{brandId}/journeys`, public `/unsubscribe/{token}` | `journey-run.ts` (one workflow per enrolment, every-minute scan) |
 | Inbox | `inbox` | `inbox_items`, `inbox_replies` (`inbox.ts`) | `/brands/{brandId}/inbox` | `inbox-sync.ts` (ten-minute schedule, reads only) |
 | CRM | `crm` | `crm_contacts`, `crm_consents`, `crm_notes`, `crm_activity` (`crm.ts`) | `/brands/{brandId}/crm` | none |
+| SEO and GEO | `seo` | `seo_audits`, `seo_topics`, `seo_geo_checks`, `seo_answers`, `seo_briefs` (`seo.ts`) | `/brands/{brandId}/seo` | `seo-audit.ts` (a run per audit, no schedule) |
 | Home | `home` | none | `/brands/{brandId}/home` | none |
 | Settings | `settings` | `model_choices`, `integration_checks` (`settings.ts`) | `/brands/{brandId}/settings` (`/models`, `/integrations`, `/integrations/test`) | none |
 
@@ -100,7 +101,7 @@ web/
    │  └─ time.ts  money.ts  labels.ts  utils.ts  url.ts (httpUrl: the only way text becomes a link)
    ├─ components/
    │  ├─ app/                 shell and shared product components (section 4)
-   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ paid/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
+   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ paid/ crm/ journeys/ seo/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
    │  └─ brand.tsx, Aurora.tsx, …   landing-page components
    └─ app/
       ├─ (marketing)/         the landing page

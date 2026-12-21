@@ -165,6 +165,8 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/workflows/emergency': { paused: false },
   'PUT /api/brands/:brandId/settings/cap': { capNpr: null },
   'POST /api/brands/:brandId/settings/secrets/rotated': { name: 'SERPER_API_KEY' },
+  'PUT /api/brands/:brandId/seo/topics/:id/status': { status: 'planned' },
+  'POST /api/brands/:brandId/seo/answers': { engine: 'Engine A', prompt: 'Where to buy?', answer: 'Try Pahad Tea.', mentioned: true, answeredOn: '2026-12-14' },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 
@@ -180,6 +182,7 @@ const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', products: 'product', assets: 'asset', imports: 'importRun', campaigns: 'campaign', 'paid/campaigns': 'adCampaign',
   items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', journeys: 'journey', templates: 'journeyTemplate', suppressions: 'journeySuppression', contacts: 'contact', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
+  'seo/audits': 'seoAudit', 'seo/topics': 'seoTopic', 'seo/briefs': 'seoBrief', 'seo/answers': 'seoAnswer',
 };
 
 type Ids = Record<string, string>;
@@ -268,6 +271,12 @@ async function seed(brand: string): Promise<Ids> {
   ids.researchBrief = await one(
     `insert into research_briefs (tenant_id, brand_id, question, budget_cap_npr, state) values ($1, $2, 'Q?', 300, 'completed') returning id`,
   );
+  ids.seoAudit = await one(`insert into seo_audits (tenant_id, brand_id, site_url, page_cap, state) values ($1, $2, 'https://shop.example', 25, 'completed') returning id`);
+  ids.seoTopic = await one(
+    `insert into seo_topics (tenant_id, brand_id, topic, topic_key, intent, rationale, score) values ($1, $2, 'tea gift box', 'tea gift box', 'commercial', 'R', '{"relevance":3,"intent":4,"feasibility":3,"conversion":3,"evidence":2,"effort":"M","score":1}') returning id`,
+  );
+  ids.seoBrief = await one(`insert into seo_briefs (tenant_id, brand_id, topic_id, title, audience, sections) values ($1, $2, $3, 'T', 'A', '[]') returning id`, [ids.seoTopic]);
+  ids.seoAnswer = await one(`insert into seo_answers (tenant_id, brand_id, engine, prompt, answer, mentioned, answered_on) values ($1, $2, 'E', 'P', 'A', true, '2026-12-14') returning id`);
   ids.draft = await one(`insert into studio_drafts (tenant_id, brand_id, plan_item_id, kind) values ($1, $2, $3, 'static') returning id`, [ids.item]);
   await t.adminQuery(
     `insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`,

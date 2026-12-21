@@ -73,10 +73,11 @@ async function politeWait(host: string): Promise<void> {
   if (slot > now) await new Promise((r) => setTimeout(r, slot - now));
 }
 
-type Answer = { status: number; location?: string; type: string; charset?: string; body: Uint8Array };
+type Answer = { status: number; location?: string; type: string; charset?: string; body: Uint8Array; ms?: number };
 
 function requestOnce(url: URL, signal: AbortSignal, accept: string[] | null): Promise<Answer> {
   return new Promise((resolve, reject) => {
+    const started = Date.now();
     const get = url.protocol === 'https:' ? https.get : http.get;
     const req = get(
       url,
@@ -111,7 +112,7 @@ function requestOnce(url: URL, signal: AbortSignal, accept: string[] | null): Pr
             reject(tooLarge());
           } else chunks.push(chunk);
         });
-        res.on('end', () => resolve({ status, type, charset, body: Buffer.concat(chunks) }));
+        res.on('end', () => resolve({ status, type, charset, body: Buffer.concat(chunks), ms: Date.now() - started }));
         res.on('error', reject);
       },
     );
@@ -223,4 +224,27 @@ export async function fetchPage(url: string): Promise<{ finalUrl: string; html: 
   if (answer.status < 200 || answer.status >= 300) throw new FetchError('status', `${url} answered ${answer.status}`);
   const html = decode(answer.body, answer.charset);
   return { finalUrl: answer.url.href, html, text: htmlText(html), title: htmlTitle(html) };
+}
+
+export type PageProbe = {
+  finalUrl: string; status: number; type: string; ms: number; bytes: number;
+  /** The decoded body of a 2xx HTML page, else null. */
+  html: string | null;
+  /** Set when the request itself failed (robots.txt, a timeout, too large…); status is then 0. */
+  failure: string | null;
+};
+
+/**
+ * One GET for a site audit, under the same guards and robots.txt as fetchPage, that reports any status instead of throwing on it:
+ * the status, the time the answer took (not counting our own one-per-second wait) and the size. A request that could not be made
+ * is returned with status 0 and the reason.
+ */
+export async function probePage(url: string): Promise<PageProbe> {
+  try {
+    const a = await guardedGet(url, null, true);
+    const html = a.status >= 200 && a.status < 300 && HTML_TYPES.includes(a.type) ? decode(a.body, a.charset) : null;
+    return { finalUrl: a.url.href, status: a.status, type: a.type, ms: a.ms ?? 0, bytes: a.body.byteLength, html, failure: null };
+  } catch (e) {
+    return { finalUrl: url, status: 0, type: '', ms: 0, bytes: 0, html: null, failure: fetchFailure(e) };
+  }
 }
