@@ -116,7 +116,7 @@ Not built for S08 and S09: "Ask CMO role for a draft" (a model-written strategy;
 | Recurring jobs with cadence, next run, Pause, Run now, Skip, Emergency pause all, dead-letter queue, New workflow | Not built. The list is the runs the product has started, not a catalogue of schedules. The only schedule is the publish check every minute, which is not listed. Pause for publishing is on the Calendar |
 | Retry of a publish send, Mark published or not published beside the run | Never from here: the screen explains the unknown outcome and the Calendar resolves it |
 | Role versions, prompts as data, eval scores and thresholds, roll back, tool allow-list, model policy tiers, per-role budgets | Not built. A role's prompts stay in code; the screen shows purpose, allowed actions, model, spend and the switch |
-| Motion designer, Claims and rights reviewer and the other roles of the 50 | Only the six roles of the product's call sites. Community manager is listed as not used yet (no inbox) |
+| Motion designer, Claims and rights reviewer and the other roles of the 50 | Only the six roles of the product's call sites. Community manager covers the Inbox (classify and reply drafts); the analyst also covers Learn |
 | Denied (no access) state | On hold with login |
 
 ## 3. Not built at all

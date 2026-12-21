@@ -20,7 +20,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Reads the brand site and uploads, finds and watches competitors, and compares them side by side.',
     excludes: 'Publishing, approving facts, choosing the strategy',
     allowedActions: ['Read the brand’s pages and uploaded files', 'Run web and Maps searches', 'Propose facts, competitor profiles and observations for the owner to approve'],
-    runTypes: ['brand_import', 'research_watch', 'research_discovery'],
+    runTypes: ['brand_import', 'research_watch', 'research_discovery', 'research_brief'],
   },
   {
     key: 'strategist', name: 'Strategist', kind: 'text',
@@ -34,7 +34,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Drafts post copy from an approved plan item and the facts it may cite, and drafts fact entries for the Brand section.',
     excludes: 'Publishing, price changes, new claims',
     allowedActions: ['Read approved facts and the plan item', 'Save a draft version of the copy', 'Suggest a value for a brand field'],
-    runTypes: ['studio_copy', 'knowledge_draft'],
+    runTypes: ['studio_copy', 'studio_alt', 'studio_voice', 'knowledge_draft'],
   },
   {
     key: 'designer', name: 'Designer', kind: 'image',
@@ -45,17 +45,17 @@ export const ROLES: RoleDef[] = [
   },
   {
     key: 'community_manager', name: 'Community manager', kind: 'text',
-    purpose: 'Will draft replies to comments and messages. Not called by the product yet: the inbox is not built.',
+    purpose: 'Sorts comments and messages in the Inbox and drafts replies from approved facts for the owner to approve.',
     excludes: 'Sending a reply without approval',
-    allowedActions: ['Draft replies for the owner to approve'],
-    runTypes: [],
+    allowedActions: ['Classify comments and messages', 'Draft replies for the owner to approve'],
+    runTypes: ['inbox_classify', 'inbox_reply'],
   },
   {
     key: 'analyst', name: 'Analyst', kind: 'text',
     purpose: 'Ranks the opportunities the research found and writes battlecards, each tied to its evidence.',
     excludes: 'Changing the plan, publishing',
     allowedActions: ['Read observations and approved facts', 'Rank opportunities with the evidence each rests on', 'Draft battlecards for the owner to approve'],
-    runTypes: ['research_opportunities', 'research_battlecard'],
+    runTypes: ['research_opportunities', 'research_battlecard', 'results_learn'],
   },
 ];
 

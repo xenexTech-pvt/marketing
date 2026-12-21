@@ -47,7 +47,7 @@ describe('AI roles', () => {
     const copy = body.roles.find((r: { key: string }) => r.key === 'copywriter');
     expect(copy).toMatchObject({ enabled: true, calls: 1, inUse: true });
     expect(Number(copy.spend.npr)).toBeGreaterThan(0);
-    expect(body.roles.find((r: { key: string }) => r.key === 'community_manager')).toMatchObject({ inUse: false, calls: 0 });
+    expect(body.roles.find((r: { key: string }) => r.key === 'community_manager')).toMatchObject({ inUse: true, calls: 0 });
   });
 
   it('refuses a call of a switched-off role before any model call or cost row, for that brand only, and audits the switch', async () => {
