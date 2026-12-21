@@ -35,6 +35,15 @@ export const campaigns = pgTable(
     segmentId: uuid('segment_id'),
     opportunityId: uuid('opportunity_id'),
     budgetNpr: numeric('budget_npr', { precision: 12, scale: 2 }),
+    /** The one number the campaign is judged on, the goal behind it and where it stood before the campaign. */
+    primaryKpi: text('primary_kpi'),
+    kpiTarget: text('kpi_target'),
+    kpiBaseline: text('kpi_baseline'),
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
+    pausedBy: text('paused_by'),
+    /** Set when a task was refused because it would have taken the campaign over its budget; cleared when the budget changes. */
+    capBlockedAt: timestamp('cap_blocked_at', { withTimezone: true }),
+    capBlockedNpr: numeric('cap_blocked_npr', { precision: 12, scale: 2 }),
     createdAt: createdAt(),
   },
   (t) => [index('campaigns_brand').on(t.brandId, t.createdAt), ...brandPolicies('campaigns')],
@@ -114,4 +123,47 @@ export const planRuns = pgTable(
     uniqueIndex('plan_runs_one_active').on(t.brandId, t.kind, t.targetId).where(sql`state in ('running', 'awaiting_approval')`),
     ...brandPolicies('plan_runs'),
   ],
+);
+
+export type KpiNode = {
+  id: string;
+  parentId: string | null;
+  name: string;
+  /** What the number is aiming for, as written (NPR 600,000, 120, 15%). */
+  target: string;
+  baseline: string | null;
+  note: string;
+  role: 'goal' | 'kpi' | 'primary' | 'guardrail';
+};
+
+/** One strategy per brand: objective and KPI tree, positioning, offer and budget. Approval covers the whole of it. */
+export const strategies = pgTable(
+  'strategies',
+  {
+    id: id(),
+    ...brandColumns,
+    status: text('status', { enum: ['draft', 'approved'] }).notNull().default('draft'),
+    version: integer('version').notNull().default(1),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+    goal: text('goal').notNull().default(''),
+    goalOwner: text('goal_owner').notNull().default(''),
+    startsOn: date('starts_on', { mode: 'string' }),
+    endsOn: date('ends_on', { mode: 'string' }),
+    kpis: jsonb('kpis').$type<KpiNode[]>().notNull().default([]),
+    category: text('category').notNull().default(''),
+    promise: text('promise').notNull().default(''),
+    differentiators: text('differentiators').array().notNull().default(sql`'{}'::text[]`),
+    prohibitedClaims: text('prohibited_claims').array().notNull().default(sql`'{}'::text[]`),
+    offer: text('offer').notNull().default(''),
+    offerTerms: text('offer_terms').notNull().default(''),
+    marginFloorPct: numeric('margin_floor_pct', { precision: 5, scale: 2 }),
+    totalBudgetNpr: numeric('total_budget_npr', { precision: 12, scale: 2 }),
+    paidMediaNpr: numeric('paid_media_npr', { precision: 12, scale: 2 }),
+    aiCapNpr: numeric('ai_cap_npr', { precision: 12, scale: 2 }),
+    /** Set when a budget change sent an approved strategy back to draft: the budget before and after. Cleared on approval. */
+    budgetChange: jsonb('budget_change').$type<{ from: string | null; to: string | null }>(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('strategies_brand').on(t.brandId), ...brandPolicies('strategies')],
 );

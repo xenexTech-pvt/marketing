@@ -4473,6 +4473,322 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/brands/{brandId}/plan/campaigns/{id}/workspace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanWorkspace"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/plan/campaigns/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/plan/campaigns/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/plan/strategy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanStrategyView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlanStrategyInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanStrategy"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/plan/strategy/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlanApprove"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanStrategy"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/plan/campaigns/{id}/brief": {
         parameters: {
             query?: never;
@@ -9159,8 +9475,17 @@ export interface components {
             endsOn: string | null;
             segmentId: string | null;
             opportunityId: string | null;
-            /** @description Decimal string. */
+            /** @description Decimal string. The campaign cap: a paid task that would take its spend over it is refused with 402. */
             budgetNpr: string | null;
+            primaryKpi: string | null;
+            kpiTarget: string | null;
+            kpiBaseline: string | null;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            pausedAt: string | null;
+            pausedBy: string | null;
             /**
              * @description ISO 8601 timestamp
              * @example 2026-11-27T06:00:00.000Z
@@ -9230,6 +9555,198 @@ export interface components {
             endsOn?: string | null;
             segmentId?: string | null;
             budgetNpr?: string | null;
+            primaryKpi?: string | null;
+            kpiTarget?: string | null;
+            kpiBaseline?: string | null;
+        };
+        PlanWorkspace: {
+            campaign: components["schemas"]["PlanCampaign"];
+            strategy: {
+                /** @enum {string} */
+                status: "draft" | "approved";
+                version: number;
+            } | null;
+            kpi: {
+                name: string | null;
+                target: string | null;
+                baseline: string | null;
+                fromStrategy: boolean;
+            };
+            /** @description The task graph, in order. Each state is read from the module that owns it. */
+            stages: {
+                key: string;
+                label: string;
+                /** @enum {string} */
+                state: "done" | "running" | "waiting" | "blocked" | "not_started";
+                detail: string | null;
+            }[];
+            cost: {
+                /** @description The most the next brief draft can cost; null without approved facts. */
+                estimate: components["schemas"]["PlanMoney"] | null;
+                /** @description NPR spent on this campaign’s brief drafts. Studio copy and pictures are not attributed to a campaign. */
+                actual: string;
+                /** @description NPR of the actual that was spent on failed calls. */
+                failed: string;
+                failedCalls: number;
+                calls: number;
+                cap: string | null;
+                usedPercent: number | null;
+                overBudget: boolean;
+                /**
+                 * @description When a task was last refused for the cap.
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                blockedAt: string | null;
+                blockedEstimate: string | null;
+            };
+            pause: {
+                paused: boolean;
+                /**
+                 * @description ISO 8601 timestamp
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                pausedAt: string | null;
+                pausedBy: string | null;
+            };
+            risks: {
+                /** @enum {string} */
+                severity: "danger" | "warn" | "info";
+                text: string;
+                source: string;
+            }[];
+            timeline: {
+                itemId: string;
+                /**
+                 * @description A calendar date, YYYY-MM-DD
+                 * @example 2026-11-29
+                 */
+                day: string;
+                channel: components["schemas"]["PlanChannel"];
+                format: components["schemas"]["PlanFormat"] | null;
+                idea: string;
+                draftId: string | null;
+                /** @enum {string} */
+                draft: "none" | "draft" | "ready";
+                /** @enum {string} */
+                approval: "none" | "waiting" | "approved";
+                /**
+                 * @description ISO 8601 timestamp
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                publishedAt: string | null;
+                publishedUrl: string | null;
+            }[];
+            audience: {
+                segment: {
+                    id: string;
+                    name: string;
+                } | null;
+                facts: components["schemas"]["PlanFactRef"][];
+            };
+            assets: {
+                assetId: string;
+                name: string | null;
+                draftId: string;
+                channel: string;
+                /**
+                 * @description A calendar date, YYYY-MM-DD
+                 * @example 2026-11-29
+                 */
+                day: string;
+            }[];
+            approvals: {
+                draftId: string;
+                channel: string;
+                /**
+                 * @description A calendar date, YYYY-MM-DD
+                 * @example 2026-11-29
+                 */
+                day: string;
+                /** @enum {string} */
+                state: "waiting" | "approved";
+            }[];
+        };
+        /** @enum {string} */
+        PlanFormat: "text" | "image" | "carousel" | "infographic" | "poll" | "story" | "short_video" | "long_video" | "live" | "gif" | "blog" | "email" | "landing_page" | "podcast" | "case_study";
+        /** @description An approved fact that something cites. A cited id missing from the list is not approved today. */
+        PlanFactRef: {
+            id: string;
+            section: string;
+            subjectName: string | null;
+            field: string;
+            value?: unknown;
+            unit: string | null;
+        };
+        PlanStrategyView: {
+            /** @description Null until the first save. */
+            strategy: components["schemas"]["PlanStrategy"] | null;
+        };
+        /** @description The whole strategy. Paid media and the AI cap together may not exceed the total budget. */
+        PlanStrategy: components["schemas"]["PlanStrategyInput"] & {
+            id: string;
+            /** @enum {string} */
+            status: "draft" | "approved";
+            /** @description Moves with every save; approval must quote the one on screen. */
+            version: number;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            approvedAt: string | null;
+            /** @description Set when a budget change sent an approved strategy back to draft; tasks that spend stay refused until it is approved again. */
+            budgetChange: {
+                from: string | null;
+                to: string | null;
+            } | null;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        PlanKpiNode: {
+            id: string;
+            /** @description The row this one sits under. It must come earlier in the list. */
+            parentId: string | null;
+            name: string;
+            target: string;
+            baseline: string | null;
+            note: string;
+            /**
+             * @description At most one primary. A goal is a top row.
+             * @enum {string}
+             */
+            role: "goal" | "kpi" | "primary" | "guardrail";
+        };
+        /** @description The whole strategy. Paid media and the AI cap together may not exceed the total budget. */
+        PlanStrategyInput: {
+            goal: string;
+            goalOwner: string;
+            /**
+             * @description A calendar date, YYYY-MM-DD
+             * @example 2026-11-29
+             */
+            startsOn: string | null;
+            /**
+             * @description A calendar date, YYYY-MM-DD
+             * @example 2026-11-29
+             */
+            endsOn: string | null;
+            kpis: components["schemas"]["PlanKpiNode"][];
+            category: string;
+            promise: string;
+            differentiators: string[];
+            prohibitedClaims: string[];
+            offer: string;
+            offerTerms: string;
+            marginFloorPct: string | null;
+            totalBudgetNpr: string | null;
+            paidMediaNpr: string | null;
+            aiCapNpr: string | null;
+        };
+        /** @description The version of the draft the owner is looking at. The server approves only when it is still the current draft, else 409. */
+        PlanApprove: {
+            version: number;
         };
         /** @description Editing an approved brief retires it and leaves a new draft: approved becomes null. */
         PlanBriefView: {
@@ -9281,15 +9798,6 @@ export interface components {
             text: string;
             factIds?: string[];
         };
-        /** @description An approved fact that something cites. A cited id missing from the list is not approved today. */
-        PlanFactRef: {
-            id: string;
-            section: string;
-            subjectName: string | null;
-            field: string;
-            value?: unknown;
-            unit: string | null;
-        };
         /** @description Edits the working copy: the draft if there is one; otherwise the approved version is retired and the edit becomes a new draft. Statements citing no approved fact in audience or offer_message come back in leftOut. */
         PlanBriefEdit: {
             body: components["schemas"]["PlanBriefBody"];
@@ -9298,10 +9806,6 @@ export interface components {
         PlanEstimate: {
             estimate: components["schemas"]["PlanMoney"];
             remaining: components["schemas"]["PlanMoney"] & unknown;
-        };
-        /** @description The version of the draft the owner is looking at. The server approves only when it is still the current draft, else 409. */
-        PlanApprove: {
-            version: number;
         };
         PlanWeekView: {
             /**
@@ -9372,8 +9876,6 @@ export interface components {
             /** @enum {string} */
             origin: "model" | "owner";
         };
-        /** @enum {string} */
-        PlanFormat: "text" | "image" | "carousel" | "infographic" | "poll" | "story" | "short_video" | "long_video" | "live" | "gif" | "blog" | "email" | "landing_page" | "podcast" | "case_study";
         /** @enum {string} */
         PlanFunnel: "unaware" | "problem_aware" | "solution_aware" | "product_aware" | "most_aware" | "customer" | "advocate";
         /** @enum {string} */

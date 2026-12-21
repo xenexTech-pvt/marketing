@@ -60,7 +60,9 @@ export const Campaign = z
   .object({
     id: z.string(), name: z.string(), objective: Objective, status: CampaignStatus,
     startsOn: day.nullable(), endsOn: day.nullable(), segmentId: z.string().nullable(), opportunityId: z.string().nullable(),
-    budgetNpr: z.string().nullable().openapi({ description: 'Decimal string.' }), createdAt: iso,
+    budgetNpr: z.string().nullable().openapi({ description: 'Decimal string. The campaign cap: a paid task that would take its spend over it is refused with 402.' }),
+    primaryKpi: z.string().nullable(), kpiTarget: z.string().nullable(), kpiBaseline: z.string().nullable(),
+    pausedAt: iso.nullable(), pausedBy: z.string().nullable(), createdAt: iso,
   })
   .openapi('PlanCampaign');
 export const CampaignCreate = z
@@ -75,6 +77,7 @@ export const CampaignPatch = z
   .object({
     name: z.string().trim().min(1).max(200), objective: Objective, status: CampaignStatus,
     startsOn: day.nullable(), endsOn: day.nullable(), segmentId: z.string().nullable(), budgetNpr: z.string().regex(/^\d+(\.\d{1,2})?$/).nullable(),
+    primaryKpi: z.string().trim().max(200).nullable(), kpiTarget: z.string().trim().max(100).nullable(), kpiBaseline: z.string().trim().max(100).nullable(),
   })
   .partial()
   .openapi('PlanCampaignPatch');
@@ -177,3 +180,58 @@ export const Overview = z
     monthCost: PlanMoney.openapi({ description: "This month's (UTC) AI spend on planning." }),
   })
   .openapi('PlanOverview');
+
+// ---------- strategy (S08)
+const nprAmount = z.string().regex(/^\d+(\.\d{1,2})?$/);
+export const KpiNode = z
+  .object({
+    id: z.string().min(1).max(40), parentId: z.string().nullable().openapi({ description: 'The row this one sits under. It must come earlier in the list.' }),
+    name: z.string().trim().min(1).max(200), target: z.string().trim().max(100), baseline: z.string().trim().max(100).nullable(), note: z.string().trim().max(300),
+    role: z.enum(['goal', 'kpi', 'primary', 'guardrail']).openapi({ description: 'At most one primary. A goal is a top row.' }),
+  })
+  .openapi('PlanKpiNode');
+export const StrategyInput = z
+  .object({
+    goal: z.string().trim().max(300), goalOwner: z.string().trim().max(120), startsOn: day.nullable(), endsOn: day.nullable(),
+    kpis: z.array(KpiNode).max(40),
+    category: z.string().trim().max(200), promise: z.string().trim().max(500),
+    differentiators: z.array(z.string().max(300)).max(20), prohibitedClaims: z.array(z.string().max(300)).max(30),
+    offer: z.string().trim().max(300), offerTerms: z.string().trim().max(300), marginFloorPct: z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).nullable(),
+    totalBudgetNpr: nprAmount.nullable(), paidMediaNpr: nprAmount.nullable(), aiCapNpr: nprAmount.nullable(),
+  })
+  .openapi('PlanStrategyInput', { description: 'The whole strategy. Paid media and the AI cap together may not exceed the total budget.' });
+export const Strategy = StrategyInput.extend({
+  id: z.string(), status: z.enum(['draft', 'approved']), version: z.number().int().openapi({ description: 'Moves with every save; approval must quote the one on screen.' }),
+  approvedAt: iso.nullable(),
+  budgetChange: z.object({ from: z.string().nullable(), to: z.string().nullable() }).nullable()
+    .openapi({ description: 'Set when a budget change sent an approved strategy back to draft; tasks that spend stay refused until it is approved again.' }),
+  updatedAt: iso,
+}).openapi('PlanStrategy');
+export const StrategyView = z.object({ strategy: orNull(Strategy).openapi({ description: 'Null until the first save.' }) }).openapi('PlanStrategyView');
+
+// ---------- campaign workspace (S09)
+const StageState = z.enum(['done', 'running', 'waiting', 'blocked', 'not_started']);
+export const Workspace = z
+  .object({
+    campaign: Campaign,
+    strategy: z.object({ status: z.enum(['draft', 'approved']), version: z.number().int() }).nullable(),
+    kpi: z.object({ name: z.string().nullable(), target: z.string().nullable(), baseline: z.string().nullable(), fromStrategy: z.boolean() }),
+    stages: z.array(z.object({ key: z.string(), label: z.string(), state: StageState, detail: z.string().nullable() })).openapi({ description: 'The task graph, in order. Each state is read from the module that owns it.' }),
+    cost: z.object({
+      estimate: orNull(PlanMoney).openapi({ description: 'The most the next brief draft can cost; null without approved facts.' }),
+      actual: z.string().openapi({ description: 'NPR spent on this campaign’s brief drafts. Studio copy and pictures are not attributed to a campaign.' }),
+      failed: z.string().openapi({ description: 'NPR of the actual that was spent on failed calls.' }), failedCalls: z.number().int(), calls: z.number().int(),
+      cap: z.string().nullable(), usedPercent: z.number().int().nullable(), overBudget: z.boolean(),
+      blockedAt: iso.nullable().openapi({ description: 'When a task was last refused for the cap.' }), blockedEstimate: z.string().nullable(),
+    }),
+    pause: z.object({ paused: z.boolean(), pausedAt: iso.nullable(), pausedBy: z.string().nullable() }),
+    risks: z.array(z.object({ severity: z.enum(['danger', 'warn', 'info']), text: z.string(), source: z.string() })),
+    timeline: z.array(z.object({
+      itemId: z.string(), day, channel: Channel, format: orNull(Format), idea: z.string(), draftId: z.string().nullable(),
+      draft: z.enum(['none', 'draft', 'ready']), approval: z.enum(['none', 'waiting', 'approved']), publishedAt: iso.nullable(), publishedUrl: z.string().nullable(),
+    })),
+    audience: z.object({ segment: z.object({ id: z.string(), name: z.string() }).nullable(), facts: z.array(FactRef) }),
+    assets: z.array(z.object({ assetId: z.string(), name: z.string().nullable(), draftId: z.string(), channel: z.string(), day })),
+    approvals: z.array(z.object({ draftId: z.string(), channel: z.string(), day, state: z.enum(['waiting', 'approved']) })),
+  })
+  .openapi('PlanWorkspace');

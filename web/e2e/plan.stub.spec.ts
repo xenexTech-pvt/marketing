@@ -19,6 +19,13 @@ const statements = (text: string) => [{ text, factIds: ['f-1'] }];
 const brief = (o: object = {}) => ({ id: 'b-1', campaignId: 'c-1', version: 1, status: 'draft', body: { goal_kpi: statements('Sell 40 shawls'), audience: statements('Gift buyers in Kathmandu'), offer_message: statements('Hand-woven in Patan'), channel_mix: [], creative: [], conversion: [], budget: [], measurement: [], risk: [] }, leftOut: [{ section: 'offer_message', text: 'Softest shawl in Nepal', reason: 'no approved fact' }], approvedAt: null, createdAt: NOW, ...o });
 const week = (weekStart: string, o: object = {}) => ({ weekStart, plan: null, items: [], violations: [], blockingCount: 0, canApprove: false, cannotApproveReason: 'There are no ideas in this week yet.', approvedPlan: null, facts: [fact], latestRun: null, ready, ...o });
 
+const emptyWorkspace = (c: object) => ({
+  campaign: c, strategy: null, kpi: { name: null, target: null, baseline: null, fromStrategy: false },
+  stages: ['research', 'brief', 'matrix', 'variants', 'qa', 'approval', 'publish', 'measure'].map((key) => ({ key, label: key, state: 'not_started', detail: null })),
+  cost: { estimate: money('6'), actual: '0.00', failed: '0.00', failedCalls: 0, calls: 0, cap: '5000', usedPercent: 0, overBudget: false, blockedAt: null, blockedEstimate: null },
+  pause: { paused: false, pausedAt: null, pausedBy: null }, risks: [], timeline: [], audience: { segment: null, facts: [] }, assets: [], approvals: [],
+});
+
 type World = Record<string, any> & { calls: string[]; bodies: Record<string, any> };
 
 async function stub(page: Page, init: Partial<World> = {}) {
@@ -80,6 +87,7 @@ async function stub(page: Page, init: Partial<World> = {}) {
         return send(m === 'PATCH' ? { item: it, plan: v.plan } : { plan: v.plan });
       }
     }
+    if (path === '/plan/campaigns/c-1/workspace') return send(emptyWorkspace(w.brief.campaign));
     if (path === '/plan/campaigns/c-1' ) return send(w.brief.campaign);
     if (path === '/plan/campaigns/c-1/brief' && m === 'GET') return send(w.brief);
     if (path === '/plan/campaigns/c-1/brief' && m === 'PATCH') { w.brief.draft = brief({ id: 'b-2', version: 2, body: body.body, leftOut: [{ section: 'audience', text: 'Everyone in Nepal', reason: 'no approved fact' }] }); return send(w.brief); }
