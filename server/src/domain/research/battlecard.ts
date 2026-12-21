@@ -8,6 +8,7 @@ import { ConflictError, NotFoundError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { listCompetitors } from '../brands/index.ts';
 import { verifyQuote } from '../sources/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Statement = { text: string; factIds?: string[]; observationIds?: string[]; profileQuote?: string };
 export type Draft = { differ: Statement[]; proof: Statement[]; objections: Statement[]; responses: Statement[] };
@@ -104,6 +105,6 @@ export async function approveBattlecard(tx: Tx, brandId: string, competitorId: s
   await tx.update(battlecards).set({ status: 'replaced' })
     .where(and(eq(battlecards.brandId, brandId), eq(battlecards.competitorId, competitorId), eq(battlecards.status, 'approved')));
   const [row] = await tx.update(battlecards).set({ status: 'approved', approvedAt: new Date() }).where(eq(battlecards.id, draft.id)).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'research.battlecard.approve', objectType: 'battlecard', objectId: draft.id, objectVersion: draft.version, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.battlecard.approve', objectType: 'battlecard', objectId: draft.id, objectVersion: draft.version, result: 'ok' });
   return row!;
 }

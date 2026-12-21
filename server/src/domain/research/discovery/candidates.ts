@@ -7,6 +7,7 @@ import { audit } from '../../audit/index.ts';
 import { createCompetitor } from '../../brands/index.ts';
 import { addTarget, listTargets, MAX_COMPETITORS, suggestTargets } from '../targets.ts';
 import { siteHost } from './match.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 export type Candidate = typeof discoveryCandidates.$inferSelect;
 
@@ -88,7 +89,7 @@ export async function watchCandidates(brandId: string, ids: string[]): Promise<{
         await addTarget(tx, brandId, { competitorId: competitor.id, url }).catch((e) => {
           if (!(e instanceof ValidationError || e instanceof ConflictError)) throw e;
         });
-      await audit(tx, { brandId, actor: 'operator', action: 'research.candidate.watch', objectType: 'discovery_candidate', objectId: c.id, result: 'ok' });
+      await audit(tx, { brandId, actor: currentActor(), action: 'research.candidate.watch', objectType: 'discovery_candidate', objectId: c.id, result: 'ok' });
       out.push(row);
     }
     return out;
@@ -116,7 +117,7 @@ async function move(tx: Tx, brandId: string, id: string, to: 'new' | 'dismissed'
     .returning();
   if (!row) throw refused;
   await audit(tx, {
-    brandId, actor: 'operator', action: `research.candidate.${to === 'new' ? 'restore' : 'dismiss'}`, objectType: 'discovery_candidate',
+    brandId, actor: currentActor(), action: `research.candidate.${to === 'new' ? 'restore' : 'dismiss'}`, objectType: 'discovery_candidate',
     objectId: id, result: 'ok',
   });
   return row;

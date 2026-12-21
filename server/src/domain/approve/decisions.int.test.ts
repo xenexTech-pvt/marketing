@@ -70,7 +70,7 @@ describe('approve decisions', () => {
 
     const before = Date.now();
     const a = await ok(b, d);
-    expect(a).toMatchObject({ objectId: d.id, objectVersion: 2, payloadHash: approvedHash(d), decision: 'approved', risk: 'medium', decidedBy: 'operator', bulkId: null });
+    expect(a).toMatchObject({ objectId: d.id, objectVersion: 2, payloadHash: approvedHash(d), decision: 'approved', risk: 'medium', decidedBy: 'system', bulkId: null });
     const days = (a.expiresAt!.getTime() - before) / 86_400_000;
     expect(days).toBeGreaterThan(13.99);
     expect(days).toBeLessThan(14.01);

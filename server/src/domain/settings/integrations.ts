@@ -8,6 +8,7 @@ import { NotFoundError } from '../../http/errors.ts';
 import { bucketReachable } from '../../storage/index.ts';
 import { audit } from '../audit/index.ts';
 import { getChannel, listChannels, testChannel } from '../publish/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Status = 'connected' | 'untested' | 'needs_attention' | 'not_configured' | 'not_built' | 'disabled';
 export type Integration = {
@@ -94,6 +95,6 @@ export async function testIntegration(tx: Tx, brandId: string, key: string) {
   const checkedAt = new Date();
   await tx.insert(integrationChecks).values({ brandId, key, ok: result.ok, message: result.message, checkedAt })
     .onConflictDoUpdate({ target: [integrationChecks.brandId, integrationChecks.key], set: { ok: result.ok, message: result.message, checkedAt } });
-  await audit(tx, { brandId, actor: 'operator', action: 'settings.integration.test', objectType: 'integration', objectId: key, result: result.ok ? 'ok' : 'failed', reason: result.message });
+  await audit(tx, { brandId, actor: currentActor(), action: 'settings.integration.test', objectType: 'integration', objectId: key, result: result.ok ? 'ok' : 'failed', reason: result.message });
   return { key, ...result, checkedAt };
 }

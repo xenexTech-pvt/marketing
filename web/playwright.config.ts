@@ -11,14 +11,14 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${WEB_PORT}`, trace: 'retain-on-failure' },
+  use: { storageState:'../server/.session-'+API_PORT+'.json', baseURL: `http://127.0.0.1:${WEB_PORT}`, trace: 'retain-on-failure' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
       // A fresh database (mkt_e2e_<port>) and the mock model; see server/scripts/e2e-server.ts.
       command: 'pnpm e2e:server',
       cwd: '../server',
-      env: { PORT: API_PORT },
+      env: { PORT: API_PORT, WEB_PORT },
       url: `http://127.0.0.1:${API_PORT}/api/health`,
       reuseExistingServer: false,
       timeout: 120_000,

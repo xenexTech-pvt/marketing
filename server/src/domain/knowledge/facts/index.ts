@@ -11,6 +11,7 @@ import { verifyQuote } from '../../sources/index.ts';
 import { fieldDef, sectionDef, type FieldDef, type SectionKey } from '../catalogue.ts';
 import { EXPIRING_DAYS } from '../rights.ts';
 import { sameValue, validValue } from './values.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 export type Fact = FactOut;
 export type FactStatus = Fact['status'];
@@ -26,7 +27,6 @@ type Row = typeof facts.$inferSelect;
 type Key = { brandId: string; section: string; subjectId: string | null; field: string };
 
 const QUOTE_NOT_FOUND = 'quote not found in source';
-const OPERATOR = 'operator';
 
 // ── Reading ────────────────────────────────────────────────────────────────
 
@@ -209,7 +209,7 @@ async function currentOnKey(tx: Tx, k: Key): Promise<Row[]> {
 async function insertFact(tx: Tx, values: typeof facts.$inferInsert, action: string): Promise<Row> {
   const [row] = await tx.insert(facts).values(values).returning();
   await audit(tx, {
-    brandId: row!.brandId, actor: OPERATOR, action, objectType: 'fact', objectId: row!.id, objectVersion: 1, result: 'ok',
+    brandId: row!.brandId, actor: currentActor(), action, objectType: 'fact', objectId: row!.id, objectVersion: 1, result: 'ok',
   });
   return row!;
 }
@@ -228,7 +228,7 @@ async function addVersion(tx: Tx, prev: Row, change: Partial<typeof facts.$infer
     .values({ ...kept, ...change, version: prev.version + 1, supersedesId: prev.id, isCurrent: true })
     .returning();
   await audit(tx, {
-    brandId: row!.brandId, actor: OPERATOR, action, objectType: 'fact', objectId: row!.id, objectVersion: row!.version,
+    brandId: row!.brandId, actor: currentActor(), action, objectType: 'fact', objectId: row!.id, objectVersion: row!.version,
     result: 'ok', reason,
   });
   return row!;
@@ -256,7 +256,7 @@ async function assertNoRival(tx: Tx, f: Row, value: unknown, unit: string | null
     throw new ConflictError('Another value holds this field; edit or resolve that one instead');
 }
 
-const ownerApproval = () => ({ status: 'approved' as const, verifiedBy: OPERATOR, verifiedAt: new Date() });
+const ownerApproval = () => ({ status: 'approved' as const, verifiedBy: currentActor(), verifiedAt: new Date() });
 const ownerValue = (value: unknown, unit: string | null, language: string, expiresAt: Date | null) => ({
   value, unit, language, expiresAt, origin: 'owner' as const, confidence: null, sourceId: null, locator: null, warning: null,
   ...ownerApproval(),
@@ -456,7 +456,7 @@ export async function resolveConflict(
 async function amend(tx: Tx, f: Row, change: Partial<typeof facts.$inferInsert>, action: string, reason?: string): Promise<Fact> {
   const [row] = await tx.update(facts).set(change).where(and(eq(facts.id, f.id), eq(facts.isCurrent, true))).returning();
   if (!row) throw new ConflictError('This fact has changed since it was loaded; reload it');
-  await audit(tx, { brandId: row.brandId, actor: OPERATOR, action, objectType: 'fact', objectId: row.id, objectVersion: row.version, result: 'ok', reason });
+  await audit(tx, { brandId: row.brandId, actor: currentActor(), action, objectType: 'fact', objectId: row.id, objectVersion: row.version, result: 'ok', reason });
   return showOne(tx, row.id);
 }
 
@@ -532,6 +532,6 @@ export async function findOrCreateSubject(tx: Tx, brandId: string, type: 'produc
     .limit(1);
   if (found) return subjectOut(found);
   const [row] = await tx.insert(subjects).values({ brandId, type, name: trimmed }).returning();
-  await audit(tx, { brandId, actor: OPERATOR, action: 'subject.create', objectType: 'subject', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'subject.create', objectType: 'subject', objectId: row!.id, result: 'ok' });
   return subjectOut(row!);
 }

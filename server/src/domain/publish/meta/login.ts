@@ -19,6 +19,7 @@ import { listChannels, safeLink, type Channel } from '../channels.ts';
 import { graph, GRAPH_VERSION } from '../connectors/graph.ts';
 import { ConnectorError } from '../connectors/types.ts';
 import { metaReady } from './ready.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 const TTL = 15 * 60_000;
 const FIELDS = 'id,name,link,access_token,instagram_business_account{id,username}';
@@ -192,7 +193,7 @@ async function connect(
     : await tx.insert(publishChannels).values({ brandId, platform, ...v }).returning();
   await saveChannelSecret(tx, brandId, c!.id, { token });
   await audit(tx, {
-    brandId, actor: 'operator', action: 'publish.channel.connect', objectType: 'channel', objectId: c!.id, result: 'ok',
+    brandId, actor: currentActor(), action: 'publish.channel.connect', objectType: 'channel', objectId: c!.id, result: 'ok',
     reason: `${platform} ${name} through Facebook Login${manual ? `, taking over the hand-posted channel ${manual.accountName}` : own ? ', reconnected' : ''}`,
   });
   return c!;

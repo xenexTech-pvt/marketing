@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { auditEvents } from '../../db/schema/core.ts';
 import type { Tx } from '../../db/tenant.ts';
+import { currentActor } from '../../auth/context.ts';
 
 type AuditInput = {
   brandId?: string;
@@ -58,7 +59,7 @@ export async function verifyBrandChain(tx: Tx, brandId: string) {
 
 /**
  * Appends an audit event to its chain: the brand's when brandId is set (the transaction must be
- * scoped to that brand), else the tenant's. actor is 'operator' until login exists.
+ * scoped to that brand), else the tenant's. actor is currentActor() until login exists.
  */
 export async function audit(tx: Tx, e: AuditInput): Promise<void> {
   const brandId = e.brandId ?? null;
@@ -121,4 +122,13 @@ export async function listAudit(tx: Tx, brandId: string, limit = 200, f: AuditFi
     .where(and(...where))
     .orderBy(desc(auditEvents.seq))
     .limit(limit);
+}
+
+/** The last creation or edit of a reply on this item, before approval. */
+export async function replyAuthor(tx:Tx,brandId:string,itemId:string){
+ const [event]=await tx.select({actor:auditEvents.actor}).from(auditEvents).where(and(
+ eq(auditEvents.brandId,brandId),eq(auditEvents.objectId,itemId),
+ or(eq(auditEvents.action,'inbox.reply.draft'),eq(auditEvents.action,'inbox.reply.edit'))
+ )).orderBy(desc(auditEvents.seq)).limit(1);
+ return event?.actor;
 }

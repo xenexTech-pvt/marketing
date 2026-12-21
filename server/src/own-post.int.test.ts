@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../test/helpers.ts';
-import { createApp } from './app.ts';
+import { createApp } from './test-app.ts';
 import { withBrand } from './db/tenant.ts';
 import { MockConnector } from './domain/publish/connectors/index.ts';
 import { createChannel, sendJob } from './domain/publish/index.ts';
@@ -78,6 +78,7 @@ const checksOf = (d: any) => d.body.findings.map((f: any) => `${f.check}${f.bloc
 async function publishOwn(brand: string, draftId: string, platform: string) {
   const channel = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: platform as never, accountName: `@${platform}`, connector: 'mock' }));
   expect((await call('POST', `/brands/${brand}/studio/drafts/${draftId}/ready`)).status).toBe(200);
+  await call('PUT','/brands/'+brand+'/approve/settings',{maxAgeDays:14,approvers:[],ownerSelfApprove:true});
   const preview = (await call('GET', `/brands/${brand}/approve/queue/${draftId}`)).body;
   expect(preview.draft).toMatchObject({ canApprove: true });
   const approved = await call('POST', `/brands/${brand}/approve/queue/${draftId}/approve`, { payloadHash: preview.draft.payloadHash, channelId: channel.id, scheduledAt: AT });

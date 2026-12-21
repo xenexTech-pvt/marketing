@@ -4,6 +4,7 @@ import { Check, ChevronsUpDown, Layers, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {Identity} from './identity';
 import { Mark } from '@/components/brand';
 import { NAV } from '@/nav';
 import { useBrand, useBrandId, useBrands } from './brand-scope';
@@ -27,7 +28,7 @@ export function Shell({ children }: { children: ReactNode }) {
             </Suspense>
           </div>
           <Suspense fallback={null}>
-            <Nav />
+            <Nav /><Identity />
           </Suspense>
         </div>
       </aside>

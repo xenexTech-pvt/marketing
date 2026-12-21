@@ -45,7 +45,6 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 
 | Module | Left out | Why |
 |---|---|---|
-| Brand | Login, users, roles and MFA | The owner said no auth for now |
 | Brand | Embeddings and vector search over sources | Studio was expected to be the first to need retrieval; it does not use them |
 | Brand | PPTX and XLSX parsing, audio and video transcripts, OCR of scanned PDFs | The owner can upload a PDF export instead |
 | Brand | Channel connections, website tracking, CRM settings, quiet hours, auto-actions | Their modules add their own onboarding |
@@ -70,7 +69,6 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Studio | A timeline editor, a choice of transitions, motion graphics | `docs/stack.md` says not to build an editor; every cut is the same short crossfade |
 | Studio | Long-form formats (blog, email, landing page) as their own kinds | They get a `post` draft |
 | Studio | A separate media worker process | Renders run in the API process |
-| Approve | Separate approver logins, client approvers, two-person approval | There is no login |
 | Approve | Reminders and escalation | There is nobody to notify |
 | Approve | Approval of anything but Studio drafts | Facts, briefs, weeks and battlecards are approved in their own modules; the record can take other object types later |
 | Approve | Publication windows and quiet hours | They belong with Publish |
@@ -95,7 +93,6 @@ Not built for S08 and S09: "Ask CMO role for a draft" (a model-written strategy;
 | Estimated against actual cost, "anomaly" notes | The estimate is only held while a call is reserved, then overwritten by the actual. Nothing stores it. The screen shows a straight-line projection of the month instead, labelled as one |
 | Cost by role, by campaign, cost per approved asset | `cost_events` has a run type and run ID, no role or campaign. "By task" groups runs by run type |
 | Editing the cap, "Request override" | The cap is `AI_MONTHLY_CAP_NPR`, one figure for the tenant. The screen shows it and says when it is reached |
-| "No access" state on both screens | Needs login and roles (section 3) |
 | Cancel on the loading state, correlation ID and last-good-data on the error state | The API sends no correlation ID and the screen keeps no earlier copy beyond what React Query holds; a failed refresh shows the stale notice |
 | Audit "policy decision" column | Shown as the event's result (Allowed, Denied, Failed) and its reason. Rules such as "bound to v3" are not recorded as a decision |
 | Public action trace, security and incidents panels, incident banner | No incident or login-failure data exists. The approval a post was sent under is on the job page in Publish |
@@ -121,13 +118,11 @@ Not built for S08 and S09: "Ask CMO role for a draft" (a model-written strategy;
 | Retry of a publish send, Mark published or not published beside the run | Never from here: the screen explains the unknown outcome and the Calendar resolves it |
 | Role versions, prompts as data, eval scores and thresholds, roll back, tool allow-list, model policy tiers, per-role budgets | Not built. A role's prompts stay in code; the screen shows purpose, allowed actions, model, spend and the switch |
 | Motion designer, Claims and rights reviewer and the other roles of the 50 | Only the six roles of the product's call sites. Community manager covers the Inbox (classify and reply drafts); the analyst also covers Learn |
-| Denied (no access) state | On hold with login |
 
 ## 3. Not built at all
 
 | Item | State |
 |---|---|
-| Login and users | No authentication or roles anywhere in `server/src`. Every request acts as the one tenant named by `TENANT_SLUG`, and every audit row has the actor `operator` |
 | Leads module | No code, table, route or screen |
 | Results beyond post numbers | Results holds per-post numbers, roll-ups and Learn only. The canvas's Funnel and revenue, Experiments, Competitors and Cost tabs, CTR/CPL against spend, hook rate and watch time are not built. Plan and Studio do not read accepted learnings yet: `results/index.ts` exports `acceptedLearnings(tx, brandId)` for them |
 | Platform connectors beyond Meta | `manual`, `mock` and `meta` exist in `domain/publish/connectors/`; no route creates a mock channel. Meta has never run against Meta's real API (no app yet), and its app is not through review |
@@ -137,14 +132,19 @@ Not built for S08 and S09: "Ask CMO role for a draft" (a model-written strategy;
 | DeepSeek and OpenAI image providers | `ai/index.ts` (DeepSeek, through `@ai-sdk/deepseek`) and `ai/openai-images.ts` are written but have never been called with a real key; the image call is tested against a stubbed `fetch` only. Prices in `ai/registry.ts` (USD 0.14 / 0.28 per million for `deepseek-chat`, USD 0.042 a medium `gpt-image-1` picture) were read from search results on 2026-12-17 and sources disagreed on DeepSeek's peak-hour rates. OpenAI picks only three sizes, so 4:5 and 9:16 ask for 1024x1536 and the renderer crops. The output rights of both providers' terms have not been read, so a picked picture's licence line does not claim commercial use. Nepali quality from `deepseek-chat` is untested |
 | A Serper key and a live search | `search/serper.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `SEARCH_PROVIDER=mock`. No query has been sent to Serper, and the two prices in `ai/registry.ts` (`serper:web`, `serper:places`, each USD 1 per 1,000 queries) are placeholders until they are set from the account's rates |
 
+## Sign-in rollout
+
+The public landing page stays at /. The app signs in at /sign-in. Owners manage invitations under People & roles. Account handles password changes, TOTP, backup codes and sessions. Brand roles are Viewer, Editor and Approver. An Owner may approve their own Studio version only after enabling it in that brand’s Approval settings.
+
+1. Keep the existing BETTER_AUTH_SECRET. Record its purpose and rotation procedure in the server secrets inventory. Configure SMTP_URL, MAIL_FROM and PUBLIC_URL=https://pr.xenextech.com. For optional Google sign-in set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and register https://pr.xenextech.com/api/auth/callback/google. Reload marketing-api with pm2 after configuration.
+2. After deployment run pnpm owner:create --email <address> --name <name> in server and follow the emailed one-time link. Development mail goes to server/.outbox. The app does not need BETTER_AUTH_API_KEY. Revoke the exposed dashboard key.
+3. Verify sign-in and recovery before removing auth_basic from both the installed site and deploy/vps/pr.xenextech.com.nginx. Run nginx -t before reloading nginx.
+
 ## 4. Before the server is exposed to the internet or to a second tenant
 
-- **Add login.** Nothing checks who is calling. Until it exists the API must stay behind something that does (it listens on 127.0.0.1 only).
-- **Make the tenant a property of the request.** `currentTenantId()` resolves one tenant from `TENANT_SLUG` once per process. A second tenant needs the tenant to come from the logged-in user, and `actor` in audit and approval rows to be the user, not `operator`.
 - **Add rate limiting.** `app.ts` sets security headers and a 1 MB body limit only. Model-spending routes are limited by the monthly cap, not by request rate.
 - **Real storage credentials.** The dev SeaweedFS accepts any key pair. With `NODE_ENV=production` the API refuses development storage and database values, but the bucket itself must be private; downloads and uploads use 15-minute presigned URLs.
 - **Route `/api` on the same hostname** (nginx), as `docs/stack.md` describes; the API sets no CORS headers.
-- **Separate approvers.** With one operator, the person who drafts is the person who approves.
 - **Check the shortcuts in section 5** that involve more than one process.
 
 ## 5. Known limits and shortcuts

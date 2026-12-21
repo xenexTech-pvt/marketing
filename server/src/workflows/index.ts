@@ -13,6 +13,7 @@ import { audit } from '../domain/audit/index.ts';
 import { RoleOffError } from '../domain/roles/guard.ts';
 import { ConflictError, HttpError } from '../http/errors.ts';
 import { logger } from '../log.ts';
+import { currentActor } from '../auth/context.ts';
 
 /** Appendix B run states, stored in every run table's `state` column (runColumns). */
 export type RunState = (typeof runStates)[number];
@@ -103,7 +104,7 @@ export async function cancelRun(t: RunTable, brandId: string, runId: string): Pr
       .where(and(eq(t.table.id, runId), inArray(t.table.state, ['running', 'awaiting_approval'])))
       .returning({ id: t.table.id });
     if (!rows.length) throw new ConflictError(ended);
-    await audit(tx, { brandId, actor: 'operator', action: `${t.action}.cancel`, objectType: t.objectType, objectId: runId, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: `${t.action}.cancel`, objectType: t.objectType, objectId: runId, result: 'ok' });
     return r;
   });
   await DBOS.cancelWorkflow(run.workflowId ?? runId);
@@ -130,7 +131,7 @@ export async function retryRun(t: RunTable, brandId: string, runId: string, busy
       throw e;
     }
     if (!rows.length) throw refused;
-    await audit(tx, { brandId, actor: 'operator', action: `${t.action}.retry`, objectType: t.objectType, objectId: runId, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: `${t.action}.retry`, objectType: t.objectType, objectId: runId, result: 'ok' });
     return r;
   });
   const handle = await retryWorkflow(run.workflowId ?? runId);

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from './signed';
 
 // The brand screens against a stubbed API. Bodies follow server/openapi.json; the stub keeps its own state so
 // approve, edit, reject, resolve and the import run behave as the server will.

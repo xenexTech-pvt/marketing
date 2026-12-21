@@ -5,6 +5,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../../http/errors
 import { audit } from '../audit/index.ts';
 import { getBrand, listCompetitors } from '../brands/index.ts';
 import { pickPages } from '../sources/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 const MAX_TARGETS_PER_COMPETITOR = 5;
 export const MAX_COMPETITORS = 10;
@@ -63,7 +64,7 @@ export async function addTarget(
     .insert(watchTargets)
     .values({ brandId, competitorId: i.competitorId, url: url.href, label: i.label ?? null })
     .returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'research.target.add', objectType: 'watch_target', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.target.add', objectType: 'watch_target', objectId: row!.id, result: 'ok' });
   return row!;
 }
 
@@ -83,12 +84,12 @@ export async function setTargetStatus(tx: Tx, brandId: string, id: string, statu
     .set({ status, ...(status === 'active' ? { failCount: 0, lastError: null } : {}) })
     .where(eq(watchTargets.id, id))
     .returning();
-  await audit(tx, { brandId, actor: 'operator', action: `research.target.${status}`, objectType: 'watch_target', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: `research.target.${status}`, objectType: 'watch_target', objectId: id, result: 'ok' });
   return row!;
 }
 
 export async function removeTarget(tx: Tx, brandId: string, id: string): Promise<void> {
   await getTarget(tx, brandId, id);
   await tx.delete(watchTargets).where(eq(watchTargets.id, id));
-  await audit(tx, { brandId, actor: 'operator', action: 'research.target.remove', objectType: 'watch_target', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.target.remove', objectType: 'watch_target', objectId: id, result: 'ok' });
 }

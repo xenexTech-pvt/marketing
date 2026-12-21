@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './signed';
 
 // Studio screens against a stubbed API. Bodies follow server/openapi.json; the server branch is not needed.
 const B = 'brand-1';

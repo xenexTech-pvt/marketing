@@ -1,5 +1,6 @@
 // Your own post: photos or one video made outside Prachaar, posted as uploaded. No plan item and no model call; the media are
 // library assets, and what is posted is the stored file itself (Publish adds only the JPEG Instagram needs).
+import {currentActor} from '../../auth/context.ts';
 import sharp from 'sharp';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import { studioDrafts, studioVersions, type DraftContent, type LeftOut, type RenderRecord, type StoredMedia } from '../../db/schema/studio.ts';
@@ -100,8 +101,8 @@ export async function createOwn(tx: Tx, brandId: string, i: OwnInput, facts: App
   const env = await loadEnv(tx, brandId);
   const { content, renders, leftOut } = await buildOwn(tx, brandId, env, i, facts);
   const [d] = await tx.insert(studioDrafts).values({ brandId, planItemId: null, kind: 'own' }).returning({ id: studioDrafts.id });
-  await tx.insert(studioVersions).values({ brandId, draftId: d!.id, version: 1, origin: 'owner', content, leftOut, renders });
-  await audit(tx, { brandId, actor: 'operator', action: 'studio.draft.own', objectType: 'studio_draft', objectId: d!.id, objectVersion: 1, result: 'ok' });
+  await tx.insert(studioVersions).values({ brandId, draftId: d!.id, version: 1, author:currentActor(), origin: 'owner', content, leftOut, renders });
+  await audit(tx, { brandId, actor:currentActor(), action: 'studio.draft.own', objectType: 'studio_draft', objectId: d!.id, objectVersion: 1, result: 'ok' });
   return d!.id;
 }
 

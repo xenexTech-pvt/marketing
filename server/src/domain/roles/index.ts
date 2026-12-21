@@ -7,6 +7,7 @@ import type { Tx } from '../../db/tenant.ts';
 import { audit } from '../audit/index.ts';
 import { modelEntry } from '../../ai/registry.ts';
 import { ROLES, roleOf, type AiRoleKey } from './catalog.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export { routes } from './routes.ts';
 export { ROLES, roleOf, type AiRoleKey } from './catalog.ts';
@@ -16,7 +17,7 @@ export async function setRole(tx: Tx, brandId: string, role: AiRoleKey, enabled:
   await tx
     .insert(aiRoleSettings).values({ brandId, role, enabled })
     .onConflictDoUpdate({ target: [aiRoleSettings.brandId, aiRoleSettings.role], set: { enabled, updatedAt: new Date() } });
-  await audit(tx, { brandId, actor: 'operator', action: enabled ? 'ai_role.enable' : 'ai_role.disable', objectType: 'ai_role', objectId: role, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: enabled ? 'ai_role.enable' : 'ai_role.disable', objectType: 'ai_role', objectId: role, result: 'ok' });
 }
 
 const modelName = (kind: 'text' | 'image'): string | null => {

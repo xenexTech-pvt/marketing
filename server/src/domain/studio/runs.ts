@@ -15,6 +15,7 @@ import { getDraftRow, type StudioRunRow } from './drafts.ts';
 import { pendingRenderers } from './rendering.ts';
 import { assertPicturable, estimatePictures, photoStyleOf } from './pictures.ts';
 import type { Renderer } from '../../render/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 const FREE: Money = { usd: '0.0000', npr: '0.00' };
 export { estimateDrafts };
@@ -39,7 +40,7 @@ export async function begin(
     await check(tx);
     const id = (await tx.execute<{ id: string }>(sql`select uuidv7() as id`)).rows[0]!.id;
     await tx.insert(studioRuns).values({ id, brandId, kind, targets, state: 'running', startedAt: new Date(), workflowId: id, estimate, counts });
-    await audit(tx, { brandId, actor: 'operator', action: 'studio.run.start', objectType: 'studio_run', objectId: id, result: 'ok', reason: kind });
+    await audit(tx, { brandId, actor: currentActor(), action: 'studio.run.start', objectType: 'studio_run', objectId: id, result: 'ok', reason: kind });
     return id;
   });
 }
@@ -55,7 +56,7 @@ export async function startGenerate(brandId: string, planItemIds: string[], fact
       .where(and(eq(studioRuns.brandId, brandId), eq(studioRuns.kind, 'generate'), eq(studioRuns.state, 'running')));
     if (active.some((r) => r.targets.some((t) => ids.includes(t)))) throw new ConflictError('A plan item here is already being drafted; wait for that run');
   });
-  await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId, 'generate', ids, facts);
+  await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId, 'generate', ids, facts,currentActor());
   return { runId };
 }
 
@@ -69,7 +70,7 @@ export async function startRender(brandId: string, draftId: string, renderer?: R
     if (active) throw new ConflictError('This draft is already being rendered');
   });
   if (renderer) pendingRenderers.set(runId, renderer);
-  await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId, 'render', [draftId], []);
+  await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId, 'render', [draftId], [],currentActor());
   return { runId };
 }
 
@@ -115,12 +116,12 @@ export async function retryRun(brandId: string, runId: string, facts: ApprovedFa
     const [moved] = await tx.update(studioRuns).set({ state: 'running', error: null, finishedAt: null, workflowId })
       .where(and(eq(studioRuns.id, runId), eq(studioRuns.state, r.state))).returning({ id: studioRuns.id });
     if (!moved) throw new ConflictError('This run is already being retried');
-    await audit(tx, { brandId, actor: 'operator', action: 'studio.run.retry', objectType: 'studio_run', objectId: runId, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'studio.run.retry', objectType: 'studio_run', objectId: runId, result: 'ok' });
     return { run: r, targets, short };
   });
   if (run.kind === 'picture') {
     await DBOS.startWorkflow(studioPictureWorkflow, { queueName: QUEUE, workflowID: workflowId })(brandId, runId, targets[0]!, run.counts.slide ?? 0, short, photoStyleOf(facts));
     return;
   }
-  await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: workflowId })(brandId, runId, run.kind, targets, run.kind === 'generate' ? facts : []);
+  await DBOS.startWorkflow(studioWorkflow, { queueName: QUEUE, workflowID: workflowId })(brandId, runId, run.kind, targets, run.kind === 'generate' ? facts : [],currentActor());
 }

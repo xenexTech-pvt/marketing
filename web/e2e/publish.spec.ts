@@ -31,6 +31,7 @@ test.describe('publish, full flow against the real API and mock model', () => {
     // ---- a brand with two ready drafts: a static image post for Instagram, a text post for X
     const brand = await api('post', '/api/brands', { name: `Publish ${Date.now()}`, defaultLanguage: 'en', languages: ['en'], timezone: TZ });
     const b = `/api/brands/${brand.id}`;
+    await api('put', b+'/approve/settings',{maxAgeDays:14,approvers:[],ownerSelfApprove:true});
     const shawl = await api('post', `${b}/knowledge/subjects`, { type: 'product', name: 'Pashmina shawl' });
     const price = await api('post', `${b}/knowledge/facts`, { section: 'products', subjectId: shawl.id, field: 'price', value: 4000, unit: 'NPR', language: 'en' });
     await api('put', `${b}/knowledge/palette`, { colours: [{ hex: '#0f5257', role: 'primary' }, { hex: '#141414', role: 'text' }, { hex: '#f5efe5', role: 'background' }, { hex: '#c6a46a', role: 'accent' }] });

@@ -9,6 +9,7 @@ import { withBrand } from '../../db/tenant.ts';
 import { cleanCut } from '../../text/normalise.ts';
 import { audit } from '../audit/index.ts';
 import { humanOnlyOf, slaDue } from './triage.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export const BATCH = 20;
 const Answer = z.object({
@@ -56,7 +57,7 @@ export async function classifyPending(brandId: string): Promise<{ classified: nu
       }).where(and(eq(inboxItems.id, item.id), eq(inboxItems.brandId, brandId), isNull(inboxItems.classifiedAt)));
       classified++;
     }
-    await audit(tx, { brandId, actor: 'operator', action: 'inbox.classify', objectType: 'inbox', objectId: brandId, result: 'ok', reason: `${classified} of ${batch.length} items` });
+    await audit(tx, { brandId, actor: currentActor(), action: 'inbox.classify', objectType: 'inbox', objectId: brandId, result: 'ok', reason: `${classified} of ${batch.length} items` });
   });
   return { classified, remaining: Math.max(0, pending.length - batch.length) };
 }

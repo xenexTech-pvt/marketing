@@ -5,7 +5,7 @@ import { NotFoundError } from '../../http/errors.ts';
 import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
 
 export type ReadyDraft = {
-  id: string; planItemId: string | null; kind: string; status: 'draft' | 'ready';
+  author?:string|null; id: string; planItemId: string | null; kind: string; status: 'draft' | 'ready';
   currentVersion: number; readyVersion: number | null; channel: string; day: string; // YYYY-MM-DD
   /** The platforms the draft may go to: its channel, or an own post's picks. Absent from a reader that has only one. */
   channels?: string[];

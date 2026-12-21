@@ -3,6 +3,7 @@ import { publishSettings } from '../../db/schema/publish.ts';
 import type { Tx } from '../../db/tenant.ts';
 import { ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 /** A post may go out from windowStart:00 up to, not including, windowEnd:00, in the brand's timezone. */
 export type PublishSettings = {
@@ -39,13 +40,13 @@ export async function setSettings(tx: Tx, brandId: string, input: PublishSetting
   if (new Set(s.quietDays).size >= 7) throw new ValidationError('Every day cannot be a quiet day: use Pause all instead');
   const v = { windowStart: s.windowStart, windowEnd: s.windowEnd, maxAttempts: s.maxAttempts, minSpacingMinutes: s.minSpacingMinutes, quietDays: [...new Set(s.quietDays)].sort((a, b) => a - b) };
   await tx.insert(publishSettings).values({ brandId, ...v }).onConflictDoUpdate({ target: publishSettings.brandId, set: v });
-  await audit(tx, { brandId, actor: 'operator', action: 'publish.settings.set', objectType: 'publish_settings', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'publish.settings.set', objectType: 'publish_settings', objectId: brandId, result: 'ok' });
   return getSettings(tx, brandId);
 }
 
 /** Pause all, or resume. Nothing is sent while paused; the audit log records who and when. */
 export async function setPaused(tx: Tx, brandId: string, paused: boolean): Promise<PublishSettings> {
   await tx.insert(publishSettings).values({ brandId, paused }).onConflictDoUpdate({ target: publishSettings.brandId, set: { paused } });
-  await audit(tx, { brandId, actor: 'operator', action: paused ? 'publish.pause' : 'publish.resume', objectType: 'publish_settings', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: paused ? 'publish.pause' : 'publish.resume', objectType: 'publish_settings', objectId: brandId, result: 'ok' });
   return getSettings(tx, brandId);
 }

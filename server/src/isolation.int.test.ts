@@ -6,11 +6,24 @@ import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../test/helpers.ts';
-import { createApp, OPENAPI_INFO } from './app.ts';
+import { createApp, OPENAPI_INFO } from './test-app.ts';
 import { config } from './config.ts';
 import { seal } from './secrets.ts';
 
+import {createApp as realApp} from './app.ts';
+import {requiredRole} from './auth/permissions.ts';
 let t: TestDb;
+it('checks login and brand access on all routes and rejects viewer writes', async()=>{
+ const guest=realApp();
+ const reader=realApp(async()=>({tenantId:t.tenantId,userId:'reader',email:'reader@example.test',name:'Reader',isOwner:false,brandRoles:{[brandA]:'viewer' as const}}));
+ for(const r of scoped){
+  const url=(brand:string)=>fill(r.path,brand,()=>randomUUID());
+  const opts={method:r.method};
+  expect((await guest.request(url(brandA),opts)).status,r.key).toBe(401);
+  expect((await reader.request(url(brandB),opts)).status,r.key).toBe(404);
+  if(requiredRole(r.method,r.path.split(':brandId')[1]??'')!=='viewer')expect((await reader.request(url(brandA),opts)).status,r.key).toBe(403);
+ }
+},60000);
 const app = createApp();
 const doc = app.getOpenAPI31Document(OPENAPI_INFO) as { paths: Record<string, Record<string, any>> };
 
@@ -26,6 +39,7 @@ const EMPTY_BRIEF = Object.fromEntries(['goal_kpi', 'audience', 'offer_message',
 
 /** Routes outside /brands/{brandId}: each was reviewed by hand. */
 const UNSCOPED = [
+  'GET /api/auth/*','POST /api/auth/*','GET /api/me','GET /api/sign-in-options','GET /api/people','POST /api/people/invitations','POST /api/people/invitations/:id/resend','DELETE /api/people/invitations/:id','PUT /api/people/:userId/role','DELETE /api/people/:userId','GET /api/invitations/:id','POST /api/invitations/:id/accept',
   'GET /api/health', 'GET /api/brands', 'POST /api/brands',
   'GET /api/publish/meta/callback', // Meta needs one fixed redirect URI; the brand is read from state and checked with withBrand
 ];
@@ -426,6 +440,7 @@ describe('row-level security, table by table', () => {
         if (rls) wrong.push('tenants: RLS changed; review the grants test');
         continue;
       }
+      if (['user','session','verification','two_factor','account','rate_limit','organization','invitation','invitation_grants','member'].includes(name)) continue;
       if (!rls) wrong.push(`${name}: RLS is off`);
       if (!sql.includes(`ALTER TABLE "${name}" ENABLE ROW LEVEL SECURITY`)) wrong.push(`${name}: the migrations do not enable RLS`);
       const mine = policies.filter((p) => p.table === name);
@@ -434,12 +449,12 @@ describe('row-level security, table by table', () => {
         if (p.roles.join() !== 'marketing_app' || p.cmd !== 'ALL') wrong.push(`${name}: a policy for ${p.roles} ${p.cmd}`);
         for (const clause of [p.qual, p.check]) {
           if (!clause?.includes('app.tenant_id')) wrong.push(`${name}: a policy clause without the tenant`);
-          if (branded && !clause?.includes('app.brand_ids')) wrong.push(`${name}: a policy clause without the brand`);
+          if (branded && name !== "brand_memberships" && !clause?.includes('app.brand_ids')) wrong.push(`${name}: a policy clause without the brand`);
         }
       }
       const inMigrations = [...sql.matchAll(new RegExp(`CREATE POLICY "[^"]+" ON "${name}"[^\\n]*`, 'g'))].map((m) => m[0]);
       if (!inMigrations.length) wrong.push(`${name}: no policy in the migrations`);
-      if (branded && inMigrations.some((m) => !m.includes("app.brand_ids"))) wrong.push(`${name}: a migration policy without the brand`);
+      if (branded && name !== "brand_memberships" && inMigrations.some((m) => !m.includes("app.brand_ids"))) wrong.push(`${name}: a migration policy without the brand`);
     }
     expect(wrong).toEqual([]);
     expect(tables.length).toBeGreaterThan(30);

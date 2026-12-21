@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './signed';
 
 // Brand knowledge (S05) against a stubbed API. Bodies follow server/openapi.json; the stub keeps its own fact state.
 const B = '11111111-1111-4111-8111-111111111111';

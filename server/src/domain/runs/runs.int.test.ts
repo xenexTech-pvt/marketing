@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 
 let t: TestDb;
 let a: string;

@@ -43,15 +43,15 @@ async function finishGenerate(brandId: string, runId: string, results: ItemResul
 }
 
 export const studioWorkflow = DBOS.registerWorkflow(
-  async (brandId: string, runId: string, kind: 'generate' | 'render', targets: string[], facts: ApprovedFact[]): Promise<void> => {
+  async (brandId: string, runId: string, kind: 'generate' | 'render', targets: string[], facts: ApprovedFact[], author:string="system"): Promise<void> => {
     try {
       if (kind === 'generate') {
         const results: ItemResult[] = [];
         // One step per plan item: a failed item is a stored result, so the others are kept and a retry does not repeat them.
-        for (const [n, id] of targets.entries()) results.push(await DBOS.runStep(() => generateOne(brandId, runId, id, facts), { name: `item-${n}` }));
+        for (const [n, id] of targets.entries()) results.push(await DBOS.runStep(() => generateOne(brandId, runId, id, facts,author), { name: `item-${n}` }));
         await DBOS.runStep(() => finishGenerate(brandId, runId, results), { name: 'finish' });
       } else {
-        const r = await DBOS.runStep(() => renderDraft(brandId, runId, targets[0]!), { name: 'render' });
+        const r = await DBOS.runStep(() => renderDraft(brandId, runId, targets[0]!,author), { name: 'render' });
         await DBOS.runStep(() => setRunState(brandId, runId, 'completed', { counts: { rendered: r.rendered }, error: r.note ?? null }), { name: 'finish' });
       }
     } catch (e) {

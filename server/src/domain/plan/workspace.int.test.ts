@@ -64,9 +64,9 @@ describe('campaign workspace', () => {
     await expect(withBrand(b, (tx) => pauseCampaign(tx, b, c.id))).rejects.toMatchObject({ status: 409 });
     await withBrand(b, (tx) => updateCampaign(tx, b, c.id, { status: 'active' }));
     const p = await withBrand(b, (tx) => pauseCampaign(tx, b, c.id));
-    expect(p).toMatchObject({ status: 'paused', pausedBy: 'operator' });
+    expect(p).toMatchObject({ status: 'paused', pausedBy: 'system' });
     expect(p.pausedAt).toBeInstanceOf(Date);
-    expect((await ws(b, c.id)).pause).toMatchObject({ paused: true, pausedBy: 'operator' });
+    expect((await ws(b, c.id)).pause).toMatchObject({ paused: true, pausedBy: 'system' });
     await expect(generateBrief(b, c.id, facts)).rejects.toMatchObject({ status: 402, message: expect.stringContaining('paused') });
     expect(mockAi.calls).toEqual([]);
     const r = await withBrand(b, (tx) => resumeCampaign(tx, b, c.id));

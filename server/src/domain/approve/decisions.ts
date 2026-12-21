@@ -13,6 +13,7 @@ import { plain, riskOf, textOf } from './risk.ts';
 import { getSettings, type ApproveSettings } from './settings.ts';
 import { approvalState, expiryOf, MIN_NOTE, noteLength, type Approval } from './state.ts';
 import { draftOf, studioReads, type ReadyDraft, type StudioReads } from './studio.ts';
+import { currentActor, actorUserId, principal } from '../../auth/context.ts';
 
 const CHANGED = 'changed since you opened it';
 /** A 409; its code is `changed` when the payload changed since the screen showed it, so screens need not match the message. */
@@ -69,6 +70,8 @@ export function refusal(ctx: RuleContext, d: ReadyDraft, kind: 'approve' | 'reje
   if (!payload) return 'not ready';
   if (sentHash !== undefined && payloadHash(payload) !== sentHash) return CHANGED;
   if (kind !== 'approve') return null;
+  const who=principal();
+  if(who && actorUserId(d.author)===who.userId && !(who.isOwner && ctx.settings.ownerSelfApprove)) return 'Another person must approve this version';
   const blocking = d.findings.find((f) => f.blocking);
   if (blocking) return `blocked: ${blocking.message}`;
   if (foreignRenders(ctx, d).length) return 'a render is not stored under this brand';
@@ -109,7 +112,7 @@ async function store(tx: Tx, v: NewDecision): Promise<Approval> {
   const [row] = await tx.insert(approvals).values(v).onConflictDoNothing().returning();
   if (!row) throw new ConflictError('this version was decided at the same moment: reload it');
   await audit(tx, {
-    brandId: v.brandId, actor: 'operator', action: `approve.${v.decision}`, objectType: 'studio_draft', objectId: v.objectId,
+    brandId: v.brandId, actor: currentActor(), action: `approve.${v.decision}`, objectType: 'studio_draft', objectId: v.objectId,
     objectVersion: v.objectVersion, result: 'ok', reason: `payload ${v.payloadHash}${v.reason ? `: ${v.reason}` : ''}`,
   });
   return row;
@@ -152,7 +155,7 @@ function approvalOf(ctx: RuleContext, brandId: string, d: ReadyDraft, dest: Dest
   return {
     brandId, objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, seq, payloadHash: boundHash(d, dest), channelId: dest.channelId,
     scheduledAt: new Date(instantOf(dest.scheduledAt)), decision: 'approved',
-    risk: riskOfDraft(ctx, d).risk, reviewNote: note?.trim() || null, decidedBy: 'operator', decidedAt: ctx.now, expiresAt: expiryFor(ctx, d), bulkId,
+    risk: riskOfDraft(ctx, d).risk, reviewNote: note?.trim() || null, decidedBy: currentActor(), decidedAt: ctx.now, expiresAt: expiryFor(ctx, d), bulkId,
   };
 }
 
@@ -192,7 +195,7 @@ export async function requestChanges(
   if (why) throw refused(why);
   const row = await store(tx, {
     brandId, objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, seq: nextSeq(d, latest), payloadHash: i.payloadHash, decision: 'changes_requested',
-    reason: note, risk: riskOfDraft(ctx, d).risk, decidedBy: 'operator', decidedAt: ctx.now, expiresAt: null, bulkId: null,
+    reason: note, risk: riskOfDraft(ctx, d).risk, decidedBy: currentActor(), decidedAt: ctx.now, expiresAt: null, bulkId: null,
   });
   await studio.sendBack(tx, brandId, d.id, `changes requested: ${note}`);
   return row;
@@ -211,7 +214,7 @@ export async function reject(
   if (why) throw refused(why);
   return store(tx, {
     brandId, objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, seq: nextSeq(d, latest), payloadHash: i.payloadHash, decision: 'rejected',
-    reason, risk: riskOfDraft(ctx, d).risk, decidedBy: 'operator', decidedAt: ctx.now, expiresAt: null, bulkId: null,
+    reason, risk: riskOfDraft(ctx, d).risk, decidedBy: currentActor(), decidedAt: ctx.now, expiresAt: null, bulkId: null,
   });
 }
 

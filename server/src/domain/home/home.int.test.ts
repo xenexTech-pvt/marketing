@@ -346,7 +346,7 @@ describe('the Today screen (S03)', () => {
     expect(h.readiness!.missing.length).toBeLessThanOrEqual(5);
     expect(h.activity.length).toBeGreaterThan(0);
     expect(h.activity.length).toBeLessThanOrEqual(8);
-    expect(h.activity[0]).toMatchObject({ actor: 'operator', summary: 'Fact create', result: 'ok', href: `/app/b/${b}/audit` });
+    expect(h.activity[0]).toMatchObject({ actor: 'system', summary: 'Fact create', result: 'ok', href: `/app/b/${b}/audit` });
     // a new brand has a readiness of its own, not null
     expect((await home(await t.makeBrand())).readiness).toMatchObject({ score: 0 });
   });

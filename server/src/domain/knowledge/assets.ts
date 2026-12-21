@@ -10,6 +10,7 @@ import { foldText } from '../../text/normalise.ts';
 import { audit } from '../audit/index.ts';
 import { getSource, posterKeyOf, VIDEO_TYPES } from '../sources/index.ts';
 import { rightsOf } from './rights.ts';
+import { currentActor } from '../../auth/context.ts';
 
 type Kind = (typeof assetKinds)[number];
 type Folder = (typeof assetFolders)[number];
@@ -128,7 +129,7 @@ export async function createAsset(
       name: i.name?.trim() || null, folder: i.folder ?? null, tags: cleanTags(i.tags ?? []),
     })
     .returning({ id: assets.id });
-  await audit(tx, { brandId, actor: 'operator', action: 'asset.create', objectType: 'asset', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'asset.create', objectType: 'asset', objectId: row!.id, result: 'ok' });
   return out((await selectAssets(tx, brandId, { id: row!.id }))[0]!);
 }
 
@@ -145,7 +146,7 @@ export async function updateAsset(
     : Object.keys(set).length ? await tx.update(assets).set(set).where(where).returning({ id: assets.id })
     : await tx.select({ id: assets.id }).from(assets).where(where);
   if (!row) throw new NotFoundError('asset', id);
-  await audit(tx, { brandId, actor: 'operator', action: 'asset.update', objectType: 'asset', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'asset.update', objectType: 'asset', objectId: id, result: 'ok' });
   return out((await selectAssets(tx, brandId, { id, archived: 'all' }))[0]!);
 }
 
@@ -160,7 +161,7 @@ export async function attachProof(tx: Tx, brandId: string, id: string, sourceId:
   if (proof.id === asset.sourceId) throw new ValidationError('The asset itself cannot be its own proof');
   const rights = asset.rights.modelRelease === false ? { ...asset.rights, modelRelease: true } : asset.rights;
   await tx.update(assets).set({ proofSourceId: proof.id, rights }).where(and(eq(assets.id, id), eq(assets.brandId, brandId)));
-  await audit(tx, { brandId, actor: 'operator', action: 'asset.proof', objectType: 'asset', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'asset.proof', objectType: 'asset', objectId: id, result: 'ok' });
   return getAsset(tx, brandId, id);
 }
 
@@ -168,6 +169,6 @@ export async function attachProof(tx: Tx, brandId: string, id: string, sourceId:
 export async function setArchived(tx: Tx, brandId: string, id: string, archived: boolean): Promise<AssetOut> {
   await getAsset(tx, brandId, id);
   await tx.update(assets).set({ archivedAt: archived ? new Date() : null }).where(and(eq(assets.id, id), eq(assets.brandId, brandId)));
-  await audit(tx, { brandId, actor: 'operator', action: archived ? 'asset.archive' : 'asset.restore', objectType: 'asset', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: archived ? 'asset.archive' : 'asset.restore', objectType: 'asset', objectId: id, result: 'ok' });
   return getAsset(tx, brandId, id);
 }

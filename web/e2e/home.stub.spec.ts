@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './signed';
 
 // The Home screen against a stubbed API. Bodies follow server/openapi.json; the server is not needed.
 const B = 'brand-1';

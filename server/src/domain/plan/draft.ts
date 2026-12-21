@@ -15,6 +15,7 @@ import { assertCanSpend } from './workspace.ts';
 import { checkWeekDraft, estimateWeekCost } from './steps.ts';
 import { NO_FACTS } from './steps.ts';
 import { ValidationError } from '../../http/errors.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type PlanRun = typeof planRuns.$inferSelect;
 
@@ -29,7 +30,7 @@ async function start(brandId: string, kind: 'week' | 'brief', targetId: string, 
       if (isUniqueViolation(e)) throw new ConflictError(`A ${kind === 'week' ? 'week draft' : 'brief draft'} is already running for this ${kind === 'week' ? 'week' : 'campaign'}`);
       throw e;
     }
-    await audit(tx, { brandId, actor: 'operator', action: 'plan.run.start', objectType: 'plan_run', objectId: id, result: 'ok', reason: kind });
+    await audit(tx, { brandId, actor: currentActor(), action: 'plan.run.start', objectType: 'plan_run', objectId: id, result: 'ok', reason: kind });
     return id;
   });
   await DBOS.startWorkflow(planWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId, kind, targetId, facts);

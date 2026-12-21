@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './signed';
 
 // Long Devanagari names are shown whole in the shell and the page header: wrapped, never cut with an ellipsis.
 const B = 'brand-1';

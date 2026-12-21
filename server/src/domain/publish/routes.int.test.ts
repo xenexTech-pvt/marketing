@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { fakeReads } from './fake-reads.ts';
 import { testReads } from './reads.ts';
 

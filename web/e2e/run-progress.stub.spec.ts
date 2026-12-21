@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './signed';
 
 // RunProgress polls a run every 3 seconds. These tests stub one run on the Studio dashboard and
 // check that polling survives a failed poll and a tab that is not in front.

@@ -1,3 +1,4 @@
+import { currentActor } from '../../auth/context.ts';
 // The render step: the current version's cards at the draft's ratios, and the video for a video draft.
 import { createHash, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
@@ -31,7 +32,7 @@ export async function renderDraftVideo(
   return { ...v, overflow: !!close?.overflow };
 }
 
-export async function renderDraft(brandId: string, runId: string, draftId: string): Promise<{ rendered: number; note?: string }> {
+export async function renderDraft(brandId: string, runId: string, draftId: string, author=currentActor()): Promise<{ rendered: number; note?: string }> {
   const plan = await withBrand(brandId, async (tx) => {
     const d = await getDraftRow(tx, brandId, draftId);
     const [v] = await tx.select().from(studioVersions).where(and(eq(studioVersions.draftId, d.id), eq(studioVersions.version, d.currentVersion)));
@@ -84,7 +85,7 @@ export async function renderDraft(brandId: string, runId: string, draftId: strin
     if (d.readyVersion === plan.version) {
       // A ready version keeps the files it was marked ready with; new files are a change after ready, so a new version.
       const [v] = await tx.select().from(studioVersions).where(at);
-      await tx.insert(studioVersions).values({ brandId, draftId: d.id, version: d.currentVersion + 1, origin: 'owner', content: v!.content, leftOut: v!.leftOut, renders: records });
+      await tx.insert(studioVersions).values({ author, brandId, draftId: d.id, version: d.currentVersion + 1, origin: 'owner', content: v!.content, leftOut: v!.leftOut, renders: records });
       await tx.update(studioDrafts).set({ currentVersion: d.currentVersion + 1 }).where(eq(studioDrafts.id, d.id));
       await invalidateReady(tx, brandId, d, 'draft re-rendered');
     } else await tx.update(studioVersions).set({ renders: records }).where(at);

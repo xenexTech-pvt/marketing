@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { studioBrand, SUN } from '../../../test/fixtures/studio/setup.ts';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { mockAi, mockImages } from '../../ai/index.ts';
 import { config } from '../../config.ts';
 import { withBrand } from '../../db/tenant.ts';

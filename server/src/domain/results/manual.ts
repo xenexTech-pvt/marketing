@@ -7,6 +7,7 @@ import { audit } from '../audit/index.ts';
 import { getChannel, getJob } from '../publish/index.ts';
 import { campaignOf } from './ingest.ts';
 import { hasAny, METRICS, type Metrics } from './metrics.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export const NOTE_MAX = 300;
 
@@ -24,6 +25,6 @@ export async function recordManual(tx: Tx, brandId: string, jobId: string, input
     .values({ brandId, jobId, channelId: job.channelId, platform, draftId: job.draftId, campaignId, ...v, source: 'manual', note, measuredAt: now })
     .onConflictDoUpdate({ target: [resultMetrics.brandId, resultMetrics.jobId], set: { ...v, campaignId, source: 'manual', note, measuredAt: now } })
     .returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'results.metrics.manual', objectType: 'publish_job', objectId: jobId, result: 'ok', reason: note });
+  await audit(tx, { brandId, actor: currentActor(), action: 'results.metrics.manual', objectType: 'publish_job', objectId: jobId, result: 'ok', reason: note });
   return row!;
 }

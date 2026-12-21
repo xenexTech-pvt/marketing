@@ -20,6 +20,7 @@ import {
   factsBlock, GROUP_MAX_OUTPUT, GROUP_SYSTEM, MAX_PAGE_CHARS, OWN_MAX_OUTPUT, OWN_SYSTEM, PROFILE_MAX_OUTPUT, PROFILE_SYSTEM, RESULT_CHARS,
   RESULTS_PER_BUSINESS,
 } from './prompts.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 export type DiscoveryRun = typeof discoveryRuns.$inferSelect;
 
@@ -56,7 +57,7 @@ export async function createDiscovery(brandId: string, raw: string[]): Promise<{
       if (isUniqueViolation(e)) throw new ConflictError(ACTIVE_MESSAGE);
       throw e;
     }
-    await audit(tx, { brandId, actor: 'operator', action: 'research.discovery.start', objectType: 'discovery_run', objectId: id, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'research.discovery.start', objectType: 'discovery_run', objectId: id, result: 'ok' });
     return id;
   });
   await DBOS.startWorkflow(discoveryWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId);
@@ -90,7 +91,7 @@ export async function confirmDiscovery(brandId: string, runId: string): Promise<
       .where(and(eq(discoveryRuns.id, runId), eq(discoveryRuns.state, 'awaiting_approval')))
       .returning({ id: discoveryRuns.id });
     if (!moved) throw new ConflictError('This run is not waiting for approval');
-    await audit(tx, { brandId, actor: 'operator', action: 'research.discovery.confirm', objectType: 'discovery_run', objectId: runId, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'research.discovery.confirm', objectType: 'discovery_run', objectId: runId, result: 'ok' });
     return r;
   });
   await DBOS.send(run.workflowId ?? runId, 'confirmed', 'approval');

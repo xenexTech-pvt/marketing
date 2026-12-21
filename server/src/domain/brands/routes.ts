@@ -3,6 +3,7 @@ import {
   AuditChain, AuditEvent, AuditQuery, Brand, BrandCreate, BrandUpdate, Competitor, CompetitorCreate, CompetitorUpdate, Costs, SourceOut,
   UploadCreate, UploadCreated,
 } from '../../contracts/brands.ts';
+import { principal } from '../../auth/context.ts';
 import { withBrand, withTenant } from '../../db/tenant.ts';
 import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { createRouter, errorResponse, json } from '../../http/router.ts';
@@ -36,7 +37,11 @@ const tags = ['brands'];
 export const routes = createRouter()
   .openapi(
     createRoute({ method: 'get', path: '/brands', tags, responses: { 200: json(z.array(Brand)) } }),
-    async (c) => c.json((await withTenant(listBrands)).map(toBrand), 200),
+    async (c) => {
+      const who = principal();
+      const all = await withTenant(listBrands);
+      return c.json(all.filter((b) => !who || who.isOwner || who.brandRoles[b.id]).map(toBrand), 200);
+    },
   )
   .openapi(
     createRoute({

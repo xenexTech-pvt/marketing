@@ -1,4 +1,5 @@
 import { eq, sql } from 'drizzle-orm';
+import { currentActor, principal, roleOn } from '../auth/context.ts';
 import { config } from '../config.ts';
 import { audit } from '../domain/audit/index.ts';
 import { NotFoundError } from '../http/errors.ts';
@@ -10,7 +11,10 @@ export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 let tenant: Promise<string> | undefined;
 
-/** The one tenant the app runs as, resolved from TENANT_SLUG. Login will change only this. */
+/**
+ * The tenant of TENANT_SLUG: the one the first Owner is created in, and the one work with no signed-in person (scheduled runs, tests)
+ * runs as. A request's tenant is its signed-in person's organisation instead (see `tenantId()`).
+ */
 export function currentTenantId(): Promise<string> {
   tenant ??= db()
     .select({ id: tenants.id })
@@ -34,7 +38,7 @@ export function resetTenantCache(): void {
 
 // set_config(..., true) is transaction-local, so a pooled connection keeps no context afterwards.
 async function scoped<T>(brandIds: string[], fn: (tx: Tx) => Promise<T>): Promise<T> {
-  const tenantId = await currentTenantId();
+  const tenantId = principal()?.tenantId ?? (await currentTenantId());
   return db().transaction(async (tx) => {
     await tx.execute(
       sql`select set_config('app.tenant_id', ${tenantId}, true), set_config('app.brand_ids', ${`{${brandIds.join(',')}}`}, true)`,
@@ -60,6 +64,9 @@ export async function withBrand<T>(brandId: string, fn: (tx: Tx) => Promise<T>):
   let brandFound = false;
   try {
     if (!isUuid(brandId)) throw new NotFoundError('brand', brandId);
+    // A signed-in person reaches only the brands their roles name (the Owner: every brand of the tenant). Deny by default.
+    const who = principal();
+    if (who && !roleOn(who, brandId.toLowerCase())) throw new NotFoundError('brand', brandId);
     return await scoped([brandId], async (tx) => {
       const [row] = await tx.select({ id: brands.id }).from(brands).where(eq(brands.id, brandId));
       if (!row) throw new NotFoundError('brand', brandId);
@@ -72,7 +79,7 @@ export async function withBrand<T>(brandId: string, fn: (tx: Tx) => Promise<T>):
       await scoped(brandFound ? [brandId] : [], (tx) =>
         audit(tx, {
           brandId: brandFound ? brandId : undefined,
-          actor: 'operator',
+          actor: currentActor(),
           action: 'access',
           objectType: e.objectType,
           objectId: e.objectId,

@@ -1,1 +1,0 @@
-ALTER TABLE "studio_drafts" ALTER COLUMN "plan_item_id" DROP NOT NULL;

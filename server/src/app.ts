@@ -3,6 +3,8 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { AiError } from './ai/index.ts';
+import { gate, principalFor } from './auth/gate.ts';
+import { auth } from './auth/index.ts';
 import { isUniqueViolation } from './db/client.ts';
 import { routes as brandRoutes } from './domain/brands/index.ts';
 import { errorBody, HttpError } from './http/errors.ts';
@@ -14,12 +16,15 @@ export const OPENAPI_INFO = { openapi: '3.1.0', info: { title: 'Prachaar API', v
 /** No JSON body the API takes comes near this; files go straight to storage on presigned URLs. */
 export const MAX_BODY_BYTES = 1024 * 1024;
 
-export function createApp() {
+export function createApp(resolve = principalFor) {
   const app = new OpenAPIHono();
 
   app.use('*', secureHeaders());
   app.use('/api/*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(errorBody('too_large', 'The request body is larger than 1 MB'), 413) }));
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
+  // Sign-in, sign-out, password reset, two-factor and Google: Better Auth's own routes.
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => c.req.path.startsWith('/api/auth/organization/') ? c.notFound() : auth().handler(c.req.raw));
+  app.use('/api/*', gate(resolve));
   app.route('/api', brandRoutes);
   for (const routes of moduleRoutes) app.route('/api', routes);
 

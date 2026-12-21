@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { mockAi } from '../../ai/index.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { approveFact, enterFact } from '../knowledge/index.ts';
 import { ConnectorError } from '../publish/index.ts';
@@ -36,6 +36,7 @@ const msg = (body: string, o: Partial<Incoming> = {}): Incoming => ({
 async function setup() {
   const brand = await t.makeBrand();
   const p = `/brands/${brand}`;
+  await call('PUT',p+'/approve/settings',{ownerSelfApprove:true,maxAgeDays:14,approvers:[]});
   const channel = (await call('POST', `${p}/publish/channels`, { platform: 'facebook', accountName: '@pahad' })).body;
   const fact = await withBrand(brand, async (tx) => {
     const f = await enterFact(tx, brand, { section: 'positioning', field: 'proof', value: 'We deliver to Pokhara in 3 to 5 days', language: 'en' });

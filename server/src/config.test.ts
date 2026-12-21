@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseConfig } from './config.ts';
 
 const prod = {
+  BETTER_AUTH_SECRET: 'x'.repeat(48), MAIL_FROM:'test@example.org', SMTP_URL:'smtp://localhost', PUBLIC_URL:'https://example.org',
   NODE_ENV: 'production',
   DATABASE_URL: 'postgres://marketing_app:s3cret-app@127.0.0.1:5432/marketing',
   DATABASE_ADMIN_URL: 'postgres://marketing:s3cret-owner@127.0.0.1:5432/marketing',
@@ -42,7 +43,7 @@ describe('config', () => {
   });
 
   it('production refuses a Meta app without SECRETS_KEY and PUBLIC_URL', () => {
-    expect(() => parseConfig({ ...prod, META_APP_ID: '1' })).toThrow('META_APP_SECRET, META_CONFIG_ID, PUBLIC_URL, SECRETS_KEY');
+    expect(() => parseConfig({ ...prod, PUBLIC_URL:undefined, META_APP_ID: '1' })).toThrow('META_APP_SECRET, META_CONFIG_ID, PUBLIC_URL, SECRETS_KEY');
   });
 
   it('production accepts no Meta settings at all', () => {

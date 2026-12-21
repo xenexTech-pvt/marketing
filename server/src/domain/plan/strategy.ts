@@ -8,6 +8,7 @@ import { BudgetError, ConflictError, NotFoundError, ValidationError } from '../.
 import { audit } from '../audit/index.ts';
 import { brandCosts } from '../costs/index.ts';
 import { isDay } from './dates.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Strategy = typeof strategies.$inferSelect;
 export type StrategyInput = {
@@ -70,7 +71,7 @@ export async function saveStrategy(tx: Tx, brandId: string, input: StrategyInput
   const v = { ...i, updatedAt: new Date(), version: (cur?.version ?? 0) + 1 };
   if (!cur) {
     const [row] = await tx.insert(strategies).values({ ...v, brandId }).returning();
-    await audit(tx, { brandId, actor: 'operator', action: 'plan.strategy.save', objectType: 'strategy', objectId: row!.id, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'plan.strategy.save', objectType: 'strategy', objectId: row!.id, result: 'ok' });
     return row!;
   }
   const budgetMoved = BUDGET_FIELDS.some((f) => !same(cur[f], i[f]));
@@ -80,7 +81,7 @@ export async function saveStrategy(tx: Tx, brandId: string, input: StrategyInput
     : v;
   const [row] = await tx.update(strategies).set(set).where(eq(strategies.id, cur.id)).returning();
   await audit(tx, {
-    brandId, actor: 'operator', action: back ? 'plan.strategy.return_to_draft' : 'plan.strategy.save', objectType: 'strategy', objectId: cur.id, result: 'ok',
+    brandId, actor: currentActor(), action: back ? 'plan.strategy.return_to_draft' : 'plan.strategy.save', objectType: 'strategy', objectId: cur.id, result: 'ok',
     ...(back ? { reason: 'budget changed after approval' } : {}),
   });
   return row!;
@@ -97,7 +98,7 @@ export async function approveStrategy(tx: Tx, brandId: string, version: number):
   const [row] = await tx.update(strategies)
     .set({ status: 'approved', approvedAt: new Date(), budgetChange: null, updatedAt: new Date() })
     .where(eq(strategies.id, cur.id)).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.strategy.approve', objectType: 'strategy', objectId: cur.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.strategy.approve', objectType: 'strategy', objectId: cur.id, result: 'ok' });
   return row!;
 }
 
