@@ -118,7 +118,11 @@ export function SignIn() {
             <h1 id="identity-title" className="text-2xl font-semibold">
               {step}
             </h1>
-            {info.isError && <p role="alert">This link is unavailable. Request a new invitation.</p>}
+            {info.isError && (
+              <p role="alert">
+                {id ? 'This link is unavailable. Request a new invitation.' : 'Could not load other sign-in options. Try again later.'}
+              </p>
+            )}
             {id && (
               <p>
                 {info.data?.organization} · {info.data?.email}

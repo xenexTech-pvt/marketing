@@ -16,3 +16,9 @@ test('an owner can reach people and account from the shell', async ({ page }) =>
   await page.getByRole('link', { name: /Test Owner/ }).click();
   await expect(page.getByLabel('Current password')).toBeVisible();
 });
+test('a sign-in options error still offers email and password', async ({ page }) => {
+  await page.route('**/api/sign-in-options', (r) => r.fulfill({ status: 503, json: {} }));
+  await page.goto('/sign-in');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Could not load other sign-in options');
+  await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+});
