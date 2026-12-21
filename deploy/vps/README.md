@@ -11,7 +11,7 @@ Copies of every file installed on the shared Contabo box (`ssh xenex`). Keep the
 | `compose.yml` | `/opt/marketing/compose.yml` |
 | `pr.xenextech.com.nginx` | `/etc/nginx/sites-available/pr.xenextech.com` |
 
-Not in the repo (secrets, mode 600): `/opt/marketing/server/shared/.env.production`, `/opt/marketing/postgres.env`, `/opt/marketing/s3.json`, `/etc/nginx/prachaar.htpasswd` (640, group www-data). `/opt/marketing/secrets.env` lists every generated value and how to rotate it.
+Not in the repo (secrets, mode 600): `/opt/marketing/server/shared/.env.production`, `/opt/marketing/postgres.env`, `/opt/marketing/s3.json`. `/opt/marketing/secrets.env` lists every generated value and how to rotate it.
 
 | What | Where |
 |---|---|

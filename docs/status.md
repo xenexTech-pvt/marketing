@@ -165,7 +165,7 @@ The public landing page stays at /. The app signs in at /sign-in. Owners manage 
 
 1. Keep the existing BETTER_AUTH_SECRET. Record its purpose and rotation procedure in the server secrets inventory. Configure SMTP_URL, MAIL_FROM and PUBLIC_URL=https://pr.xenextech.com. For optional Google sign-in set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET and register https://pr.xenextech.com/api/auth/callback/google. Reload marketing-api with pm2 after configuration.
 2. After deployment run pnpm owner:create --email <address> --name <name> in server and follow the emailed one-time link. Development mail goes to server/.outbox. The app does not need BETTER_AUTH_API_KEY. Revoke the exposed dashboard key.
-3. Verify sign-in and recovery before removing auth_basic from both the installed site and deploy/vps/pr.xenextech.com.nginx. Run nginx -t before reloading nginx.
+3. Done 2026-12-22: sign-in was verified with the first owner, then auth_basic was removed from the installed site and deploy/vps/pr.xenextech.com.nginx. `/etc/nginx/prachaar.htpasswd` is no longer used.
 
 ## 4. Before the server is exposed to the internet or to a second tenant
 
