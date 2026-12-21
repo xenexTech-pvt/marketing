@@ -79,9 +79,11 @@ test.describe('publish, full flow against the real API and mock model', () => {
     await expect(page.getByLabel('From')).toHaveValue('7');
     await page.getByLabel('From').selectOption('0');
     await page.getByLabel('Until').selectOption('24');
+    // This test schedules two jobs three minutes apart on its own temporary brand.
+    await page.getByLabel('Minutes between posts').fill('0');
     await page.getByRole('button', { name: 'Save settings' }).click();
     await expect(page.getByRole('status')).toContainText('Saved.');
-    expect(await get(`${b}/publish/settings`)).toMatchObject({ windowStart: 0, windowEnd: 24 });
+    expect(await get(`${b}/publish/settings`)).toMatchObject({ windowStart: 0, windowEnd: 24, minSpacingMinutes: 0 });
 
     // ---- channels: Instagram and X, both by hand
     await page.goto(`/app/b/${brand.id}/publish/channels`);
