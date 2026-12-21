@@ -4,7 +4,7 @@ const LABELS: Record<string, string> = {
   x: 'X', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', whatsapp: 'WhatsApp', gif: 'GIF',
   goal_kpi: 'Goal and KPI', offer_message: 'Offer and message', channel_mix: 'Channel mix', founder_team: 'Founder and team',
   faq: 'FAQ', cta: 'Call to action', capture_lead: 'Capture a lead',
-  post: 'Text post', static: 'Single image', carousel: 'Carousel', video: 'Video',
+  post: 'Text post', own: 'Own post', static: 'Single image', carousel: 'Carousel', video: 'Video',
 };
 
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).replaceAll('_', ' ');

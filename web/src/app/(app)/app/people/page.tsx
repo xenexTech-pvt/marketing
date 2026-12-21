@@ -1,3 +1,4 @@
-import {Suspense} from 'react';
-import {People} from '@/components/app/identity';
-export default function Page(){return <Suspense fallback={<p>Loading…</p>}><People/></Suspense>}
+import { People } from '@/components/app/people';
+export default function Page() {
+  return <People />;
+}

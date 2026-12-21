@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, useBrandId, WeekNav } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, useBrandId, WeekNav } from '@/components/app';
 import { api, errorMessage, unwrap, type Schemas } from '@/lib/api/client';
 import { JobBadge, useAct, useJobs, useSchedulable } from './lib';
-import { addDays, dayKey, formatYmd, timeLabel, WEEKDAYS, wallToIso, weekStartOf } from '@/lib/time';
+import { addDays, clockOf, dayKey, formatYmd, timeLabel, WEEKDAYS, wallToIso, weekStartOf } from '@/lib/time';
 import { useSettings as usePlanSettings } from '@/components/plan/lib';
 import { label } from '@/lib/labels';
 import { PausedBanner, PauseButton } from './pause';
@@ -21,6 +21,7 @@ export function Calendar() {
   return (
     <>
       <PageHeader title="Calendar" description="A week or a month of posts in your brand’s timezone, and the approved drafts waiting for a time." actions={<PauseButton brandId={brandId} />} />
+      <ReadOnlyNote need="approver" />
       <PausedBanner brandId={brandId} />
       <Async q={q} what="calendar">{(s) => <Async q={plan} what="calendar">{(ps) => <Week brandId={brandId} s={s} first={ps.weekStarts} />}</Async>}</Async>
     </>
@@ -138,9 +139,11 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
   const tz = s.timezone;
   const pad = (n: number) => String(n).padStart(2, '0');
   // The plan's day, unless it has passed; the plan's channel when the draft fits it.
-  const [date, setDate] = useState(() => { const today = dayKey(new Date(), tz); return d.day >= today ? d.day : today; });
-  const [time, setTime] = useState(`${pad(s.settings.windowStart)}:00`);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(d.channels.filter((c) => c.fits && c.platform === d.plannedChannel).slice(0, 1).map((c) => c.channelId)));
+  // The approval is bound to its account and time, so scheduling starts from exactly those.
+  const approved = d.approvedFor ?? null;
+  const [date, setDate] = useState(() => { if (approved) return dayKey(approved.scheduledAt, tz); const today = dayKey(new Date(), tz); return d.day >= today ? d.day : today; });
+  const [time, setTime] = useState(() => (approved ? clockOf(approved.scheduledAt, tz) : `${pad(s.settings.windowStart)}:00`));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(approved && d.channels.some((c) => c.fits && c.channelId === approved.channelId) ? [approved.channelId] : d.channels.filter((c) => c.fits && c.platform === d.plannedChannel).slice(0, 1).map((c) => c.channelId)));
   const [results, setResults] = useState<{ id: string; ok: boolean; text: string }[]>([]);
   const id = `d-${d.draftId}`;
   const book = useAct(brandId, async () => {
@@ -160,7 +163,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
     setPicked(new Set(out.filter((o) => !o.ok).map((o) => o.id)));
   });
   const toggle = (c: string) => setPicked((p) => { const n = new Set(p); if (n.has(c)) n.delete(c); else n.add(c); return n; });
-  const differs = [
+  const differs = d.kind === 'own' ? [] : [
     date !== d.day ? `the day (the plan has ${formatYmd(d.day)})` : '',
     [...picked].some((id) => d.channels.find((c) => c.channelId === id)?.platform !== d.plannedChannel) ? `the platform (the plan has ${label(d.plannedChannel)})` : '',
   ].filter(Boolean);
@@ -175,7 +178,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
       )}
       <form className="grid min-w-0 gap-4" onSubmit={(e) => { e.preventDefault(); book.mutate(); }}>
         <div className="grid gap-1">
-          <p className="text-sm text-muted">{label(d.kind)} · planned for {formatYmd(d.day)} on {label(d.plannedChannel)}</p>
+          <p className="text-sm text-muted">{d.kind === 'own' ? 'Your own post, approved for the account and time below' : `${label(d.kind)} · planned for ${formatYmd(d.day)} on ${label(d.plannedChannel)}`}</p>
           <p className="break-words">{d.excerpt}</p>
           {expiry ? <p className="text-sm text-muted">Approval lasts until {formatYmd(expiry)}</p> : null}
         </div>
@@ -198,7 +201,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
         {afterExpiry ? <p role="alert" className="text-sm text-danger">This time is after the approval ends. Approve the draft again first, or pick an earlier time.</p> : null}
         {differs.length ? <p className="text-sm text-muted">This differs from the plan in {differs.join(' and ')}. You can still schedule it.</p> : null}
         <p className="text-sm text-muted">Times are in {tz}. Posts go out between {pad(s.settings.windowStart)}:00 and {pad(s.settings.windowEnd)}:00 there{s.settings.quietDays.length ? `, never on ${s.settings.quietDays.map((x) => WEEKDAYS[x]).join(' or ')}` : ''}{s.settings.minSpacingMinutes ? `, and at least ${s.settings.minSpacingMinutes} minutes after another post` : ''}.</p>
-        <div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div>
+        <Can need="approver"><div><button type="submit" className="btn btn-primary" disabled={!picked.size || book.isPending}>{book.isPending ? 'Scheduling…' : `Schedule to ${picked.size || ''} ${picked.size === 1 ? 'channel' : 'channels'}`.replace('  ', ' ')}</button></div></Can>
         {results.length ? <ul aria-label="Scheduling results" role="status" className="grid gap-1 text-sm">{results.map((r) => <li key={r.id} className={r.ok ? 'text-success' : 'text-danger'}>{r.text}</li>)}</ul> : null}
         <MutationError error={book.error} />
       </form>

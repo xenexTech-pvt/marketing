@@ -16,3 +16,4 @@ export { Time } from './time';
 export { BackLink } from './back-link';
 export { WeekNav } from './week-nav';
 export { LiveStatus } from './live-status';
+export { AccessDenied, Can, ReadOnlyNote, NeedsRole, WriteScope, useCan, useMe, useRole, ROLE_LABEL, type Role } from './access';

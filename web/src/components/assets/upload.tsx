@@ -28,6 +28,8 @@ export function UploadPanel({ brandId, onDone, onCancel }: { brandId: string; on
   const [pct, setPct] = useState<number | null>(null);
 
   const people = rights.modelRelease === false;
+  const isVideo = !!chosen && /\.(mp4|mov)$/i.test(chosen.name);
+  const tooBig = chosen && chosen.size > (isVideo ? 300 : 25) * 1024 * 1024 ? `This file is larger than ${isVideo ? 300 : 25} MB, the most Prachaar takes for ${isVideo ? 'a video' : 'an image'}.` : null;
   const save = useMutation({
     mutationFn: async () => {
       const picture = await uploadFile(brandId, chosen!, setPct);
@@ -54,7 +56,7 @@ export function UploadPanel({ brandId, onDone, onCancel }: { brandId: string; on
   return (
     <form
       aria-label="Upload an asset" className="panel grid gap-5 p-5"
-      onSubmit={(e) => { e.preventDefault(); if (chosen) save.mutate(); }}
+      onSubmit={(e) => { e.preventDefault(); if (chosen && !tooBig) save.mutate(); }}
     >
       <div className="grid gap-1">
         <h2 className="text-lg font-semibold">Upload an asset</h2>
@@ -62,9 +64,9 @@ export function UploadPanel({ brandId, onDone, onCancel }: { brandId: string; on
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="field">
-          <label htmlFor={`${id}-file`} className="label">Image file</label>
+          <label htmlFor={`${id}-file`} className="label">Image or video file</label>
           <input ref={file} id={`${id}-file`} type="file" accept={IMAGE_TYPES} required className="input py-1.5" aria-describedby={`${id}-file-hint`} onChange={(e) => { const f = e.target.files?.[0] ?? null; setChosen(f); if(f) setKind(/\.(mov|mp4)$/i.test(f.name)?'video':kind==='video'?'photo':kind); if (f && !name) setName(f.name.replace(/\.[^.]+$/, '')); }} />
-          <p id={`${id}-file-hint`} className="hint">PNG, JPEG, WebP or SVG, up to 25 MB. H.264 MP4 or MOV up to 300 MB.</p>
+          <p id={`${id}-file-hint`} className="hint">Images: PNG, JPEG, WebP or SVG, up to 25 MB. Videos: H.264 MP4 or MOV, up to 300 MB.</p>
         </div>
         <div className="field">
           <label htmlFor={`${id}-name`} className="label">Name</label>
@@ -98,9 +100,10 @@ export function UploadPanel({ brandId, onDone, onCancel }: { brandId: string; on
         </p>
       </div>
       <MutationError error={save.error} />
+      {tooBig ? <p role="alert" className="text-sm text-danger">{tooBig}</p> : null}
       {pct !== null ? <div role="progressbar" aria-label="Uploading" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div> : null}
       <div className="flex flex-wrap gap-3">
-        <button type="submit" className="btn btn-primary" disabled={!chosen || save.isPending}>{save.isPending ? 'Uploading…' : 'Upload asset'}</button>
+        <button type="submit" className="btn btn-primary" disabled={!chosen || !!tooBig || save.isPending}>{save.isPending ? 'Uploading…' : 'Upload asset'}</button>
         <button type="button" className="btn btn-quiet" onClick={onCancel} disabled={save.isPending}>Cancel</button>
       </div>
     </form>

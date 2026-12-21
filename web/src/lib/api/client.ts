@@ -11,13 +11,27 @@ export type Money = Schemas['Money'];
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string) {
+  /** On a 403: the least role the action needs, and the role the person holds on the brand (null when it is not a brand role). */
+  readonly need?: string;
+  readonly role?: string | null;
+  constructor(status: number, code: string, message: string, access?: { need?: string; role?: string | null }) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.need = access?.need;
+    this.role = access?.role;
   }
 }
+
+/** The sign-in page with a way back to where the person was. Never loops: from an auth page it is the plain sign-in page. */
+export function signInUrl(): string {
+  const here = window.location.pathname + window.location.search;
+  return /^\/(sign-in|accept-invitation|reset-password)/.test(here) || !here.startsWith('/app') ? '/sign-in' : `/sign-in?next=${encodeURIComponent(here)}`;
+}
+
+/** A path the sign-in page may send the person back to: one of our own app paths, nothing else (no other site, no protocol-relative link). */
+export const safeNext = (next: string | null | undefined): string => (next && /^\/app(\/|$|\?)/.test(next) ? next : '/app/brands');
 
 /** The data of an openapi-fetch call, or an ApiError carrying the base error body's code and message. */
 export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
@@ -29,12 +43,9 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; respo
   }
   const { data, error, response } = result;
   if (response.ok) return data as T;
-  if(typeof window!=='undefined'){
-    if(response.status===401) window.location.replace('/sign-in');
-    if(response.status===403) window.dispatchEvent(new Event('access-denied'));
-  }
-  const body = (error as { error?: { code?: string; message?: string } } | undefined)?.error;
-  if (body?.code && body.message) throw new ApiError(response.status, body.code, body.message);
+  if (response.status === 401 && typeof window !== 'undefined') window.location.replace(signInUrl());
+  const body = (error as { error?: { code?: string; message?: string; need?: string; role?: string | null } } | undefined)?.error;
+  if (body?.code && body.message) throw new ApiError(response.status, body.code, body.message, response.status === 403 ? { need: body.need, role: body.role } : undefined);
   // No error body: the proxy answered because the API is down or overloaded.
   throw new ApiError(response.status, response.status === 429 ? 'rate_limited' : 'unavailable', 'Prachaar’s server did not answer.');
 }

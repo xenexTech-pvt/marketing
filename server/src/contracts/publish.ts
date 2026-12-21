@@ -166,7 +166,9 @@ export const SchedulableDraft = z
   .object({
     draftId: z.string(), version: z.number().int(), kind: z.string(), day: z.string().openapi({ description: 'The planned day, YYYY-MM-DD.' }),
     plannedChannel: z.string(), excerpt: z.string(), thumbnailUrl: z.string().nullable().openapi({ description: 'Presigned URL of the first image, or null.' }),
-    approvalExpiresAt: iso.nullable(), channels: z.array(SchedulableChannel).openapi({ description: 'Every channel of the brand.' }),
+    approvalExpiresAt: iso.nullable(),
+    approvedFor: z.object({ channelId: z.string(), scheduledAt: iso }).nullable().openapi({ description: 'The account and time the approval was given for; scheduling must use exactly these. null when it was given without them.' }),
+    channels: z.array(SchedulableChannel).openapi({ description: 'Every channel of the brand.' }),
   })
   .openapi('PublishSchedulableDraft');
 export const Schedulable = z

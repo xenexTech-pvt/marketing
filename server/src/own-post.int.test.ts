@@ -83,6 +83,8 @@ async function publishOwn(brand: string, draftId: string, platform: string) {
   expect(preview.draft).toMatchObject({ canApprove: true });
   const approved = await call('POST', `/brands/${brand}/approve/queue/${draftId}/approve`, { payloadHash: preview.draft.payloadHash, channelId: channel.id, scheduledAt: AT });
   expect(approved.body.state, JSON.stringify(approved.body)).toBe('approved');
+  const listed = (await call('GET', `/brands/${brand}/publish/schedulable`)).body.drafts.find((x: any) => x.draftId === draftId);
+  expect(listed.approvedFor).toEqual({ channelId: channel.id, scheduledAt: new Date(AT).toISOString() });
   const job = await call('POST', `/brands/${brand}/publish/jobs`, { draftId, channelId: channel.id, scheduledAt: AT });
   expect(job.status, JSON.stringify(job.body)).toBe(201);
   const connector = new MockConnector();

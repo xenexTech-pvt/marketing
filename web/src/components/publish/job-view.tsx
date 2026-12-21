@@ -4,7 +4,7 @@ import { Download, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { Async, BackLink, CopyButton, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, BackLink, Can, CopyButton, MutationError, PageHeader, ReadOnlyNote, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { jobPath, JobBadge, STATE, useAct, useJob, type Job } from './lib';
 import { dayKey, timeLabel, wallToIso } from '@/lib/time';
@@ -52,14 +52,15 @@ function Body({ brandId, d }: { brandId: string; d: Detail }) {
             <p className="text-muted">{st.next}</p>
             {job.state === 'unknown' ? <p className="text-muted">It will not be sent again until you say whether it went out. Nothing is retried on its own.</p> : null}
           </section>
-          {job.state === 'unknown' ? <Unknown brandId={brandId} job={job} /> : null}
+          <ReadOnlyNote need="approver" />
+          {job.state === 'unknown' ? <Can need="approver"><Unknown brandId={brandId} job={job} /></Can> : null}
           {job.kind ? <Link href={`/app/b/${brandId}/studio/drafts/${job.draftId}`} className="font-medium text-brand underline">Open the draft in Studio</Link> : null}
           {manual ? <PackageView d={d} /> : <PostView d={d} />}
           {!manual && job.externalUrl ? <Published job={job} /> : null}
-          <Actions brandId={brandId} job={job} tz={tz} />
+          <Can need="approver"><Actions brandId={brandId} job={job} tz={tz} /></Can>
         </div>
         <div className="grid min-w-0 content-start gap-6">
-          {manual ? <Confirm brandId={brandId} job={job} /> : null}
+          {manual ? <Can need="approver"><Confirm brandId={brandId} job={job} /></Can> : null}
           <History d={d} />
         </div>
       </div>

@@ -3,13 +3,16 @@
 import { CircleAlert, Clock3, Lock } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { Async, BackLink, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, BackLink, Can, MutationError, NeedsRole, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, hasStatus, unwrap, type Schemas } from '@/lib/api/client';
 import { DestinationFields, useDestination } from './destination';
 import { cap, DECISION_LABEL, fmtDay, Notice, NOTE_MIN, RiskTag, StateTag, useAct, useCompare, usePreview, type Preview } from './lib';
 import { Media } from './media';
 import { label, languageName } from '@/lib/labels';
 import { formatDateOnly } from '@/lib/time';
+
+/** `label` is the name of a local in Decision; this one stays reachable there. */
+const channelName = label;
 
 type Draft = NonNullable<Preview['draft']>;
 
@@ -93,9 +96,11 @@ function Body({
         title={`Approve version ${d.version}`}
         description={
           <>
-            Goes out on <strong className="font-semibold text-ink">{label(d.channel)}</strong> on{' '}
-            <strong className="font-semibold text-ink">{fmtDay(d.day)}</strong>. {label(d.kind)}
-            {d.pillar ? `, ${label(d.pillar)}` : ''}.
+            {d.kind === 'own' ? (
+              <>Your own post, for <strong className="font-semibold text-ink">{d.channels.map((c) => label(c)).join(', ')}</strong>. Pick the account and the time below.</>
+            ) : (
+              <>Goes out on <strong className="font-semibold text-ink">{label(d.channel)}</strong> on <strong className="font-semibold text-ink">{fmtDay(d.day)}</strong>. {label(d.kind)}{d.pillar ? `, ${label(d.pillar)}` : ''}.</>
+            )}
             {p.stateReason ? <span className="mt-1 block text-sm break-words">{p.stateReason}</span> : null}
           </>
         }
@@ -150,15 +155,9 @@ function Body({
           <Facts d={d} />
           <Findings d={d} />
         </div>
-        <Decision
-          key={`${d.version}-${d.payloadHash}`}
-          brandId={brandId}
-          draftId={draftId}
-          p={p}
-          d={d}
-          onChanged={onChanged}
-          onDecided={onDecided}
-        />
+        <Can need="approver" fallback={<aside aria-label="Decision" className="panel p-5 lg:sticky lg:top-6"><NeedsRole need="approver" /></aside>}>
+          <Decision key={`${d.version}-${d.payloadHash}`} brandId={brandId} draftId={draftId} p={p} d={d} onChanged={onChanged} onDecided={onDecided} />
+        </Can>
       </div>
     </>
   );
@@ -482,7 +481,7 @@ function Decision({
           </ul>
         ) : null}
       </div>
-      <DestinationFields brandId={brandId} platform={d.channel} u={where} />
+      <DestinationFields brandId={brandId} platform={d.kind === 'own' ? d.channels.map((c) => channelName(c)).join(' or ') : d.channel} u={where} />
       {d.noteRequired ? (
         <div className="field">
           <label className="label" htmlFor="note">
