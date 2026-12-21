@@ -11,3 +11,5 @@ export { approveReply, validReplyApproval, replyHash, type ReplyTarget } from '.
 export { factUsage } from './usage.ts';
 // The gate for an ad campaign: the creatives, audience, budget and dates of one revision.
 export { approveAd, validAdApproval, adHash, type AdTarget } from './ad.ts';
+// The gate for a journey's email template.
+export { approveTemplate, validTemplateApproval, templateHash, type TemplateTarget } from './template.ts';

@@ -51,6 +51,7 @@ server/
 | Approve | `approve` | `approvals`, `approval_views`, `approve_settings` (`approve.ts`) | `/brands/{brandId}/approve` | none |
 | Publish | `publish` | `channels`, `publish_jobs`, `publish_settings` (`publish.ts`) | `/brands/{brandId}/publish` | `publish-run.ts` (every-minute schedule) |
 | Results | `results` | `result_metrics`, `result_syncs`, `learnings` (`results.ts`) | `/brands/{brandId}/results` | `results-ingest.ts` (daily schedule) |
+| Journeys | `journeys` | `journeys`, `journey_templates`, `journey_enrolments`, `journey_sends`, `journey_suppressions` (`journeys.ts`) | `/brands/{brandId}/journeys`, public `/unsubscribe/{token}` | `journey-run.ts` (one workflow per enrolment, every-minute scan) |
 | Inbox | `inbox` | `inbox_items`, `inbox_replies` (`inbox.ts`) | `/brands/{brandId}/inbox` | `inbox-sync.ts` (ten-minute schedule, reads only) |
 | CRM | `crm` | `crm_contacts`, `crm_consents`, `crm_notes`, `crm_activity` (`crm.ts`) | `/brands/{brandId}/crm` | none |
 | Home | `home` | none | `/brands/{brandId}/home` | none |
@@ -71,6 +72,7 @@ What each module's folder holds beyond `routes.ts` and `index.ts`:
 | `settings` | `models.ts` (the model list with price and key presence, the per-task choice), `integrations.ts` (the connection list and the checks `checkers` runs; tests swap them) |
 | `results` | `metrics.ts` (`MetricsSource`, the fake), `meta-source.ts`, `ingest.ts` (the fetch), `manual.ts`, `overview.ts` (roll-ups), `learn.ts` (Learn, `acceptedLearnings`); reads Publish only through its `index.ts` |
 | `crm` | `contacts.ts` (list, create, convert an Inbox lead, stage, owner, notes, consent, `hasConsent`, `leadsSummary`), `keys.ts` (email and phone keys, masking), `score.ts`, `csv.ts`, `portability.ts` (import, export) |
+| `journeys` | `contacts.ts` (the `JourneyContacts` interface, `FakeContacts`), `store.ts` (journeys, templates, suppressions, send check, start), `send.ts` (every send's checks), `run.ts` (advance, scan), `unsubscribe.ts` |
 | `inbox` | `source.ts` (the `CommentSource` interface, `FakeSource`, `sourceFor`), `meta.ts` (Graph API), `triage.ts` (human-only rules, answer times, number check), `classify.ts`, `draft.ts` (reply from approved facts, flags), `items.ts` (pull, queue, assign, status, hide, escalate), `reply.ts` (edit, approve, send, unknown outcome), `detail.ts` |
 | `paid` | `limits.ts` (the caps, `committed`), `campaigns.ts` (plan, `problemsOf`, approve, launch, pause, resume), `connector.ts` (`AdsConnector`, `FakeAdsConnector`; none connected), `reads.ts` (the one read of Studio and Approve), `results.ts` (by day, `paidSummary` for Results), `totals.ts`, `view.ts`; the gate for an ad plan is `approve/ad.ts` |
 | `home` | `collect.ts` (one reader per module), `rank.ts`; `readers` is where tests swap Studio and Publish |

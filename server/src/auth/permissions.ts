@@ -26,6 +26,10 @@ const RULES: Rule[] = [
   { method: /^PATCH$/, path: /^\/?$/, role: 'owner' },
   // Personal data leaves the product only through an Owner.
   { method: /^GET$/, path: /^\/crm\/export$/, role: 'owner' },
+  // Journeys: removing a suppression lets email go to an address again (Owner); starting a journey and approving its emails (Approver).
+  { method: /^DELETE$/, path: /^\/journeys\/suppressions\/[^/]+$/, role: 'owner' },
+  { method: W, path: /^\/journeys\/[^/]+\/start$/, role: 'approver' },
+  { method: W, path: /^\/journeys\/[^/]+\/templates\/[^/]+\/approve$/, role: 'approver' },
   // Approving and publishing: Approver.
   { method: W, path: /^\/approve\//, role: 'approver' },
   { method: W, path: /^\/paid\/campaigns\/[^/]+\/(approve|launch|pause|resume)$/, role: 'approver' },

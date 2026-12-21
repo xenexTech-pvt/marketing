@@ -41,6 +41,7 @@ const EMPTY_BRIEF = Object.fromEntries(['goal_kpi', 'audience', 'offer_message',
 const UNSCOPED = [
   'GET /api/auth/*','POST /api/auth/*','GET /api/me','GET /api/sign-in-options','GET /api/people','POST /api/people/invitations','POST /api/people/invitations/:id/resend','DELETE /api/people/invitations/:id','PUT /api/people/:userId/role','DELETE /api/people/:userId','GET /api/invitations/:id','POST /api/invitations/:id/accept',
   'GET /api/health', 'GET /api/brands', 'POST /api/brands',
+  'GET /api/unsubscribe/:token', 'POST /api/unsubscribe/:token', // public: the signed token names the brand and contact, and a token that does not verify finds nothing
   'GET /api/publish/meta/callback', // Meta needs one fixed redirect URI; the brand is read from state and checked with withBrand
 ];
 
@@ -114,6 +115,12 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
   'POST /api/brands/:brandId/publish/pause': { paused: true },
+  'POST /api/brands/:brandId/journeys': { name: 'Welcome', trigger: { type: 'stage', stage: 'New' } },
+  'PUT /api/brands/:brandId/journeys/:id': { name: 'Renamed', steps: [{ id: 's1', kind: 'message', templateId: '$journeyTemplate' }] },
+  'POST /api/brands/:brandId/journeys/:id/templates': { name: 'Nudge', subject: 'Hello', body: 'Body' },
+  'PUT /api/brands/:brandId/journeys/:id/templates/:templateId': { subject: 'Hello again' },
+  'POST /api/brands/:brandId/journeys/:id/templates/:templateId/approve': { version: 1, payloadHash: HASH },
+  'POST /api/brands/:brandId/journeys/suppressions': { email: 'someone@example.test' },
   'POST /api/brands/:brandId/inbox/items/:id/assign': { assignee: 'Sita' },
   'POST /api/brands/:brandId/inbox/items/:id/status': { status: 'done' },
   'POST /api/brands/:brandId/inbox/items/:id/hide': { hidden: true, onPlatform: false },
@@ -170,7 +177,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', products: 'product', assets: 'asset', imports: 'importRun', campaigns: 'campaign', 'paid/campaigns': 'adCampaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', contacts: 'contact', logins: 'metaLogin', pictures: 'picture',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', journeys: 'journey', templates: 'journeyTemplate', suppressions: 'journeySuppression', contacts: 'contact', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
 
@@ -292,6 +299,9 @@ async function seed(brand: string): Promise<Ids> {
     [ids.channel, randomUUID()],
   );
   ids.contact = await one(`insert into crm_contacts (tenant_id, brand_id, name, source, created_by) values ($1, $2, 'Rabin', 'manual', 'system') returning id`);
+  ids.journey = await one(`insert into journeys (tenant_id, brand_id, name, trigger, created_by) values ($1, $2, 'J', '{"type":"stage","stage":"New"}', 'system') returning id`);
+  ids.journeyTemplate = await one(`insert into journey_templates (tenant_id, brand_id, journey_id, name, subject, body, edited_by) values ($1, $2, $3, 'T', 'S', 'B', 'system') returning id`, [ids.journey]);
+  ids.journeySuppression = await one(`insert into journey_suppressions (tenant_id, brand_id, email, reason, added_by) values ($1, $2, $3, 'manual', 'system') returning id`, [`${randomUUID()}@example.test`]);
   ids.job = await one(
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,

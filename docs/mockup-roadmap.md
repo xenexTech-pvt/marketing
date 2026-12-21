@@ -68,7 +68,7 @@ Before the API is exposed or a second tenant exists (`docs/status.md` section 4)
 
 ## Phase 4: growth modules
 
-CRM and leads (S16) is built (contacts, consent, score, import and export; see `docs/status.md`). Each needs its own design before code: Journeys with consent (S17), SEO and GEO (S18), Paid media with spend limits (S19, built 2026-12-21 without a real ad platform: plans, caps, approval, manual launch record, results; see docs/status.md for what is left). Analytics (S20) grows beyond Results here.
+CRM and leads (S16) is built (contacts, consent, score, import and export; see `docs/status.md`). Journeys with consent (S17) is built (email only; see `docs/status.md`). Each needs its own design before code: SEO and GEO (S18), Paid media with spend limits (S19, built 2026-12-21 without a real ad platform: plans, caps, approval, manual launch record, results; see docs/status.md for what is left). Analytics (S20) grows beyond Results here.
 
 ## Decisions the canvas leaves open
 

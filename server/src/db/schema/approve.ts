@@ -6,7 +6,7 @@ const id = () => uuid('id').primaryKey().default(sql`uuidv7()`);
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
-export const approvalObjectTypes = ['studio_draft', 'inbox_reply', 'ad_campaign'] as const;
+export const approvalObjectTypes = ['studio_draft', 'inbox_reply', 'ad_campaign', 'journey_template'] as const;
 export const approvalDecisions = ['approved', 'rejected', 'changes_requested'] as const;
 export const approvalRisks = ['low', 'medium', 'high'] as const;
 export type ApprovalRisk = (typeof approvalRisks)[number];
