@@ -181,3 +181,21 @@
 .d-win .loop-pause:focus-visible { outline-color: var(--theme-inv-action); }
 /* the centred hero's notice pill sits off the phone's lines; the h1 says the same */
 @media (max-width: 639px) { .hero--centred .pill { display: none; } }
+
+/* ---------------------------------------------------------------- legal pages (/privacy, /data-deletion) */
+.legal__bar { padding: var(--s-5) 0; border-bottom: 1px solid color-mix(in srgb, var(--theme-ink) 14%, transparent); }
+.legal__bar .logo { display: block; height: 40px; width: auto; }
+.legal { padding: var(--s-8) 0; }
+.legal__body { max-width: 72ch; }
+.legal__body h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.1; margin: 0 0 var(--s-3); }
+.legal__updated { color: var(--theme-muted); margin: 0 0 var(--s-6); }
+.legal__body h2 { font-size: 22px; margin: var(--s-7) 0 var(--s-3); }
+.legal__body h3 { font-size: 17px; margin: var(--s-5) 0 var(--s-2); }
+.legal__body p, .legal__body li { line-height: 1.6; }
+.legal__body p, .legal__body ul, .legal__body ol { margin: 0 0 var(--s-4); }
+.legal__body ul { list-style: disc; }
+.legal__body ol { list-style: decimal; }
+.legal__body ul, .legal__body ol { padding-left: 1.25em; display: grid; gap: var(--s-2); }
+.legal__body a, .legal__foot a { color: var(--theme-action); text-decoration: underline; text-underline-offset: 2px; }
+.legal__foot { padding: var(--s-6) 0; border-top: 1px solid color-mix(in srgb, var(--theme-ink) 14%, transparent); }
+.legal__foot .wrap { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-6); }
