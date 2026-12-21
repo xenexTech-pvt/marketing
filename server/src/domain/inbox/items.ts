@@ -214,3 +214,23 @@ export async function hideItem(brandId: string, id: string, hidden: boolean, onP
   }
   return withBrand(brandId, (tx) => act(tx, brandId, id, hidden ? 'hide' : 'unhide', { hidden, ...(onPlatform ? { platformHidden: hidden } : {}) }, onPlatform ? 'on the platform' : undefined));
 }
+
+// ---------- what other modules read (through index.ts)
+
+/** An inbox item classified as a lead, as CRM reads it: who, where, what they said (cut short), and how urgent. */
+export type LeadItem = { id: string; authorName: string; platform: string; kind: 'comment' | 'dm'; body: string; urgency: 'low' | 'normal' | 'high' | null; receivedAt: Date };
+const toLead = (i: Item): LeadItem => ({ id: i.id, authorName: i.authorName, platform: i.platform, kind: i.kind, body: cleanCut(plainText(i.body), 300), urgency: i.urgency, receivedAt: i.receivedAt });
+
+/** Visible items the classifier called `lead`, newest first. */
+export async function leadItems(tx: Tx, brandId: string): Promise<LeadItem[]> {
+  const rows = await tx.select().from(inboxItems)
+    .where(and(eq(inboxItems.brandId, brandId), eq(inboxItems.category, 'lead'), eq(inboxItems.hidden, false)))
+    .orderBy(desc(inboxItems.receivedAt)).limit(200);
+  return rows.map(toLead);
+}
+
+/** One item if it is a visible lead of this brand, else null. */
+export async function leadItem(tx: Tx, brandId: string, id: string): Promise<LeadItem | null> {
+  const i = await findItem(tx, brandId, id);
+  return i && i.category === 'lead' && !i.hidden ? toLead(i) : null;
+}

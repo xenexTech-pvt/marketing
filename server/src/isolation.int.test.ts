@@ -129,6 +129,15 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/paid/campaigns/:id/launch': { platformCampaignId: 'platform-1' },
   'POST /api/brands/:brandId/paid/campaigns/:id/pause': { reason: 'Hold it' },
   'PUT /api/brands/:brandId/paid/campaigns/:id/results': { day: '2026-12-23', spendNpr: 50, note: 'Meta Ads Manager' },
+  'POST /api/brands/:brandId/crm/contacts': { name: 'Rabin', email: 'rabin@example.test' },
+  'POST /api/brands/:brandId/crm/contacts/from-inbox': { inboxItemId: '$leadItem' },
+  'POST /api/brands/:brandId/crm/contacts/:id/stage': { stage: 'contacted' },
+  'POST /api/brands/:brandId/crm/contacts/:id/assign': { assignee: 'Sita' },
+  'PUT /api/brands/:brandId/crm/contacts/:id/next-action': { nextAction: 'Call' },
+  'POST /api/brands/:brandId/crm/contacts/:id/notes': { body: 'Called' },
+  'POST /api/brands/:brandId/crm/contacts/:id/consents': { channel: 'email', purpose: 'Marketing email', method: 'form', proof: 'form 12' },
+  'POST /api/brands/:brandId/crm/import/preview': { csv: 'name,email\nA,a@example.test\n' },
+  'POST /api/brands/:brandId/crm/import': { csv: 'name,email\nA,a@example.test\n', mapping: { name: 'name', email: 'email' }, dryRun: true },
   'POST /api/brands/:brandId/publish/meta/connect': {},
   'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
   'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
@@ -159,7 +168,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign', 'paid/campaigns': 'adCampaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', contacts: 'contact', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
 
@@ -275,6 +284,12 @@ async function seed(brand: string): Promise<Ids> {
      values ($1, $2, $3, 'instagram', 'comment', $4, 'Anita', 'Is it in stock?', now()) returning id`,
     [ids.channel, randomUUID()],
   );
+  ids.leadItem = await one(
+    `insert into inbox_items (tenant_id, brand_id, channel_id, platform, kind, external_id, author_name, body, received_at, category)
+     values ($1, $2, $3, 'instagram', 'comment', $4, 'Lead', 'Price list please', now(), 'lead') returning id`,
+    [ids.channel, randomUUID()],
+  );
+  ids.contact = await one(`insert into crm_contacts (tenant_id, brand_id, name, source, created_by) values ($1, $2, 'Rabin', 'manual', 'system') returning id`);
   ids.job = await one(
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,

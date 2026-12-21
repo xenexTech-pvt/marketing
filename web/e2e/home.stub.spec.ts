@@ -13,7 +13,7 @@ const modules = (status: Record<string, string | null> = {}) =>
     module: m, href: at(`/${m}`), status: m in status ? status[m] : `${m} is fine`,
   }));
 const costs = { month: '2026-11', total: money('244.20'), byModule: [{ module: 'brand', cost: money('66') }, { module: 'research', cost: money('0') }, { module: 'plan', cost: money('46.20') }, { module: 'studio', cost: money('132') }] };
-const kpis = { approvals: { waiting: 7, expiringSoon: 2 }, spend: { month: '2026-11', spent: money('18420'), cap: money('40000'), percent: 46, day: 15, daysInMonth: 30 }, unresolved: 1 };
+const kpis = { approvals: { waiting: 7, expiringSoon: 2 }, leads: { newLeads: 4, open: 39, breached: 0 }, spend: { month: '2026-11', spent: money('18420'), cap: money('40000'), percent: 46, day: 15, daysInMonth: 30 }, unresolved: 1 };
 const readiness = { score: 82, band: 'limited_pilot', gates: [], missing: ['Consent source on 2 forms', 'A logo'], missingCount: 2, href: at('/brand') };
 const unresolved = [{ id: 'j-7', title: 'Brewing in 3 minutes', since: '2026-11-28T03:00:00.000Z', href: at('/publish/jobs/j-7') }];
 const activity = [

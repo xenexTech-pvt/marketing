@@ -24,6 +24,8 @@ const RULES: Rule[] = [
   { method: W, path: /^\/research\/(runs|briefs|discoveries)\/[^/]+\/confirm$/, role: 'owner' },
   { method: /^(POST|DELETE)$/, path: /^\/archive$/, role: 'owner' },
   { method: /^PATCH$/, path: /^\/?$/, role: 'owner' },
+  // Personal data leaves the product only through an Owner.
+  { method: /^GET$/, path: /^\/crm\/export$/, role: 'owner' },
   // Approving and publishing: Approver.
   { method: W, path: /^\/approve\//, role: 'approver' },
   { method: W, path: /^\/paid\/campaigns\/[^/]+\/(approve|launch|pause|resume)$/, role: 'approver' },
