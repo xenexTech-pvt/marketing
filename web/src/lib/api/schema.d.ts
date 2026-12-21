@@ -12717,6 +12717,706 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/seo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The latest audit, the topic plan and the GEO view */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoOverview"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Running. Free: no model is called; at most 25 pages and 30 links are read. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoAudit"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/audits/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoAudit"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/audits/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoAudit"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/audits/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoAudit"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/topics/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new topics. Paid: one model call, checked against the monthly cap. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoTopic"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/topics/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SeoTopicSet"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoTopic"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/topics/{id}/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paid: one model call, written from the approved facts the topic cites */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoBrief"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/briefs/{id}/studio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description A Studio draft on the website channel */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoStudioHandoff"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/geo/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Paid: one model call over up to 5 pages of the brand site */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoGeoCheck"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SeoAnswerCreate"];
+                };
+            };
+            responses: {
+                /** @description Logged. Nothing is sent to any engine. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SeoAnswer"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/seo/answers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/home": {
         parameters: {
             query?: never;
@@ -19054,6 +19754,233 @@ export interface components {
             reach: number | null;
             /** @description null when the source did not report it. Never zero for "unknown". */
             clicks: number | null;
+        };
+        SeoOverview: {
+            site: string | null;
+            staleAfterDays: number;
+            lastCompletedAt: string | null;
+            stale: boolean;
+            audit: components["schemas"]["SeoAudit"] | null;
+            scoreFormula: string;
+            /** @description The configured search-volume source. null: none, so every volume is unknown. */
+            volumeSource: string | null;
+            /** @description The most each priced action can cost, checked against the monthly cap */
+            prices: {
+                topics: components["schemas"]["SeoMoney"];
+                geo: components["schemas"]["SeoMoney"];
+                brief: components["schemas"]["SeoMoney"];
+            };
+            topics: components["schemas"]["SeoTopic"][];
+            geo: {
+                check: components["schemas"]["SeoGeoCheck"] | null;
+                answers: components["schemas"]["SeoAnswer"][];
+                shares: components["schemas"]["SeoShares"];
+            };
+        };
+        SeoAudit: {
+            id: string;
+            siteUrl: string;
+            pageCap: number;
+            /** @enum {string} */
+            state: "running" | "awaiting_approval" | "completed" | "failed_retryable" | "failed_final" | "cancelled";
+            error: string | null;
+            startedAt: string | null;
+            finishedAt: string | null;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-14T04:15:00.000Z
+             */
+            createdAt: string;
+            /** @description An audit makes no model call: its estimate is nil. The page cap bounds it. */
+            estimate: components["schemas"]["SeoMoney"] | null;
+            actual: components["schemas"]["SeoMoney"] | null;
+            counts: components["schemas"]["SeoAuditCounts"];
+            issues: components["schemas"]["SeoIssue"][];
+            pages: components["schemas"]["SeoPage"][];
+            brokenLinks: {
+                from: string;
+                to: string;
+                status: number;
+            }[];
+        };
+        /** @description Decimal strings: usd to 4 places, npr to 2. */
+        SeoMoney: {
+            usd: string;
+            npr: string;
+        };
+        SeoAuditCounts: {
+            pages?: number;
+            blocked?: number;
+            links?: number;
+            brokenLinks?: number;
+            issues?: number;
+            high?: number;
+            medium?: number;
+            low?: number;
+        };
+        SeoIssue: {
+            key: string;
+            /** @description Path on the brand site */
+            url: string;
+            kind: string;
+            /** @enum {string} */
+            severity: "high" | "medium" | "low";
+            issue: string;
+            /** @description What was measured or read, e.g. "1840 ms" or the title text. Show as text. */
+            evidence: string;
+            fix: string;
+            /** @enum {string} */
+            owner: "Content" | "Website";
+        };
+        SeoPage: {
+            url: string;
+            finalUrl: string;
+            status: number;
+            /** @description Milliseconds the server took to answer */
+            ms: number;
+            bytes: number;
+            /** @description Why the page could not be read (robots.txt, a timeout, not HTML), else null */
+            blocked: string | null;
+            title: string | null;
+            description: string | null;
+            h1: string[];
+            headings: number;
+            images: number;
+            imagesWithoutAlt: number;
+            imagesWithoutSize: number;
+            blockingScripts: number;
+            canonical: string | null;
+            viewport: boolean;
+            structuredData: string[];
+        };
+        SeoTopic: {
+            id: string;
+            topic: string;
+            /** @enum {string} */
+            intent: "informational" | "commercial" | "transactional" | "navigational";
+            rationale: string;
+            factIds: string[];
+            opportunity: string | null;
+            /** @description Monthly searches from a configured source. null is unknown, never an estimate. */
+            searchVolume: number | null;
+            score: components["schemas"]["SeoScore"];
+            /** @enum {string} */
+            status: "proposed" | "planned" | "dismissed";
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-14T04:15:00.000Z
+             */
+            createdAt: string;
+            brief: {
+                id: string;
+                title: string;
+                audience: string;
+                sections: {
+                    heading: string;
+                    points: string[];
+                }[];
+                draftId: string | null;
+            } | null;
+        };
+        /** @description Ratings 1 to 5, stored with the topic; `score` is the formula in the overview applied to them. */
+        SeoScore: {
+            relevance: number;
+            intent: number;
+            feasibility: number;
+            conversion: number;
+            evidence: number;
+            /** @enum {string} */
+            effort: "S" | "M" | "L";
+            score: number;
+        };
+        SeoGeoCheck: {
+            id: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-14T04:15:00.000Z
+             */
+            createdAt: string;
+            pages: string[];
+            items: components["schemas"]["SeoGeoItem"][];
+            cost: components["schemas"]["SeoMoney"];
+        };
+        SeoGeoItem: {
+            factId: string;
+            label: string;
+            /** @enum {string} */
+            found: "yes" | "partly" | "no";
+            url: string | null;
+            /** @description Words found on the page; verified against its text */
+            quote: string | null;
+        };
+        SeoAnswer: {
+            id: string;
+            engine: string;
+            prompt: string;
+            /** @description Text pasted from an AI engine. Show as text, never as markup or a link. */
+            answer: string;
+            mentioned: boolean;
+            citedUrls: string[];
+            /** @enum {string} */
+            accurate: "yes" | "no" | "unknown";
+            note: string | null;
+            /** @example 2026-12-14 */
+            answeredOn: string;
+            author: string | null;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-14T04:15:00.000Z
+             */
+            createdAt: string;
+        };
+        /** @description Counts, not percentages: mention share = mentioned of answers, citation share = cited of answers, accuracy = accurate of judged. Reported apart; no claim of cause. */
+        SeoShares: {
+            answers: number;
+            mentioned: number;
+            cited: number;
+            /** @description Answers that mention the brand and were judged */
+            judged: number;
+            accurate: number;
+        };
+        SeoTopicSet: {
+            /** @enum {string} */
+            status: "proposed" | "planned" | "dismissed";
+        };
+        SeoBrief: {
+            id: string;
+            topicId: string;
+            title: string;
+            audience: string;
+            sections: {
+                heading: string;
+                points: string[];
+            }[];
+            factIds: string[];
+            draftId: string | null;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-14T04:15:00.000Z
+             */
+            createdAt: string;
+        };
+        SeoStudioHandoff: {
+            brief: components["schemas"]["SeoBrief"];
+            draftId: string;
+        };
+        SeoAnswerCreate: {
+            engine: string;
+            prompt: string;
+            answer: string;
+            mentioned: boolean;
+            /** @default [] */
+            citedUrls: string[];
+            /**
+             * @default unknown
+             * @enum {string}
+             */
+            accurate: "yes" | "no" | "unknown";
+            note?: string;
+            answeredOn: string;
         };
         Home: {
             brand: {
