@@ -16,7 +16,7 @@ test.describe('journeys', () => {
       payloadHash: 'h1', approved, approvedBy: approved ? 'user:u-owner|Test Owner' : null, approvedAt: null, expiresAt: null, footer: 'You are receiving this because you agreed to hear from us. Unsubscribe: {link}',
     });
     const journey = () => ({
-      id: 'j1', name: 'Welcome journey: new lead', state, trigger: { type: 'stage', stage: 'New' }, audience: {}, goal: { type: 'none' },
+      id: 'j1', name: 'Welcome journey: new lead', state, trigger: { type: 'stage', stage: 'new' }, audience: {}, goal: { type: 'none' },
       steps: [{ id: 'w', kind: 'wait', minutes: 5 }, { id: 'm', kind: 'message', templateId: 't1' }, { id: 'b', kind: 'branch', condition: { kind: 'replied' }, ifTrue: 'exit', ifFalse: 'continue' }],
       quietStart: null, quietEnd: null, capMax: 2, capDays: 7, maxDays: 7, startedBy: null, startedAt: null, createdAt: NOW, metrics,
     });

@@ -2,3 +2,4 @@
 // reasons. Personal data (email, phone) stays out of logs and audit rows; export is Owner only.
 export { routes } from './routes.ts';
 export { hasConsent, leadsSummary } from './contacts.ts';
+export { crmContactsSource as crmContacts } from './journeys.ts';

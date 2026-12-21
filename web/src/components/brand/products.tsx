@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, Can, MutationError, PageHeader, StateBlock, StatusBadge, Time, useBrand } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, StatusBadge, Time, useBrand } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { refreshAll, useProducts, Value } from './data';
 
@@ -190,6 +190,7 @@ export function ProductsScreen({ brandId }: { brandId: string }) {
   return (
     <>
       <PageHeader title="Products and prices" description="What the brand sells and what it costs. A price counts once it is approved, with where it came from and until when it is valid." />
+      <ReadOnlyNote need="editor" />
       <ProductsPanel brandId={brandId} />
     </>
   );

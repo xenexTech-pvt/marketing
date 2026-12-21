@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Async, Can, MoneyText, MutationError, PageHeader, StatusBadge, useAct, useBrandId } from '@/components/app';
+import { Async, Can, ReadOnlyNote, useCan, MoneyText, MutationError, PageHeader, StatusBadge, useAct, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { root, useModels, type ModelInfo, type ModelsView } from './lib';
 
@@ -22,6 +22,7 @@ function Body({ brandId, v }: { brandId: string; v: ModelsView }) {
   const used = v.cap.cap.npr === '0.00' ? 0 : Math.min(100, (Number(v.cap.spent.npr) * 100) / Number(v.cap.cap.npr));
   return (
     <div className="grid gap-6">
+      <ReadOnlyNote need="owner" />
       <section className="panel grid gap-3 p-4" aria-labelledby="tasks-h">
         <h2 id="tasks-h" className="text-lg font-semibold">Model for each task</h2>
         <ul className="grid gap-4">{v.tasks.map((t) => <li key={t.task}><TaskRow brandId={brandId} t={t} models={v.models} /></li>)}</ul>
@@ -72,13 +73,14 @@ function TaskRow({ brandId, t, models }: { brandId: string; t: Task; models: Mod
   const options = models.filter((m) => (t.task === 'images' ? m.kind === 'image' : m.kind === 'text'));
   const save = useAct(root(brandId), (model: string | null) => unwrap(api.PUT('/api/brands/{brandId}/settings/models', { params: { path: { brandId } }, body: { task: t.task, model } })));
   const id = `task-${t.task}`;
+  const owner = useCan('owner');
   return (
     <div className="grid gap-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label htmlFor={id} className="label">{t.label}</label>
         <span className="text-xs text-muted">{t.effective ? <>Runs on <span className="font-mono">{t.effective}</span>{t.usingDefault ? ' (server model)' : ''}</> : 'No model can run this: set one up on the server'}</span>
       </div>
-      <select id={id} className="input" value={t.choice ?? ''} disabled={save.isPending} onChange={(e) => save.mutate(e.target.value || null)}>
+      <select id={id} className="input" value={t.choice ?? ''} disabled={save.isPending || !owner} onChange={(e) => save.mutate(e.target.value || null)}>
         <option value="">Server model</option>
         {options.map((m) => <option key={m.id} value={m.id} disabled={!m.configured}>{m.id}{m.configured ? '' : ' (key missing)'}</option>)}
       </select>

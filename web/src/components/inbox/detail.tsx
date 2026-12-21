@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Async, MutationError, StatusBadge, Time } from '@/components/app';
+import { Async, Can, MutationError, ReadOnlyNote, StatusBadge, Time } from '@/components/app';
 import { Chip, ItemChips } from './chips';
 import { actions, REPLY_STATE, useAct, useDetail, type Detail } from './lib';
 
@@ -26,6 +26,7 @@ function Body({ brandId, d, tz, now }: { brandId: string; d: Detail; tz: string;
 
   return (
     <div className="grid gap-4">
+      <ReadOnlyNote need="editor" />
       <div className="panel grid gap-3 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="text-lg font-semibold">{item.authorName}, {item.kind === 'dm' ? 'message' : 'comment'} on {item.platform}</h2>
@@ -50,16 +51,20 @@ function Body({ brandId, d, tz, now }: { brandId: string; d: Detail; tz: string;
           <dt className="text-muted">Urgency</dt><dd>{item.urgency ?? 'Not classified yet'}</dd>
           <dt className="text-muted">Facts used</dt><dd>{d.reply?.facts.length ? d.reply.facts.map((f) => f.label).join(', ') : 'None'}</dd>
         </dl>
+        <Can need="editor">
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => a.assign(assignee.trim() || null)); }}>
           <label className="field"><span className="label">Assigned to</span><input className="input" value={assignee} maxLength={60} onChange={(e) => setAssignee(e.target.value)} /></label>
           <button type="submit" className="btn btn-secondary" disabled={act.isPending || assignee.trim() === (item.assignee ?? '')}>Save</button>
         </form>
+        </Can>
+        <Can need="editor">
         <div className="flex flex-wrap gap-2">
           {item.status !== 'waiting' ? <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => run(() => a.status('waiting'))}>Mark waiting</button> : null}
           {item.status !== 'done' ? <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => run(() => a.status('done'))}>Mark done</button> : <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => run(() => a.status('open'))}>Reopen</button>}
           {item.kind === 'comment' ? <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => run(() => a.hide(!item.platformHidden, true))}>{item.platformHidden ? `Show on ${item.platform}` : `Hide on ${item.platform}`}</button> : null}
           {!item.escalatedAt ? <button type="button" className="btn btn-secondary" onClick={() => setAsking((v) => !v)} aria-expanded={asking}>Hand to human</button> : null}
         </div>
+        </Can>
         {asking ? (
           <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run(() => a.escalate(reason.trim()).then(() => { setAsking(false); setReason(''); })); }}>
             <label className="field min-w-[16rem] flex-1"><span className="label">Why does a person need to handle this?</span><input className="input" required minLength={3} value={reason} onChange={(e) => setReason(e.target.value)} /></label>
@@ -89,10 +94,12 @@ function ReplyBox({ brandId, d, tz }: { brandId: string; d: Detail; tz: string }
         {r ? <Chip tone={r.state === 'sent' ? 'good' : r.state === 'failed' || r.state === 'unknown' ? 'danger' : 'warn'}>{REPLY_STATE[r.state]}</Chip> : null}
       </div>
       {!r ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act.mutate(() => a.draft())}>{busy ? 'Drafting…' : 'Draft a reply'}</button>
-          <span className="text-sm text-muted">One paid model call. It may use only your approved facts.</span>
-        </div>
+        <Can need="editor">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act.mutate(() => a.draft())}>{busy ? 'Drafting…' : 'Draft a reply'}</button>
+            <span className="text-sm text-muted">One paid model call. It may use only your approved facts.</span>
+          </div>
+        </Can>
       ) : (
         <>
           <label className="field"><span className="label">Reply text</span>
@@ -108,22 +115,24 @@ function ReplyBox({ brandId, d, tz }: { brandId: string; d: Detail; tz: string }
           {r.state === 'unknown' ? (
             <div role="alert" className="grid gap-2 text-sm">
               <p><strong>It is not known whether this was posted.</strong> {r.error} It will not be sent again until you say.</p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act.mutate(() => a.resolve(true))}>It was posted</button>
-                <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act.mutate(() => a.resolve(false))}>It was not posted</button>
-              </div>
+              <Can need="approver">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act.mutate(() => a.resolve(true))}>It was posted</button>
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act.mutate(() => a.resolve(false))}>It was not posted</button>
+                </div>
+              </Can>
             </div>
           ) : null}
           {r.state === 'failed' ? <p role="alert" className="text-sm text-danger">Not sent: {r.error}{r.retryable ? ' You can try again.' : ' Edit the reply to approve it again.'}</p> : null}
           {r.state === 'sent' && r.sentAt ? <p className="text-sm text-success">Sent <Time iso={r.sentAt} tz={tz} />.</p> : null}
           {!locked ? (
             <div className="flex flex-wrap gap-2">
-              {dirty ? <button type="button" className="btn btn-primary" disabled={busy || !text.trim()} onClick={() => act.mutate(() => a.edit(text))}>Save edit</button> : null}
+              {dirty ? <Can need="editor"><button type="button" className="btn btn-primary" disabled={busy || !text.trim()} onClick={() => act.mutate(() => a.edit(text))}>Save edit</button></Can> : null}
               {!dirty && r.state === 'draft' ? (
-                <button type="button" className="btn btn-primary" disabled={busy || r.flags.length > 0} onClick={() => act.mutate(async () => { await a.approve({ revision: r.revision, payloadHash: r.payloadHash }); await a.send(); })}>Approve and send</button>
+                <Can need="approver"><button type="button" className="btn btn-primary" disabled={busy || r.flags.length > 0} onClick={() => act.mutate(async () => { await a.approve({ revision: r.revision, payloadHash: r.payloadHash }); await a.send(); })}>Approve and send</button></Can>
               ) : null}
-              {!dirty && (r.state === 'approved' || (r.state === 'failed' && r.retryable)) ? <button type="button" className="btn btn-primary" disabled={busy} onClick={() => act.mutate(() => a.send())}>Send</button> : null}
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act.mutate(() => a.draft())}>Draft again</button>
+              {!dirty && (r.state === 'approved' || (r.state === 'failed' && r.retryable)) ? <Can need="approver"><button type="button" className="btn btn-primary" disabled={busy} onClick={() => act.mutate(() => a.send())}>Send</button></Can> : null}
+              <Can need="editor"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act.mutate(() => a.draft())}>Draft again</button></Can>
             </div>
           ) : null}
         </>

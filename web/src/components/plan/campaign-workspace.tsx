@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { MoneyText, MutationError, StateBlock, StatusBadge } from '@/components/app';
+import { Can, MoneyText, MutationError, StateBlock, StatusBadge } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { formatYmd } from '@/lib/time';
@@ -24,7 +24,7 @@ export function Banners({ brandId, id, w }: { brandId: string; id: string; w: Wo
             Campaign paused{w.pause.pausedBy ? ` by ${w.pause.pausedBy}` : ''}{w.pause.pausedAt ? ` at ${new Date(w.pause.pausedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}.
             Brief drafts are refused and week drafts leave it out until you resume. To stop what is already scheduled, use Pause all in Publish.
           </span>
-          <button type="button" className="btn btn-primary" disabled={resume.isPending} onClick={() => resume.mutate()}>{resume.isPending ? 'Resuming…' : 'Resume'}</button>
+          <Can need="editor"><button type="button" className="btn btn-primary" disabled={resume.isPending} onClick={() => resume.mutate()}>{resume.isPending ? 'Resuming…' : 'Resume'}</button></Can>
           <MutationError error={resume.error} />
         </div>
       ) : null}
@@ -88,7 +88,7 @@ export function CostPanel({ brandId, id, w }: { brandId: string; id: string; w: 
             <button type="button" className="btn btn-quiet" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </form>
-      ) : <button type="button" className="btn btn-secondary justify-self-start" onClick={() => { setCap(c.cap ?? ''); setEditing(true); }}>Change the cap</button>}
+      ) : <Can need="editor"><button type="button" className="btn btn-secondary justify-self-start" onClick={() => { setCap(c.cap ?? ''); setEditing(true); }}>Change the cap</button></Can>}
     </section>
   );
 }
@@ -137,7 +137,7 @@ export function KpiPanel({ brandId, id, w }: { brandId: string; id: string; w: W
         <>
           <dl className="grid gap-2">{row('Primary KPI', w.kpi.name)}{row('Target', w.kpi.target)}{row('Baseline', w.kpi.baseline)}</dl>
           {w.kpi.fromStrategy ? <p className="text-xs text-muted">Taken from the strategy&apos;s primary KPI. Edit it here to set one for this campaign alone.</p> : null}
-          <button type="button" className="btn btn-secondary justify-self-start" onClick={() => { setV({ name: w.kpi.name ?? '', target: w.kpi.target ?? '', baseline: w.kpi.baseline ?? '' }); setEditing(true); }}>Edit the KPI</button>
+          <Can need="editor"><button type="button" className="btn btn-secondary justify-self-start" onClick={() => { setV({ name: w.kpi.name ?? '', target: w.kpi.target ?? '', baseline: w.kpi.baseline ?? '' }); setEditing(true); }}>Edit the KPI</button></Can>
         </>
       )}
     </section>

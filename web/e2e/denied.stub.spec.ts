@@ -72,6 +72,35 @@ test.describe('a Viewer', () => {
     await expect(page.getByRole('link', { name: 'People & roles' })).toHaveCount(0);
   });
 
+  test('sees no write buttons on Plan, Brand, Research and Inbox', async ({ page }) => {
+    await page.unroute('**/api/**');
+    const inboxItem = { id: 'i1', channelId: 'ch1', platform: 'facebook', kind: 'comment', postUrl: null, authorName: 'Anita T.', body: 'Do you deliver to Pokhara?', receivedAt: NOW, category: 'question', urgency: 'normal', sentiment: 'neutral', humanOnly: null, status: 'open', assignee: null, hidden: false, platformHidden: false, escalatedAt: null, escalationReason: null, slaDueAt: NOW, slaBreached: false, replyState: null };
+    await page.route('**/api/**', (route) => {
+      const path = new URL(route.request().url()).pathname.replace(`/api/brands/${B}`, '') || '/';
+      if (path === '/api/brands') return route.fulfill(json([brand]));
+      if (path === '/') return route.fulfill(json(brand));
+      if (path === '/plan/campaigns' || path === '/research/briefs' || path === '/knowledge/products') return route.fulfill(json([]));
+      if (path === '/costs') return route.fulfill(json({ month: '2026-11', total: money('0'), cap: money('1000'), remaining: money('1000'), runs: [] }));
+      if (path === '/inbox') return route.fulfill(json({ items: [inboxItem], counts: { open: 1, waiting: 0, done: 0, humanOnly: 0, breached: 0, hidden: 0, unclassified: 0 }, capabilities: [], source: 'meta', timezone: 'Asia/Kathmandu' }));
+      if (path === '/inbox/items/i1') return route.fulfill(json({ item: inboxItem, reply: null, humanOnlyNote: null, canReply: true, cannotReplyBecause: null }));
+      return route.fulfill(json({ error: { code: 'not_found', message: path } }, 404));
+    });
+    const screens: [string, RegExp][] = [
+      ['plan/campaigns', /Create campaign|Start a campaign|Add campaign/i],
+      ['brand/products', /Add product|Set price/i],
+      ['research/briefs', /New research brief/],
+      ['inbox', /Sync and classify/],
+    ];
+    for (const [path, write] of screens) {
+      await page.goto(`/app/b/${B}/${path}`);
+      await expect(page.getByTestId('needs-role').first()).toContainText('Changing it needs');
+      await expect(page.getByRole('button', { name: write })).toHaveCount(0);
+    }
+    await page.goto(`/app/b/${B}/inbox`);
+    await page.getByRole('button', { name: /Anita T\./ }).first().click();
+    await expect(page.getByRole('button', { name: /Draft a reply|Approve and send|Mark done|Hand to human/ })).toHaveCount(0);
+  });
+
   test('is shown the denied state, with the role it needs, when the API answers 403', async ({ page }) => {
     await page.route(`**/api/brands/${B}/studio/overview`, (r) => r.fulfill(json({ error: { code: 'forbidden', message: 'Your role (viewer) cannot do this. It needs editor.', need: 'editor', role: 'viewer' } }, 403)));
     await page.goto(`/app/b/${B}/studio`);

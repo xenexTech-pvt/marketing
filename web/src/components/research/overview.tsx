@@ -3,7 +3,7 @@
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, PageHeader, ReadOnlyNote, StateBlock, Time, useBrandId } from '@/components/app';
 import { TYPE_LABEL, useChangedToday, useCompetitors, useObservations, useRuns, useTags, useTargets } from './lib';
 import { ObservationCard } from './observation-card';
 import { RunPanel } from './run-panel';
@@ -15,6 +15,7 @@ export function Overview() {
   return (
     <>
       <PageHeader title="Research" description="What your competitors changed on their pages, with the words before and after." />
+      <ReadOnlyNote need="editor" />
       <Async q={competitors} what="competitors">
         {(list) =>
           list.length === 0 ? (

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
-import { Async, LiveStatus, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, PageHeader, ReadOnlyNote, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { ManualForm } from './manual-form';
@@ -24,10 +24,11 @@ export function ResultsView() {
         actions={
           <>
             <PeriodSelect days={days} onChange={setDays} />
-            <button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? 'Fetching…' : 'Fetch numbers now'}</button>
+            <Can need="editor"><button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? 'Fetching…' : 'Fetch numbers now'}</button></Can>
           </>
         }
       />
+      <ReadOnlyNote need="editor" />
       <LiveStatus message={sync.isSuccess ? `Fetched ${sync.data.fetched} post${sync.data.fetched === 1 ? '' : 's'}` : ''} />
       <Async q={q} what="results" rows={5}>
         {(o) =>
@@ -158,7 +159,7 @@ function PostTable({ posts, brandId }: { posts: Post[]; brandId: string }) {
                     {p.source === 'meta' ? 'Fetched' : p.source === 'manual' ? `Typed: ${p.note}` : p.manual ? 'Posted by hand: type the numbers' : 'No numbers yet'}
                     {p.measuredAt ? <> · <Time iso={p.measuredAt} /></> : null}
                   </td>
-                  <td className="p-2"><button type="button" className="btn btn-quiet" aria-expanded={open === p.jobId} onClick={() => setOpen(open === p.jobId ? null : p.jobId)}>{p.metrics ? 'Edit numbers' : 'Enter numbers'}</button></td>
+                  <td className="p-2"><Can need="editor"><button type="button" className="btn btn-quiet" aria-expanded={open === p.jobId} onClick={() => setOpen(open === p.jobId ? null : p.jobId)}>{p.metrics ? 'Edit numbers' : 'Enter numbers'}</button></Can></td>
                 </tr>
                 {open === p.jobId ? (
                   <tr><td colSpan={METRICS.length + 3} className="p-2"><ManualForm brandId={brandId} post={p} onDone={() => setOpen(null)} /></td></tr>

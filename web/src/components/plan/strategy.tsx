@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, MutationError, PageHeader, ReadOnlyNote, StateBlock, StatusBadge, useBrandId, WriteScope } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { nprText } from '@/lib/money';
 import { useAct, useStrategy, type Kpi, type Strategy, type StrategyInput } from './lib';
@@ -39,6 +39,7 @@ export function StrategyView() {
   return (
     <>
       <PageHeader title="Strategy" description="Business goal to KPI tree to positioning, offer and budget. Campaign briefs start from an approved plan." />
+      <ReadOnlyNote need="owner" />
       <Async q={q} what="strategy">{({ strategy }) => <Inner key={strategy?.id ?? 'none'} brandId={brandId} s={strategy} />}</Async>
     </>
   );
@@ -48,7 +49,7 @@ function Inner({ brandId, s }: { brandId: string; s: Strategy | null }) {
   const [started, setStarted] = useState(false);
   if (!s && !started)
     return (
-      <StateBlock state="empty" title="No objectives set" action={<button type="button" className="btn btn-primary" onClick={() => setStarted(true)}>Set the first objective</button>}>
+      <StateBlock state="empty" title="No objectives set" action={<Can need="owner"><button type="button" className="btn btn-primary" onClick={() => setStarted(true)}>Set the first objective</button></Can>}>
         Start with one business goal and its measurable target. Nothing here is sample data.
       </StateBlock>
     );
@@ -86,7 +87,7 @@ function Editor({ brandId, s }: { brandId: string; s: Strategy | null }) {
         </div>
       ) : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <form id="strategy-form" aria-label="Strategy" className="grid gap-6" onSubmit={(e) => { e.preventDefault(); doSave(); }}>
+        <WriteScope need="owner" quiet><form id="strategy-form" aria-label="Strategy" className="grid gap-6" onSubmit={(e) => { e.preventDefault(); doSave(); }}>
           <section aria-labelledby="kpi-h" className="panel grid gap-4 p-5">
             <h2 id="kpi-h" className="text-lg font-semibold">Objective and KPI tree</h2>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -126,15 +127,15 @@ function Editor({ brandId, s }: { brandId: string; s: Strategy | null }) {
                       <div className="field"><label htmlFor={`k-note-${k.id}`} className="label">Note<span className="sr-only"> on row {n + 1}</span></label>
                         <input id={`k-note-${k.id}`} className="input" maxLength={300} value={k.note} onChange={(e) => setKpi(k.id, { note: e.target.value })} /></div>
                     </div>
-                    <button type="button" className="btn btn-quiet justify-self-start" onClick={() => removeKpi(k.id)}>Remove<span className="sr-only"> row {n + 1}{k.name ? `, ${k.name}` : ''}</span></button>
+                    <Can need="owner"><button type="button" className="btn btn-quiet justify-self-start" onClick={() => removeKpi(k.id)}>Remove<span className="sr-only"> row {n + 1}{k.name ? `, ${k.name}` : ''}</span></button></Can>
                   </li>
                 ))}
               </ol>
             )}
-            <button type="button" className="btn btn-secondary justify-self-start" disabled={f.kpis.length >= 40}
+            <Can need="owner"><button type="button" className="btn btn-secondary justify-self-start" disabled={f.kpis.length >= 40}
               onClick={() => set('kpis', [...f.kpis, { id: newId(), parentId: f.kpis.find((k) => k.role === 'goal')?.id ?? null, name: '', target: '', baseline: null, note: '', role: f.kpis.length ? 'kpi' : 'goal' }])}>
               Add a row
-            </button>
+            </button></Can>
           </section>
 
           <section aria-labelledby="pos-h" className="panel grid gap-4 p-5">
@@ -173,11 +174,11 @@ function Editor({ brandId, s }: { brandId: string; s: Strategy | null }) {
           </section>
           <MutationError error={save.error} />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" className="btn btn-primary" disabled={save.isPending || !dirty || !!bad || over || noTotal}>{save.isPending ? 'Saving…' : 'Save strategy'}</button>
+            <Can need="owner"><button type="submit" className="btn btn-primary" disabled={save.isPending || !dirty || !!bad || over || noTotal}>{save.isPending ? 'Saving…' : 'Save strategy'}</button></Can>
             {dirty ? <span className="text-sm text-muted">Unsaved changes</span> : null}
           </div>
           <LiveStatus message={save.isSuccess && !dirty ? 'Strategy saved.' : ''} />
-        </form>
+        </form></WriteScope>
 
         <aside aria-label="Approval" className="panel grid content-start gap-3 p-5">
           <h2 className="text-lg font-semibold">Approval</h2>
@@ -190,7 +191,7 @@ function Editor({ brandId, s }: { brandId: string; s: Strategy | null }) {
           </p>
           {s && s.status === 'draft' ? (
             <>
-              <button type="button" className="btn btn-primary" disabled={dirty || approve.isPending} onClick={() => approve.mutate(s.version)}>{approve.isPending ? 'Approving…' : 'Approve strategy'}</button>
+              <Can need="owner"><button type="button" className="btn btn-primary" disabled={dirty || approve.isPending} onClick={() => approve.mutate(s.version)}>{approve.isPending ? 'Approving…' : 'Approve strategy'}</button></Can>
               {dirty ? <p className="text-sm text-muted">Save your changes first, then approve.</p> : null}
             </>
           ) : null}

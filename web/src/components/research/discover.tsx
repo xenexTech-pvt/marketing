@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Async, CostConfirm, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, useBrandId } from '@/components/app';
+import { Async, CostConfirm, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, useBrandId, Can, ReadOnlyNote, useCan } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { DiscoverTable } from './discover-table';
 import { discoveryKey, fetchDiscovery, useAct, useCosts, useDiscoveries, type DiscoveryRun } from './lib';
@@ -43,6 +43,7 @@ export function Discover() {
   return (
     <>
       <PageHeader title="Find competitors" description="Search the web and the map for businesses like yours, compare them side by side, and choose which to watch." />
+      <ReadOnlyNote need="editor" />
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8">
         <section aria-labelledby="kw-h" className="grid gap-3">
           <h2 id="kw-h" className="text-xl font-semibold">Keywords</h2>
@@ -50,13 +51,13 @@ export function Discover() {
             {keywords.map((k) => (
               <li key={k} className="inline-flex max-w-full items-center gap-1 rounded-full border border-line-strong bg-panel py-1 pr-1 pl-3 text-sm">
                 <span className="min-w-0 break-words">{k}</span>
-                <button type="button" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-[color-mix(in_oklab,var(--theme-ink)_8%,transparent)]" aria-label={`Remove ${k}`} onClick={() => setKeywords((c) => c.filter((x) => x !== k))}>
+                <Can need="editor"><button type="button" className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-[color-mix(in_oklab,var(--theme-ink)_8%,transparent)]" aria-label={`Remove ${k}`} onClick={() => setKeywords((c) => c.filter((x) => x !== k))}>
                   <X className="size-3.5" aria-hidden />
-                </button>
+                </button></Can>
               </li>
             ))}
           </ul>
-          <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
+          <Can need="editor"><form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); add(); }}>
             <div className="field min-w-0 flex-1 basis-60">
               <label htmlFor="kw-add" className="label">Add a keyword</label>
               <input id="kw-add" className="input" value={draft} aria-describedby="kw-help" aria-invalid={!!problem} onChange={(e) => { setDraft(e.target.value); setProblem(''); }} />
@@ -65,14 +66,14 @@ export function Discover() {
             <button type="button" className="btn btn-secondary" disabled={suggest.isPending} onClick={() => suggest.mutate(undefined, { onSuccess: merge })}>
               {suggest.isPending ? 'Thinking…' : 'Suggest keywords'}
             </button>
-          </form>
+          </form></Can>
           <p id="kw-help" className="text-sm text-muted">A keyword without a place in it finds online and aspirational competitors. Up to {MAX_KEYWORDS} keywords.</p>
           {problem ? <p className="text-sm text-danger" role="alert">{problem}</p> : null}
           <MutationError error={suggest.error ?? start.error} />
           <div>
-            <button type="button" className="btn btn-primary" disabled={!keywords.length || active || start.isPending} onClick={() => start.mutate()}>
+            <Can need="editor"><button type="button" className="btn btn-primary" disabled={!keywords.length || active || start.isPending} onClick={() => start.mutate()}>
               {start.isPending ? 'Starting…' : 'Search'}
-            </button>
+            </button></Can>
           </div>
         </section>
         <Async q={runs} what="searches">
@@ -89,6 +90,7 @@ export function Discover() {
 }
 
 function RunSection({ brandId, latest }: { brandId: string; latest: DiscoveryRun }) {
+  const canEdit = useCan('editor');
   const client = useQueryClient();
   const costs = useCosts(brandId);
   const key = discoveryKey(brandId, latest.id);
@@ -107,14 +109,14 @@ function RunSection({ brandId, latest }: { brandId: string; latest: DiscoveryRun
   const n = r.counts;
   return (
     <section aria-label="Search run" className="grid gap-3">
-      <RunProgress queryKey={key} fetchRun={() => fetchDiscovery(brandId, latest.id)} onCancel={cancel} onRetry={retry} label="Search" />
+      <RunProgress queryKey={key} fetchRun={() => fetchDiscovery(brandId, latest.id)} onCancel={canEdit ? cancel : undefined} onRetry={canEdit ? retry : undefined} label="Search" />
       <MutationError error={confirm.error} />
       {state === 'awaiting_approval' && r.estimate ? (
         <Async q={costs} what="budget">
           {(c) => (
-            <CostConfirm estimate={r.estimate!} remaining={c.remaining} onConfirm={() => confirm.mutate()} onCancel={() => cancel().then(() => client.invalidateQueries({ queryKey: ['research', brandId] }))} pending={confirm.isPending}>
+            <Can need="owner"><CostConfirm estimate={r.estimate!} remaining={c.remaining} onConfirm={() => confirm.mutate()} onCancel={() => cancel().then(() => client.invalidateQueries({ queryKey: ['research', brandId] }))} pending={confirm.isPending}>
               Searching the web and the map for {plural(r.keywords.length, 'keyword', 'keywords')}, then reading what turns up.
-            </CostConfirm>
+            </CostConfirm></Can>
           )}
         </Async>
       ) : null}

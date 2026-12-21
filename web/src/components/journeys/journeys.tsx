@@ -63,7 +63,7 @@ const Row = ({ j, on, pick }: { j: Journey; on: boolean; pick: () => void }) => 
 
 function NewJourney({ brandId, onDone }: { brandId: string; onDone: (id?: string) => void }) {
   const [name, setName] = useState('Welcome journey: new lead');
-  const [stage, setStage] = useState('New');
+  const [stage, setStage] = useState('new');
   const create = useAct(brandId, () => actions(brandId).create({ name, trigger: { type: 'stage', stage }, from: 'lead-welcome' }));
   return (
     <form className="panel mb-6 grid gap-3 p-4" onSubmit={(e) => { e.preventDefault(); create.mutate(undefined, { onSuccess: (j) => onDone(j.id) }); }}>

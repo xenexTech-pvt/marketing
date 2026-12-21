@@ -10,7 +10,7 @@ export const contactStages = ['new', 'contacted', 'engaged', 'qualified', 'oppor
 export const contactSources = ['inbox', 'form', 'manual', 'import'] as const;
 export const consentChannels = ['email', 'whatsapp', 'sms', 'phone'] as const;
 export const consentStatuses = ['granted', 'withdrawn'] as const;
-export const consentMethods = ['form', 'whatsapp_click', 'inbox_message', 'verbal', 'written', 'import', 'other'] as const;
+export const consentMethods = ['form', 'whatsapp_click', 'inbox_message', 'verbal', 'written', 'import', 'unsubscribe_link', 'other'] as const;
 export const activityKinds = ['created', 'stage', 'assigned', 'note', 'consent', 'converted', 'imported'] as const;
 
 export type ScoreReason = { label: string; points: number };

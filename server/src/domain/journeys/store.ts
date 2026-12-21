@@ -247,8 +247,7 @@ export async function sendCheck(tx: Tx, brandId: string, id: string): Promise<z.
     if (!t) blockers.push('A step names an email that no longer exists');
     else if (!(await validTemplateApproval(tx, brandId, targetOf(t)))) blockers.push(`The email "${t.name}" is not approved at its current version`);
   }
-  if (contacts.id === 'none') blockers.push('No contacts source is connected: there is no consent record to check');
-  else if (sendingTo === 0) blockers.push('No contact in the audience has consent evidence');
+  if (sendingTo === 0) blockers.push('No contact in the audience has consent evidence');
   return {
     audience: ids.length, noConsent, suppressed, sendingTo,
     quietHours: j.quietStart === null || j.quietEnd === null ? 'None' : `No email from ${hh(j.quietStart)} to ${hh(j.quietEnd)}`,

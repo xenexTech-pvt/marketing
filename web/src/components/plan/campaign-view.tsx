@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Async, BackLink, CostConfirm, LiveStatus, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, BackLink, Can, CostConfirm, LiveStatus, MoneyText, MutationError, PageHeader, ReadOnlyNote, RunProgress, StateBlock, StatusBadge, useBrandId, useCan } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { factText, fetchRun, runKey, SECTIONS, useAct, useBrief, useWorkspace, type Body, type FactRef } from './lib';
 import { Banners, CostPanel, KpiPanel, RisksPanel, TAB_LABEL, TABS, TabBody, TaskGraph, type Tab } from './campaign-workspace';
@@ -33,6 +33,7 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
   const [est, setEst] = useState<Schemas['PlanEstimate'] | null>(null);
   const [tab, setTab] = useState<Tab>('brief');
   const ws = useWorkspace(brandId, id);
+  const canEdit = useCan('editor');
   const pause = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/plan/campaigns/{id}/pause', { params: { path: { brandId, id } } })));
   const path = { params: { path: { brandId, id } } };
   const estimate = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/plan/campaigns/{id}/brief/estimate', path)));
@@ -52,14 +53,15 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
   return (
     <>
       <BackLink href={`/app/b/${brandId}/plan/campaigns`}>Back to Campaigns</BackLink>
+      <ReadOnlyNote need="editor" />
       <PageHeader
         title={c.name}
         description={`${label(c.objective)}${c.startsOn ? ` · ${formatYmd(c.startsOn)}${c.endsOn ? ` to ${formatYmd(c.endsOn)}` : ''}` : ''}${c.budgetNpr ? ` · budget ${nprText(c.budgetNpr)}` : ''}`}
         actions={
           <>
-            {c.status === 'active' ? <button type="button" className="btn btn-secondary" disabled={pause.isPending} onClick={() => pause.mutate()}>{pause.isPending ? 'Pausing…' : 'Pause campaign'}</button> : null}
+            {c.status === 'active' ? <Can need="editor"><button type="button" className="btn btn-secondary" disabled={pause.isPending} onClick={() => pause.mutate()}>{pause.isPending ? 'Pausing…' : 'Pause campaign'}</button></Can> : null}
             <label className="sr-only" htmlFor="c-status">Campaign status</label>
-            <select id="c-status" className="input !h-9 !w-auto" value={c.status} onChange={(e) => setStatus.mutate(e.target.value as Schemas['PlanCampaignStatus'])}>
+            <select id="c-status" className="input !h-9 !w-auto" disabled={!canEdit} value={c.status} onChange={(e) => setStatus.mutate(e.target.value as Schemas['PlanCampaignStatus'])}>
               {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
             </select>
           </>
@@ -96,9 +98,11 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
           </CostConfirm>
         ) : (
           <div>
-            <button type="button" className={`btn ${shown ? 'btn-secondary' : 'btn-primary'}`} disabled={live(state) || estimate.isPending} onClick={() => estimate.mutate(undefined, { onSuccess: setEst })}>
-              {estimate.isPending ? 'Estimating…' : shown ? 'Draft the brief again' : 'Draft the brief'}
-            </button>
+            <Can need="editor">
+              <button type="button" className={`btn ${shown ? 'btn-secondary' : 'btn-primary'}`} disabled={live(state) || estimate.isPending} onClick={() => estimate.mutate(undefined, { onSuccess: setEst })}>
+                {estimate.isPending ? 'Estimating…' : shown ? 'Draft the brief again' : 'Draft the brief'}
+              </button>
+            </Can>
           </div>
         )}
         <MutationError error={estimate.error ?? generate.error} />
@@ -126,9 +130,9 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
                 <StatusBadge status={shown.status} />
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" className="btn btn-secondary" onClick={() => (shown.status === 'approved' ? setWarn(true) : setEditing(true))}>Edit the brief</button>
+                <Can need="editor"><button type="button" className="btn btn-secondary" onClick={() => (shown.status === 'approved' ? setWarn(true) : setEditing(true))}>Edit the brief</button></Can>
                 {shown.status === 'draft' ? (
-                  <button type="button" className="btn btn-primary" disabled={approve.isPending} onClick={() => approve.mutate(shown.version)}>{approve.isPending ? 'Approving…' : 'Approve this brief'}</button>
+                  <Can need="approver"><button type="button" className="btn btn-primary" disabled={approve.isPending} onClick={() => approve.mutate(shown.version)}>{approve.isPending ? 'Approving…' : 'Approve this brief'}</button></Can>
                 ) : null}
               </div>
             </div>

@@ -2,7 +2,7 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { Async, CostConfirm, MoneyText, MutationError, RunProgress, StateBlock } from '@/components/app';
+import { Async, Can, CostConfirm, MoneyText, MutationError, RunProgress, StateBlock, useCan } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { fetchRun, runKey, useAct, useCosts, useRuns, type Run } from './lib';
 import { sumMoney } from '@/lib/money';
@@ -21,6 +21,7 @@ export function RunPanel({ brandId, hasTargets }: { brandId: string; hasTargets:
 
 function Inner({ brandId, latest, everCompleted, hasTargets, runIds }: { brandId: string; latest?: Run; everCompleted: boolean; hasTargets: boolean; runIds: string[] }) {
   const client = useQueryClient();
+  const canEdit = useCan('editor');
   const costs = useCosts(brandId);
   const key = runKey(brandId, latest?.id ?? '');
   const run = useQuery({ queryKey: key, queryFn: () => fetchRun(brandId, latest!.id), enabled: !!latest, initialData: latest });
@@ -43,9 +44,9 @@ function Inner({ brandId, latest, everCompleted, hasTargets, runIds }: { brandId
     <section aria-label="Run" className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">{everCompleted ? 'Run' : 'First run'}</h2>
-        <button type="button" className="btn btn-primary" onClick={() => start.mutate()} disabled={active || start.isPending || !hasTargets}>
+        <Can need="editor"><button type="button" className="btn btn-primary" onClick={() => start.mutate()} disabled={active || start.isPending || !hasTargets}>
           {start.isPending ? 'Starting…' : everCompleted ? 'Run now' : 'Start the baseline'}
-        </button>
+        </button></Can>
       </div>
       <MutationError error={start.error ?? confirm.error} />
       {!hasTargets && !latest ? (
@@ -55,13 +56,13 @@ function Inner({ brandId, latest, everCompleted, hasTargets, runIds }: { brandId
         hasTargets ? <StateBlock state="empty" size="inline" title="No run yet">The baseline reads every watched page once, so later runs can tell what changed.</StateBlock> : null
       ) : (
         <>
-          <RunProgress queryKey={key} fetchRun={() => fetchRun(brandId, latest.id)} onCancel={cancel} onRetry={retry} label={label} />
+          <RunProgress queryKey={key} fetchRun={() => fetchRun(brandId, latest.id)} onCancel={canEdit ? cancel : undefined} onRetry={canEdit ? retry : undefined} label={label} />
           {r && state === 'awaiting_approval' && r.estimate ? (
             <Async q={costs} what="budget">
               {(c) => (
-                <CostConfirm estimate={r.estimate!} remaining={c.remaining} onConfirm={() => confirm.mutate()} onCancel={() => cancel().then(() => client.invalidateQueries({ queryKey: ['research', brandId] }))} pending={confirm.isPending}>
+                <Can need="owner"><CostConfirm estimate={r.estimate!} remaining={c.remaining} onConfirm={() => confirm.mutate()} onCancel={() => cancel().then(() => client.invalidateQueries({ queryKey: ['research', brandId] }))} pending={confirm.isPending}>
                   {r.counts.pages ? `Reading ${r.counts.pages} watched page${r.counts.pages === 1 ? '' : 's'}.` : 'Reading the watched pages.'}
-                </CostConfirm>
+                </CostConfirm></Can>
               )}
             </Async>
           ) : null}

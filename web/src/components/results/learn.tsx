@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, MutationError, PageHeader, ReadOnlyNote, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { count, metricName, useAct, useLearnings, type Learning } from './lib';
 
@@ -14,8 +14,9 @@ export function LearnView() {
       <PageHeader
         title="Learn"
         description="What the numbers of recent posts suggest for the next ones. Each learning cites the posts and numbers it rests on. Only the ones you accept are used for planning."
-        actions={<button type="button" className="btn btn-primary" disabled={learn.isPending} onClick={() => learn.mutate()}>{learn.isPending ? 'Reading the results…' : 'Find learnings'}</button>}
+        actions={<Can need="editor"><button type="button" className="btn btn-primary" disabled={learn.isPending} onClick={() => learn.mutate()}>{learn.isPending ? 'Reading the results…' : 'Find learnings'}</button></Can>}
       />
+      <ReadOnlyNote need="editor" />
       <MutationError error={learn.error} />
       <LiveStatus message={learn.isSuccess ? (learn.data.created.length ? `${learn.data.created.length} learnings proposed` : 'Nothing new to learn') : ''} />
       {learn.isSuccess && learn.data.created.length === 0 ? (
@@ -55,10 +56,10 @@ function Card({ l, brandId }: { l: Learning; brandId: string }) {
         </ul>
       </details>
       <MutationError error={decide.error} />
-      <div className="flex gap-2">
+      <Can need="editor"><div className="flex gap-2">
         {l.status !== 'accepted' ? <button type="button" className="btn btn-primary" disabled={decide.isPending} onClick={() => decide.mutate('accepted')}>Accept</button> : null}
         {l.status !== 'rejected' ? <button type="button" className="btn btn-secondary" disabled={decide.isPending} onClick={() => decide.mutate('rejected')}>{l.status === 'accepted' ? 'Stop using' : 'Reject'}</button> : null}
-      </div>
+      </div></Can>
     </li>
   );
 }

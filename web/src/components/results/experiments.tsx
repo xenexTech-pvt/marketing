@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Async, Can, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, Can, ReadOnlyNote, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { count, percent, useAct, useExperiments, useVariantChoices, type Experiment } from './lib';
 
@@ -18,6 +18,7 @@ export function ExperimentsView() {
   const q = useExperiments(brandId);
   return (
     <>
+      <ReadOnlyNote need="editor" />
       <PageHeader
         title="Experiments"
         description="An A/B record: a hypothesis, two drafts as variants and one metric. The result is worked out from the numbers on Results, with a plain note on how sure it is."

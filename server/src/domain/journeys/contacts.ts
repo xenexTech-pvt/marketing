@@ -1,5 +1,6 @@
-// What Journeys needs to know about people, and nothing more. The CRM module is built on another branch: it implements this
-// interface at merge (docs/status.md). Until then a server without a contacts source has no audience, so nothing starts and nothing sends.
+// What Journeys needs to know about people, and nothing more. The CRM module implements this interface (`crmContacts`, read through
+// crm/index.ts); tests swap in `FakeContacts` through `testContacts`.
+import { crmContacts } from '../crm/index.ts';
 import type { JourneyAudience, JourneyTrigger } from '../../db/schema/journeys.ts';
 
 export type ContactSnapshot = { id: string; email: string | null; name: string; stage: string | null; replied: boolean };
@@ -7,7 +8,7 @@ export type ContactSnapshot = { id: string; email: string | null; name: string; 
 export type Consent = { granted: boolean; evidence: string | null };
 
 export interface JourneyContacts {
-  readonly id: 'crm' | 'fake' | 'none';
+  readonly id: 'crm' | 'fake';
   /** The contact as it is now, or null when it no longer exists. */
   snapshot(brandId: string, contactId: string): Promise<ContactSnapshot | null>;
   /** The contact's consent record for marketing email. No record is `granted: false`. */
@@ -18,15 +19,6 @@ export interface JourneyContacts {
   triggered(brandId: string, trigger: JourneyTrigger, since: Date): Promise<{ contactId: string; at: Date }[]>;
   /** The contact opted out through an unsubscribe link: withdraw the email consent in the record. */
   optOut(brandId: string, contactId: string): Promise<void>;
-}
-
-class NoContacts implements JourneyContacts {
-  readonly id = 'none' as const;
-  async snapshot() { return null; }
-  async consent(): Promise<Consent> { return { granted: false, evidence: null }; }
-  async audience() { return []; }
-  async triggered() { return []; }
-  async optOut() {}
 }
 
 type FakeContact = ContactSnapshot & { consent: Consent; events: { trigger: JourneyTrigger; at: Date }[] };
@@ -62,7 +54,6 @@ export class FakeContacts implements JourneyContacts {
   }
 }
 
-/** Tests set `current`; without it the source is the CRM's once it is wired, and for now none. */
+/** Tests set `current`; without it the source is the CRM's. */
 export const testContacts: { current?: JourneyContacts } = {};
-const none = new NoContacts();
-export const contactsSource = (): JourneyContacts => testContacts.current ?? none;
+export const contactsSource = (): JourneyContacts => testContacts.current ?? crmContacts;

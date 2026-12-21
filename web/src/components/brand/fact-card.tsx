@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, History, Pencil, TriangleAlert, X } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { MutationError, SourceQuote, StatusBadge, Time } from '@/components/app';
+import { Can, MutationError, useCan, SourceQuote, StatusBadge, Time } from '@/components/app';
 import { api, errorMessage, type Schemas, unwrap } from '@/lib/api/client';
 import { putFacts, refreshAll, Value, valueText, type Fact, type FieldDef } from './data';
 import { formatDateOnly } from '@/lib/time';
@@ -77,6 +77,7 @@ type Mode = 'view' | 'edit' | 'reject';
 export function FactCard({ brandId, fact, field, showSubject }: { brandId: string; fact: Fact; field: FieldDef | undefined; showSubject?: boolean }) {
   const id = useId();
   const actions = useFactActions(brandId);
+  const mayDecide = useCan('approver');
   const row = useRef<HTMLLIElement>(null);
   const [mode, setMode] = useState<Mode>('view');
   const [busy, setBusy] = useState(false);
@@ -117,9 +118,9 @@ export function FactCard({ brandId, fact, field, showSubject }: { brandId: strin
     const k = e.key.toLowerCase();
     if (k === 'j' || e.key === 'ArrowDown') all[at + 1]?.focus();
     else if (k === 'k' || e.key === 'ArrowUp') all[Math.max(0, at - 1)]?.focus();
-    else if (k === 'a' && canApprove && !busy) void run(() => actions.approve(fact.id));
-    else if (k === 'e' && fact.status !== 'conflicting') setMode('edit');
-    else if (k === 'r' && canReject && fact.status !== 'conflicting') setMode('reject');
+    else if (k === 'a' && mayDecide && canApprove && !busy) void run(() => actions.approve(fact.id));
+    else if (k === 'e' && mayDecide && fact.status !== 'conflicting') setMode('edit');
+    else if (k === 'r' && mayDecide && canReject && fact.status !== 'conflicting') setMode('reject');
     else return;
     e.preventDefault();
   }
@@ -210,17 +211,17 @@ export function FactCard({ brandId, fact, field, showSubject }: { brandId: strin
       {mode === 'view' && fact.status !== 'conflicting' ? (
         <div className="flex flex-wrap items-center gap-2">
           {canApprove ? (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => actions.approve(fact.id))} aria-label={`Approve ${name}`}>
+            <Can need="approver"><button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => actions.approve(fact.id))} aria-label={`Approve ${name}`}>
               <Check className="size-4" aria-hidden /> Approve
-            </button>
+            </button></Can>
           ) : null}
-          <button type="button" className="btn btn-secondary" onClick={() => setMode('edit')} aria-label={`Edit ${name}`}>
+          <Can need="approver"><button type="button" className="btn btn-secondary" onClick={() => setMode('edit')} aria-label={`Edit ${name}`}>
             <Pencil className="size-4" aria-hidden /> Edit
-          </button>
+          </button></Can>
           {canReject ? (
-            <button type="button" className="btn btn-quiet" onClick={() => setMode('reject')} aria-label={`Reject ${name}`}>
+            <Can need="approver"><button type="button" className="btn btn-quiet" onClick={() => setMode('reject')} aria-label={`Reject ${name}`}>
               <X className="size-4" aria-hidden /> Reject
-            </button>
+            </button></Can>
           ) : null}
           <button type="button" className="btn btn-quiet ml-auto" aria-expanded={history} aria-label={`History of ${name}`} onClick={() => setHistory(!history)}>
             <History className="size-4" aria-hidden /> History
@@ -269,9 +270,11 @@ export function ConflictGroup({ brandId, facts, field, onResolved }: { brandId: 
           <li key={f.id} className="grid content-start gap-3 rounded-md border border-line p-3">
             <Value value={f.value} unit={f.unit} lang={f.language} className="text-lg leading-snug font-medium" />
             {f.source && f.quote ? <SourceQuote quote={f.quote} source={f.source} page={f.page ?? undefined} /> : <p className="text-sm text-muted">No quote from a source.</p>}
+            <Can need="approver">
             <button type="button" className="btn btn-primary justify-self-start" disabled={busy} aria-label={`Keep ${valueText(f.value, f.unit)} for ${title}`} onClick={() => void resolve({ keepFactId: f.id })}>
               Keep this value
             </button>
+            </Can>
           </li>
         ))}
       </ul>
@@ -296,9 +299,9 @@ export function ConflictGroup({ brandId, facts, field, onResolved }: { brandId: 
           </div>
         </form>
       ) : (
-        <button type="button" className="btn btn-secondary justify-self-start" onClick={() => setTyping(true)} aria-label={`Type the right value for ${title}`}>
+        <Can need="approver"><button type="button" className="btn btn-secondary justify-self-start" onClick={() => setTyping(true)} aria-label={`Type the right value for ${title}`}>
           Neither: type the right value
-        </button>
+        </button></Can>
       )}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
     </li>

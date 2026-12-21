@@ -3,7 +3,7 @@
 import { Plus, TriangleAlert } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, StatusBadge, Time, useBrandId, WeekNav } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, StatusBadge, Time, useBrandId, WeekNav } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { DraftWeek } from './draft-week';
 import { ItemDialog } from './item-dialog';
@@ -78,9 +78,11 @@ function WeekView({ brandId, w, thisWeek }: { brandId: string; w: Week; thisWeek
             <p id="approve-reason" className={`max-w-[48ch] text-sm ${w.canApprove ? 'text-muted' : 'font-medium'}`}>
               {w.canApprove ? 'Nothing blocks approval.' : reason}
             </p>
-            <button type="button" className="btn btn-primary" disabled={!w.canApprove || approve.isPending} aria-describedby="approve-reason" onClick={() => approve.mutate(w.plan!.version)}>
-              {approve.isPending ? 'Approving…' : 'Approve week'}
-            </button>
+            <Can need="approver">
+              <button type="button" className="btn btn-primary" disabled={!w.canApprove || approve.isPending} aria-describedby="approve-reason" onClick={() => approve.mutate(w.plan!.version)}>
+                {approve.isPending ? 'Approving…' : 'Approve week'}
+              </button>
+            </Can>
           </div>
         )}
       </section>
@@ -100,7 +102,7 @@ function WeekView({ brandId, w, thisWeek }: { brandId: string; w: Week; thisWeek
         </section>
       ) : null}
 
-      <DraftWeek brandId={brandId} weekStart={w.weekStart} name={w.weekStart === thisWeek ? 'this week' : `the week of ${formatYmd(w.weekStart)}`} ready={w.ready} latestRun={w.latestRun} hasItems={w.items.length > 0} />
+      <Can need="editor"><DraftWeek brandId={brandId} weekStart={w.weekStart} name={w.weekStart === thisWeek ? 'this week' : `the week of ${formatYmd(w.weekStart)}`} ready={w.ready} latestRun={w.latestRun} hasItems={w.items.length > 0} /></Can>
 
       {w.items.length === 0 && (!w.ready.facts || !w.ready.channels) ? null : (
         <section aria-label="Days" className="@container">
@@ -126,9 +128,11 @@ function WeekView({ brandId, w, thisWeek }: { brandId: string; w: Week; thisWeek
                     ) : (
                       <p className="py-1 text-sm text-muted">Nothing planned</p>
                     )}
-                    <button type="button" className="btn btn-quiet justify-self-start" onClick={() => setEditing({ day })}>
-                      <Plus className="size-4" aria-hidden />Add<span className="sr-only"> an idea on {name}</span>
-                    </button>
+                    <Can need="editor">
+                      <button type="button" className="btn btn-quiet justify-self-start" onClick={() => setEditing({ day })}>
+                        <Plus className="size-4" aria-hidden />Add<span className="sr-only"> an idea on {name}</span>
+                      </button>
+                    </Can>
                   </div>
                 </li>
               );
@@ -194,9 +198,11 @@ function ItemCard({ item, day, blocks, flagged, campaign, facts, onEdit }: { ite
         <p className="text-xs break-words text-muted">Cites: {item.factIds.map((id) => { const f = facts.find((x) => x.id === id); return f ? factText(f) : 'a fact that is no longer approved'; }).join('; ')}</p>
       ) : null}
       {blocks ? <p className="flex items-center gap-1.5 text-xs font-semibold text-danger"><TriangleAlert className="size-3.5" aria-hidden />Blocks approval</p> : flagged ? <p className="text-xs font-medium text-muted">Flagged in the balance check</p> : null}
-      <button type="button" className="btn btn-secondary justify-self-start" onClick={onEdit}>
-        Edit<span className="sr-only"> the {label(item.channel)} idea on {day}</span>
-      </button>
+      <Can need="editor">
+        <button type="button" className="btn btn-secondary justify-self-start" onClick={onEdit}>
+          Edit<span className="sr-only"> the {label(item.channel)} idea on {day}</span>
+        </button>
+      </Can>
     </article>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Async, Can, LiveStatus, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, Can, ReadOnlyNote, LiveStatus, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { count, npr, useAct, useFunnel, type Funnel } from './lib';
 import { PeriodSelect } from './period';
@@ -15,6 +15,7 @@ export function FunnelView() {
   const q = useFunnel(brandId, days);
   return (
     <>
+      <ReadOnlyNote need="editor" />
       <PageHeader
         title="Funnel and revenue"
         description="From people reached to money. Reach and clicks come from post numbers; leads, customers, orders and revenue are only what someone typed in, each with where it came from. Nothing is estimated."

@@ -5,7 +5,7 @@ import { GitCompareArrows, Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useId, useMemo, useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, useBrand, useBrandId } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, useCan, StateBlock, useBrand, useBrandId } from '@/components/app';
 import { api, errorMessage, unwrap } from '@/lib/api/client';
 import { refreshAll, useCatalogue, useCompetitors, useFacts, useSubjects, type Fact, type SectionDef } from './data';
 import { ConflictGroup, FactCard, useFactActions, ValueExtras } from './fact-card';
@@ -30,6 +30,7 @@ export function ReviewScreen() {
         title="Review facts"
         description="Approve what is right, fix what is not, reject what is wrong. Only approved facts reach the brand book and the modules that use it."
       />
+      <ReadOnlyNote need="approver" />
       <Async q={catalogue} what="brand fields" rows={4}>
         {(sections) => (
           <Async q={facts} what="facts" rows={6}>{(items) => <Workspace brandId={brandId} sections={sections} facts={items} />}</Async>
@@ -116,6 +117,7 @@ function Workspace({ brandId, sections, facts }: { brandId: string; sections: Se
 
 function SectionView({ brandId, section, facts, filter, setFilter }: { brandId: string; section: SectionDef; facts: Fact[]; filter: Filter; setFilter: (f: Filter) => void }) {
   const actions = useFactActions(brandId);
+  const canApproveAll = useCan('approver');
   const fieldOf = (k: string) => section.fields.find((f) => f.key === k);
   const [confirming, setConfirming] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -170,7 +172,7 @@ function SectionView({ brandId, section, facts, filter, setFilter }: { brandId: 
         </div>
       </div>
 
-      {eligible.length || note ? (
+      {(eligible.length || note) && canApproveAll ? (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3">
           {confirming ? (
             <>
@@ -230,7 +232,7 @@ function SectionView({ brandId, section, facts, filter, setFilter }: { brandId: 
         </p>
       )}
 
-      <AddFact brandId={brandId} section={section} startOpen={!facts.length} />
+      <Can need="editor"><AddFact brandId={brandId} section={section} startOpen={!facts.length} /></Can>
     </section>
   );
 }
@@ -371,9 +373,9 @@ function CompetitorsPanel({ brandId }: { brandId: string }) {
                     <span className="font-semibold break-words">{c.name}</span>
                     <span className="text-sm break-all text-muted">{c.kind}{c.site ? ` · ${c.site}` : ' · no website yet'}</span>
                   </div>
-                  <button type="button" className="btn btn-quiet" aria-label={`Remove ${c.name}`} onClick={() => remove.mutate(c.id)} disabled={remove.isPending}>
+                  <Can need="editor"><button type="button" className="btn btn-quiet" aria-label={`Remove ${c.name}`} onClick={() => remove.mutate(c.id)} disabled={remove.isPending}>
                     <Trash2 className="size-4" aria-hidden /> Remove
-                  </button>
+                  </button></Can>
                 </li>
               ))}
             </ul>
@@ -384,7 +386,7 @@ function CompetitorsPanel({ brandId }: { brandId: string }) {
           )
         }
       </Async>
-      <form className="panel grid gap-4 p-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+      <Can need="editor"><form className="panel grid gap-4 p-4" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <h3 className="text-base font-semibold">Add a competitor</h3>
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="field">
@@ -406,7 +408,7 @@ function CompetitorsPanel({ brandId }: { brandId: string }) {
         </div>
         <MutationError error={add.error} />
         <div><button type="submit" className="btn btn-primary" disabled={add.isPending || !name.trim()}>{add.isPending ? 'Adding…' : 'Add competitor'}</button></div>
-      </form>
+      </form></Can>
     </section>
   );
 }

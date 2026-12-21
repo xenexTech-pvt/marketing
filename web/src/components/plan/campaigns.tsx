@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, useBrandId } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { CampaignRow } from './overview';
 import { OBJECTIVES, useAct, useCampaigns } from './lib';
@@ -16,6 +16,7 @@ export function Campaigns() {
   return (
     <>
       <PageHeader title="Campaigns" description="A campaign is a goal with dates, an audience and a brief. Weeks draw on the campaigns whose brief you approved." />
+      <ReadOnlyNote need="editor" />
       <div className="grid items-start gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <section aria-labelledby="list-h" className="grid gap-3">
           <h2 id="list-h" className="text-xl font-semibold">All campaigns</h2>
@@ -29,7 +30,7 @@ export function Campaigns() {
             }
           </Async>
         </section>
-        <CreateForm brandId={brandId} opportunityId={opportunityId} initialName={params.get('name') ?? ''} />
+        <Can need="editor"><CreateForm brandId={brandId} opportunityId={opportunityId} initialName={params.get('name') ?? ''} /></Can>
       </div>
     </>
   );

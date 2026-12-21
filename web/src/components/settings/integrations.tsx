@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Async, Can, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { Async, Can, ReadOnlyNote, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { root, useIntegrations, useSecrets, type Integration, type IntegrationStatus } from './lib';
 
@@ -32,6 +32,7 @@ function Body({ brandId, list }: { brandId: string; list: Integration[] }) {
   const broken = list.filter((i) => i.status === 'needs_attention' && i.group === 'publish');
   return (
     <div className="grid gap-6">
+      <ReadOnlyNote need="owner" />
       {broken.map((i) => (
         <StateBlock key={i.key} state="error" size="inline" title={`${i.name} needs attention`}
           action={<Link href={`/app/b/${brandId}/publish/channels`} className="btn btn-secondary">Reconnect</Link>}>

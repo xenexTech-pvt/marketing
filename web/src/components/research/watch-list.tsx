@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Async, LiveStatus, MutationError, StateBlock, StatusBadge } from '@/components/app';
+import { Async, LiveStatus, MutationError, StateBlock, StatusBadge, Can } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { httpUrl } from '@/lib/url';
 import { useAct, useTargets } from './lib';
@@ -51,14 +51,14 @@ export function WatchList({ brandId, competitorId, site }: { brandId: string; co
                         </div>
                         <div className="flex items-center gap-2">
                           <StatusBadge status={t.status} />
-                          {t.status === 'active' || t.status === 'paused' ? (
+                          <Can need="editor">{t.status === 'active' || t.status === 'paused' ? (
                             <button type="button" className="btn btn-secondary" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: t.id, status: t.status === 'active' ? 'paused' : 'active' })}>
                               {t.status === 'active' ? 'Pause' : 'Resume'}<span className="sr-only"> {t.label ?? t.url}</span>
                             </button>
                           ) : null}
                           <button type="button" className="btn btn-quiet" disabled={remove.isPending} onClick={() => remove.mutate(t.id)}>
                             Remove<span className="sr-only"> {t.label ?? t.url}</span>
-                          </button>
+                          </button></Can>
                         </div>
                       </div>
                       {t.lastError ? <p className="text-sm text-danger">{t.failCount > 0 ? `Failed ${t.failCount} run${t.failCount === 1 ? '' : 's'} in a row: ` : ''}{t.lastError}</p> : null}
@@ -75,9 +75,9 @@ export function WatchList({ brandId, competitorId, site }: { brandId: string; co
                     {proposed.map((u) => (
                       <li key={u} className="flex flex-wrap items-center justify-between gap-3">
                         <span className="min-w-0 text-sm break-all">{u}</span>
-                        <button type="button" className="btn btn-secondary" disabled={full || add.isPending} onClick={() => add.mutate({ url: u })}>
+                        <Can need="editor"><button type="button" className="btn btn-secondary" disabled={full || add.isPending} onClick={() => add.mutate({ url: u })}>
                           Add<span className="sr-only"> {u}</span>
-                        </button>
+                        </button></Can>
                       </li>
                     ))}
                   </ul>
@@ -86,7 +86,7 @@ export function WatchList({ brandId, competitorId, site }: { brandId: string; co
                 <p role="status" className="text-sm text-muted">No new pages to suggest.</p>
               ) : null}
 
-              <form
+              <Can need="editor"><form
                 className="panel grid gap-3 p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -107,7 +107,7 @@ export function WatchList({ brandId, competitorId, site }: { brandId: string; co
                     {suggest.isPending ? 'Looking…' : 'Suggest pages'}
                   </button>
                 </div>
-              </form>
+              </form></Can>
               <MutationError error={add.error ?? suggest.error ?? toggle.error ?? remove.error} />
               <LiveStatus message={remove.isSuccess ? 'Page removed.' : toggle.isSuccess ? 'Page updated.' : add.isSuccess ? 'Page added.' : ''} />
             </>

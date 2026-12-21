@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, useBrandId } from '@/components/app';
+import { Async, MutationError, PageHeader, StateBlock, useBrandId, Can, ReadOnlyNote } from '@/components/app';
 import { StatusBadge } from '@/components/app/status-badge';
 import { api, unwrap } from '@/lib/api/client';
 import { BriefDetail } from './brief-detail';
@@ -18,7 +18,7 @@ export function Briefs() {
   const create = useAct(brandId, (body: { question: string; scope: string; budgetCapNpr: number; freshnessMonths: number }) =>
     unwrap(api.POST('/api/brands/{brandId}/research/briefs', { params: { path: { brandId } }, body })),
   );
-  const newBrief = <button type="button" className="btn btn-primary" onClick={() => setWriting(true)} disabled={writing}>New research brief</button>;
+  const newBrief = <Can need="editor"><button type="button" className="btn btn-primary" onClick={() => setWriting(true)} disabled={writing}>New research brief</button></Can>;
 
   return (
     <>
@@ -27,6 +27,7 @@ export function Briefs() {
         description="A question, the evidence found, and how far to trust it. Findings always point back to dated sources."
         actions={newBrief}
       />
+      <ReadOnlyNote need="editor" />
       {writing ? (
         <BriefForm
           pending={create.isPending}

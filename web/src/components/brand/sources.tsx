@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, FileUp, Globe, X } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Async, CostConfirm, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrand, useBrandId } from '@/components/app';
+import { Async, Can, CostConfirm, ReadOnlyNote, useCan, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrand, useBrandId } from '@/components/app';
 import { api, errorMessage, type Schemas, unwrap } from '@/lib/api/client';
 import { importKey, refreshAll, uploadFile, useAssets, useImports, useSources } from './data';
 import { TemplateLink } from './from-file';
@@ -69,14 +69,15 @@ export function SourcesScreen({ embedded = false }: { embedded?: boolean } = {})
   return (
     <>
       {embedded ? null : <PageHeader title="Sources" description="Give Prachaar the website and the files that describe the brand. It reads them, shows what it would cost, and starts only when you confirm." />}
+      <ReadOnlyNote need="editor" />
       <div className="grid gap-6">
         <section aria-labelledby="src-site" className="panel grid gap-4 p-5">
           <h2 id="src-site" className="flex items-center gap-2 text-lg font-semibold"><Globe className="size-[1.125rem]" strokeWidth={1.75} aria-hidden /> Website</h2>
-          <div className="field max-w-xl">
+          <Can need="editor"><div className="field max-w-xl">
             <label htmlFor="site" className="label">Website address</label>
             <input id="site" className="input" inputMode="url" value={url} aria-describedby="site-hint" onChange={(e) => { setEdited(true); setSite(e.target.value); }} />
             <p id="site-hint" className="hint">Prachaar picks the pages that matter, and finds your logo, colours and fonts. Reading pages costs nothing. Example: ilamleaf.com.np</p>
-          </div>
+          </div></Can>
         </section>
 
         <section aria-labelledby="src-files" className="panel grid gap-4 p-5">
@@ -87,11 +88,11 @@ export function SourcesScreen({ embedded = false }: { embedded?: boolean } = {})
               <p className="max-w-[60ch] text-sm text-muted">Or fill in the JSON template with your brand book, colours and fonts, and add it here, up to 1 MB. Importing it costs nothing.</p>
               <div><TemplateLink brandId={brandId} /></div>
             </div>
-            <input
+            <Can need="editor"><input
               ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-label="Choose files to upload"
               onChange={(e) => { [...(e.target.files ?? [])].forEach((f) => void upload(f)); e.target.value = ''; }}
             />
-            <button type="button" className="btn btn-secondary" onClick={() => input.current?.click()}>Add files</button>
+            <button type="button" className="btn btn-secondary" onClick={() => input.current?.click()}>Add files</button></Can>
           </div>
 
           {pending.length ? (
@@ -141,12 +142,12 @@ export function SourcesScreen({ embedded = false }: { embedded?: boolean } = {})
         <section aria-labelledby="src-run" className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 id="src-run" className="text-lg font-semibold">Import</h2>
-            <button
+            <Can need="editor"><button
               type="button" className="btn btn-primary" onClick={() => start.mutate()}
               disabled={start.isPending || (!url.trim() && !include.size) || latest?.state === 'running' || latest?.state === 'awaiting_approval'}
             >
               {start.isPending ? 'Starting…' : 'Start import'}
-            </button>
+            </button></Can>
           </div>
           {start.isError ? <StateBlock state="error" size="inline" title="The import could not start">{start.error.message}</StateBlock> : null}
           {imports.isError && !imports.data ? <StateBlock state="error" size="inline" title="Earlier imports could not be loaded">{imports.error.message}</StateBlock> : null}
@@ -178,11 +179,12 @@ function Run({ brandId, runId }: { brandId: string; runId: string }) {
     if (state === 'completed') void refreshAll(client, brandId);
   }, [state, client, brandId]);
   const r = run.data;
+  const mayRun = useCan('editor');
   const s = (n: number) => (n === 1 ? '' : 's');
 
   return (
     <div className="grid gap-4">
-      <RunProgress queryKey={key} fetchRun={fetchRun} label="Import" onCancel={call('cancel')} onRetry={call('retry')} />
+      <RunProgress queryKey={key} fetchRun={fetchRun} label="Import" onCancel={mayRun ? call('cancel') : undefined} onRetry={mayRun ? call('retry') : undefined} />
       {r && r.stage !== 'fetch' && r.counts.pages + r.counts.pagesFailed > 0 && state !== 'completed' ? (
         <p className="text-sm text-muted">
           Read {r.counts.pages} page{s(r.counts.pages)}
@@ -192,9 +194,9 @@ function Run({ brandId, runId }: { brandId: string; runId: string }) {
       {r && state === 'awaiting_approval' && r.estimate ? (
         <>
           {r.blocked ? <StateBlock state="rate_limited" size="inline" title="Over this month’s budget">{r.blocked}</StateBlock> : null}
-          <CostConfirm estimate={r.estimate} remaining={r.remaining} pending={confirm.isPending} onConfirm={() => confirm.mutate()} onCancel={() => cancel.mutate()}>
+          <Can need="editor"><CostConfirm estimate={r.estimate} remaining={r.remaining} pending={confirm.isPending} onConfirm={() => confirm.mutate()} onCancel={() => cancel.mutate()}>
             Reading {r.counts.pages} page{s(r.counts.pages)} and {r.counts.files} file{s(r.counts.files)}{r.counts.batches ? ` in ${r.counts.batches} model call${s(r.counts.batches)}` : ' with no model call'}.
-          </CostConfirm>
+          </CostConfirm></Can>
           <MutationError error={confirm.error} />
         </>
       ) : null}
@@ -277,7 +279,7 @@ function FileRow({ brandId, source, asset, included, onInclude }: { brandId: str
         </div>
       </div>
       {use !== 'document' ? (
-        <form className="grid gap-4 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} aria-label={`Rights for ${name}`}>
+        <Can need="editor"><form className="grid gap-4 border-t border-line pt-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }} aria-label={`Rights for ${name}`}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="field">
               <label htmlFor={`${id}-var`} className="label">Variant</label>
@@ -303,7 +305,7 @@ function FileRow({ brandId, source, asset, included, onInclude }: { brandId: str
             </p>
           ) : null}
           <div><button type="submit" className="btn btn-secondary" disabled={save.isPending}>{save.isPending ? 'Saving…' : `Save rights for ${name}`}</button></div>
-        </form>
+        </form></Can>
       ) : null}
     </li>
   );

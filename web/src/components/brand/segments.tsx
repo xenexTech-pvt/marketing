@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, Can, MutationError, PageHeader, StateBlock, useBrand } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, useBrand } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { refreshAll, useSegments } from './data';
 
@@ -95,6 +95,7 @@ export function SegmentsScreen({ brandId }: { brandId: string }) {
   return (
     <>
       <PageHeader title="Audience segments" description="The groups of customers the brand writes for. Plan uses approved segments only." />
+      <ReadOnlyNote need="editor" />
       <SegmentsPanel brandId={brandId} />
     </>
   );

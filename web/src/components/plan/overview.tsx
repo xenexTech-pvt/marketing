@@ -2,7 +2,7 @@
 
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
-import { Async, MoneyText, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, Can, MoneyText, PageHeader, ReadOnlyNote, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { DraftWeek } from './draft-week';
 import { useOverview, type Campaign } from './lib';
 import { formatYmd, weekRange } from '@/lib/time';
@@ -15,6 +15,7 @@ export function Overview() {
   return (
     <>
       <PageHeader title="Plan" description="What the brand posts this week and next, and the campaigns behind it. Nothing is final until you approve it." />
+      <ReadOnlyNote need="editor" />
       <Async q={q} what="plan">
         {(o) => (
           <div className="grid gap-10">
@@ -47,7 +48,7 @@ export function Overview() {
                 ))}
               </ul>
               {o.weeks[0] ? (
-                <DraftWeek brandId={brandId} weekStart={o.weeks[0].weekStart} name="this week" ready={o.ready} latestRun={o.weeks[0].latestRun} hasItems={o.weeks[0].itemCount > 0} />
+                <Can need="editor"><DraftWeek brandId={brandId} weekStart={o.weeks[0].weekStart} name="this week" ready={o.ready} latestRun={o.weeks[0].latestRun} hasItems={o.weeks[0].itemCount > 0} /></Can>
               ) : null}
             </section>
 
@@ -55,7 +56,7 @@ export function Overview() {
               <section aria-labelledby="camp-h" className="grid gap-3">
                 <h2 id="camp-h" className="text-xl font-semibold">Active campaigns</h2>
                 {o.activeCampaigns.length === 0 ? (
-                  <StateBlock state="empty" size="inline" title="No active campaigns" action={<Link className="btn btn-secondary" href={`${base}/campaigns`}>Start one</Link>}>
+                  <StateBlock state="empty" size="inline" title="No active campaigns" action={<Can need="editor"><Link className="btn btn-secondary" href={`${base}/campaigns`}>Start one</Link></Can>}>
                     A campaign gives the weeks a goal and an offer to talk about.
                   </StateBlock>
                 ) : (
@@ -78,9 +79,11 @@ export function Overview() {
                         <article aria-label={x.title} className="panel grid gap-2 p-4">
                           <h3 className="font-semibold break-words">{x.title}</h3>
                           <p className="text-sm break-words text-muted">{x.suggestedAction}</p>
-                          <Link className="btn btn-secondary justify-self-start" href={`${base}/campaigns?opportunity=${x.id}&name=${encodeURIComponent(x.title)}`}>
-                            Start a campaign<span className="sr-only">: {x.title}</span>
-                          </Link>
+                          <Can need="editor">
+                            <Link className="btn btn-secondary justify-self-start" href={`${base}/campaigns?opportunity=${x.id}&name=${encodeURIComponent(x.title)}`}>
+                              Start a campaign<span className="sr-only">: {x.title}</span>
+                            </Link>
+                          </Can>
                         </article>
                       </li>
                     ))}

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FileImage, Film, Search } from 'lucide-react';
 import { useState } from 'react';
-import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
+import { Async, Can, PageHeader, ReadOnlyNote, StateBlock, useBrandId } from '@/components/app';
 import { formatDateOnly } from '@/lib/time';
 import { AssetDetail } from './detail';
 import {
@@ -26,11 +26,12 @@ export function AssetLibrary() {
 
   return (
     <>
+      <ReadOnlyNote need="editor" />
       <PageHeader
         title="Assets"
         description="Logos, photos and product images with their rights. Approvals check this record, not anyone’s memory."
         actions={
-          <button
+          <Can need="editor"><button
             type="button"
             className="btn btn-primary"
             aria-expanded={uploading}
@@ -40,7 +41,7 @@ export function AssetLibrary() {
             }}
           >
             Upload asset
-          </button>
+          </button></Can>
         }
       />
       <div className="grid gap-6">
@@ -65,9 +66,9 @@ export function AssetLibrary() {
                   state="empty"
                   title="No assets yet"
                   action={
-                    <button type="button" className="btn btn-primary" onClick={() => setUploading(true)}>
+                    <Can need="editor"><button type="button" className="btn btn-primary" onClick={() => setUploading(true)}>
                       Upload an asset
-                    </button>
+                    </button></Can>
                   }
                 >
                   Upload a logo and product photos. Each upload asks for its owner, licence and where it may be used.

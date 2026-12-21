@@ -2,7 +2,7 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Async, MoneyText, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { Async, Can, MoneyText, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
 import { DeadLetters } from './dead-letter';
 import { ScheduleBoard } from './schedules';
 import { badgeOf, KIND_LABEL, runAction, useRunDetail, useRuns, type WorkflowRun } from './lib';
@@ -92,8 +92,8 @@ function Detail({ brandId, id }: { brandId: string; id: string }) {
                 <h2 className="text-lg font-semibold">{r.label}</h2>
                 <StatusBadge status={b.status} label={b.label} />
                 <span className="ml-auto flex gap-2">
-                  {r.canRetry ? <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate('retry')}>Retry from the failed step</button> : null}
-                  {r.canCancel ? <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate('cancel')}>Cancel run</button> : null}
+                  {r.canRetry ? <Can need="editor"><button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate('retry')}>Retry from the failed step</button></Can> : null}
+                  {r.canCancel ? <Can need="editor"><button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate('cancel')}>Cancel run</button></Can> : null}
                 </span>
               </div>
               <MutationError error={act.error} />
