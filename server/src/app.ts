@@ -23,7 +23,7 @@ export function createApp(resolve = principalFor) {
   app.use('/api/*', bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json(errorBody('too_large', 'The request body is larger than 1 MB'), 413) }));
   app.get('/api/health', (c) => c.json({ status: 'ok' }));
   // Sign-in, sign-out, password reset, two-factor and Google: Better Auth's own routes.
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => c.req.path.startsWith('/api/auth/organization/') ? c.notFound() : auth().handler(c.req.raw));
+  app.on(['GET', 'POST'], '/api/auth/*', (c) => decodeURIComponent(c.req.path).startsWith('/api/auth/organization/') ? c.notFound() : auth().handler(c.req.raw));
   app.use('/api/*', gate(resolve));
   app.route('/api', brandRoutes);
   for (const routes of moduleRoutes) app.route('/api', routes);

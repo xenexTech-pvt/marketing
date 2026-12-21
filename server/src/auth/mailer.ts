@@ -27,7 +27,7 @@ export async function sendMail(m: Mail): Promise<void> {
   outbox.push({ to: m.to, subject: m.subject, text: m.text });
   if (process.env.VITEST) return;
   const dir = new URL('../../.outbox/', import.meta.url);
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(new URL(`${Date.now()}-${randomBytes(3).toString('hex')}.txt`, dir), `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}\n`);
+  mkdirSync(dir, { recursive: true, mode:0o700 });
+  writeFileSync(new URL(`${Date.now()}-${randomBytes(3).toString('hex')}.txt`, dir), `To: ${m.to}\nSubject: ${m.subject}\n\n${m.text}\n`,{mode:0o600});
   logger.info({ to: m.to, subject: m.subject }, 'mail written to server/.outbox (no SMTP_URL)');
 }

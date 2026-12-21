@@ -103,39 +103,40 @@ export async function cancelInvite(id: string): Promise<void> {
   await withTenant((tx) => audit(tx, { actor: currentActor(), action: 'people.invite.cancel', objectType: 'invitation', objectId: id, result: 'ok' }));
 }
 
-async function target(userId: string) {
-  const [m] = await db().select().from(member).where(and(eq(member.userId, userId), eq(member.organizationId, me().tenantId)));
+// Serialize membership changes so concurrent demotions cannot remove the final Owner.
+async function target(tx: Tx, userId: string, losingOwnership: boolean) {
+  const tenant = me().tenantId;
+  await tx.select({ id: organization.id }).from(organization).where(eq(organization.id, tenant)).for('update');
+  const [m] = await tx.select().from(member).where(and(eq(member.userId, userId), eq(member.organizationId, tenant)));
   if (!m) throw new NotFoundError('person', userId);
+  if (losingOwnership && m.role === 'owner') {
+    const [other] = await tx.select({ id: member.id }).from(member)
+      .where(and(eq(member.organizationId, tenant), eq(member.role, 'owner'), ne(member.userId, userId))).limit(1);
+    if (!other) throw new ConflictError('There must be at least one Owner');
+  }
   return m;
 }
 
-/** Refuses to leave the tenant with no Owner. */
-async function otherOwners(userId: string): Promise<number> {
-  return (await db().select({ id: member.id }).from(member).where(and(eq(member.organizationId, me().tenantId), eq(member.role, 'owner'), ne(member.userId, userId)))).length;
-}
-
 export async function setRole(userId: string, i: { role: TenantRole; grants: Grant[] }): Promise<void> {
-  const m = await target(userId);
-  const grants = await withTenant((tx) => checkGrants(tx, i.role, i.grants));
-  if (m.role === 'owner' && i.role !== 'owner' && !(await otherOwners(userId))) throw new ConflictError('There must be at least one Owner');
   await withTenant(async (tx) => {
+    const m = await target(tx, userId, i.role !== 'owner');
+    const grants = await checkGrants(tx, i.role, i.grants);
+    await tx.update(member).set({ role: i.role }).where(eq(member.id, m.id));
     await tx.delete(brandMemberships).where(eq(brandMemberships.userId, userId));
     if (grants.length) await tx.insert(brandMemberships).values(grants.map((g) => ({ brandId: g.brandId, userId, role: g.role })));
     await audit(tx, { actor: currentActor(), action: 'people.role', objectType: 'person', objectId: userId, result: 'ok', reason: i.role === 'owner' ? 'owner' : `${grants.length} brand role(s)` });
   });
-  await db().update(member).set({ role: i.role }).where(eq(member.id, m.id));
 }
 
 export async function removePerson(userId: string): Promise<void> {
-  const m = await target(userId);
   if (userId === me().userId) throw new ConflictError('You cannot remove yourself');
-  if (m.role === 'owner' && !(await otherOwners(userId))) throw new ConflictError('There must be at least one Owner');
   await withTenant(async (tx) => {
+    const m = await target(tx, userId, true);
+    await tx.delete(member).where(eq(member.id, m.id));
+    await tx.delete(session).where(eq(session.userId, userId));
     await tx.delete(brandMemberships).where(eq(brandMemberships.userId, userId));
     await audit(tx, { actor: currentActor(), action: 'people.remove', objectType: 'person', objectId: userId, result: 'ok' });
   });
-  await db().delete(member).where(eq(member.id, m.id));
-  await db().delete(session).where(eq(session.userId, userId)); // their sessions end now
 }
 
 /** The signed-in person's own view: who they are and the role they hold on each brand they can see. */

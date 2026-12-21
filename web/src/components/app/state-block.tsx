@@ -2,9 +2,10 @@ import { CircleAlert, Clock, Inbox, PlugZap, RefreshCw, TriangleAlert, type Luci
 import type { ReactNode } from 'react';
 
 /** The states a view can be in besides "ready" (spec §17). */
-export type ViewState = 'loading' | 'empty' | 'partial' | 'error' | 'unavailable' | 'rate_limited' | 'stale';
+export type ViewState = 'loading' | 'empty' | 'partial' | 'denied' | 'error' | 'unavailable' | 'rate_limited' | 'stale';
 
 const DEFAULTS: Record<Exclude<ViewState, 'loading'>, { icon: LucideIcon; title: string; tone: 'quiet' | 'warn' | 'danger' }> = {
+  denied:{icon:CircleAlert,title:'Your role does not allow this action',tone:'danger'},
   empty: { icon: Inbox, title: 'Nothing here yet', tone: 'quiet' },
   partial: { icon: TriangleAlert, title: 'Some of this could not be loaded', tone: 'warn' },
   error: { icon: CircleAlert, title: 'This could not be loaded', tone: 'danger' },

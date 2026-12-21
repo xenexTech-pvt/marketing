@@ -24,7 +24,10 @@ export const googleEnabled = (): boolean => !!(config.GOOGLE_CLIENT_ID && config
 /** Pending, unexpired invitations for an email. Better Auth has no list by email, so this reads the table. */
 export async function pendingInvitations(email: string) {
   const e = normEmail(email);
-  const rows = await db().select().from(invitation).where(and(eq(invitation.status, 'pending'), gt(invitation.expiresAt, new Date())));
+  const rows = await db()
+    .select()
+    .from(invitation)
+    .where(and(eq(invitation.status, 'pending'), gt(invitation.expiresAt, new Date())));
   return rows.filter((r) => normEmail(r.email) === e);
 }
 
@@ -36,16 +39,28 @@ export async function joinFromInvitations(userId: string, email: string): Promis
   const pending = await pendingInvitations(email);
   for (const inv of pending) {
     await db().transaction(async (tx) => {
-      await tx.insert(member).values({ id: randomUUID(), organizationId: inv.organizationId, userId, role: inv.role === 'owner' ? 'owner' : 'member' })
-        .onConflictDoUpdate({ target: [member.organizationId, member.userId], set: { role: inv.role === 'owner' ? 'owner' : 'member' } });
+      const [claimed] = await tx
+        .update(invitation)
+        .set({ status: 'accepted' })
+        .where(and(eq(invitation.id, inv.id), eq(invitation.status, 'pending'), gt(invitation.expiresAt, new Date())))
+        .returning();
+      if (!claimed) return;
+      await tx
+        .insert(member)
+        .values({ id: randomUUID(), organizationId: inv.organizationId, userId, role: inv.role === 'owner' ? 'owner' : 'member' })
+        .onConflictDoUpdate({
+          target: [member.organizationId, member.userId],
+          set: { role: inv.role === 'owner' ? 'owner' : 'member' },
+        });
       const [g] = await tx.select().from(invitationGrants).where(eq(invitationGrants.invitationId, inv.id));
       if (inv.role !== 'owner') {
         await tx.execute(sql`select set_config('app.tenant_id', ${inv.organizationId}, true)`);
         for (const x of g?.grants ?? [])
-          await tx.insert(schema.brandMemberships).values({ brandId: x.brandId, userId, role: x.role, tenantId: inv.organizationId })
+          await tx
+            .insert(schema.brandMemberships)
+            .values({ brandId: x.brandId, userId, role: x.role, tenantId: inv.organizationId })
             .onConflictDoUpdate({ target: [schema.brandMemberships.brandId, schema.brandMemberships.userId], set: { role: x.role } });
       }
-      await tx.update(invitation).set({ status: 'accepted' }).where(eq(invitation.id, inv.id));
     });
   }
   return pending.length;
@@ -68,7 +83,11 @@ function build() {
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
-        await sendMail({ to: user.email, subject: 'Set or reset your Prachaar password', text: `Open this link to choose a password. It works once and expires in one hour.\n\n${url}\n\nIf you did not ask for this, ignore this email.` });
+        await sendMail({
+          to: user.email,
+          subject: 'Set or reset your Prachaar password',
+          text: `Open this link to choose a password. It works once and expires in one hour.\n\n${url}\n\nIf you did not ask for this, ignore this email.`,
+        });
       },
     },
     socialProviders: google
@@ -100,7 +119,8 @@ function build() {
           // Invite only. A new account needs a pending invitation for its email (the Google first sign-in, the accept page) or the owner:create command.
           before: async (u) => {
             if (bootstrapping.getStore()) return { data: { ...u, email: normEmail(u.email) } };
-            if (!u.emailVerified || !(await pendingInvitations(u.email)).length) throw new APIError('FORBIDDEN', { message: 'This email has no account and no invitation. Ask an Owner to invite you.' });
+            if (!u.emailVerified || !(await pendingInvitations(u.email)).length)
+              throw new APIError('FORBIDDEN', { message: 'This email has no account and no invitation. Ask an Owner to invite you.' });
             return { data: { ...u, email: normEmail(u.email) } };
           },
           after: async (u) => {
@@ -124,7 +144,10 @@ function build() {
       }),
       twoFactor({ issuer: 'Prachaar', backupCodeOptions: { amount: 10 } }),
     ],
-    logger: { level: 'warn', log: (level, message) => logger[level === 'error' ? 'error' : 'warn'](message.replace(/token=[^&\s]+/g, 'token=…')) },
+    logger: {
+      level: 'warn',
+      log: (level) => logger[level === 'error' ? 'error' : 'warn']('Authentication provider reported a problem'),
+    },
   });
 }
 
@@ -135,5 +158,7 @@ export const bootstrapping = new AsyncLocalStorage<boolean>();
 let instance: ReturnType<typeof build> | undefined;
 export const auth = () => (instance ??= build());
 /** Forgets the instance, which holds the app database. Tests only, after the database changes. */
-export const resetAuth = () => { instance = undefined; };
+export const resetAuth = () => {
+  instance = undefined;
+};
 export { orgTable, userTable };
