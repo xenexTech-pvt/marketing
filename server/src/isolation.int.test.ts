@@ -67,6 +67,11 @@ const BODY: Record<string, unknown> = {
   'PATCH /api/brands/:brandId/plan/campaigns/:id/brief': { body: { ...EMPTY_BRIEF, goal_kpi: [{ text: 'Grow', factIds: ['cite:fact'] }] } },
   'POST /api/brands/:brandId/plan/campaigns/:id/brief/approve': { version: 1 },
   'POST /api/brands/:brandId/plan/weeks/:weekStart/approve': { version: 1 },
+  'PUT /api/brands/:brandId/plan/strategy': {
+    goal: 'Grow', goalOwner: 'R', startsOn: null, endsOn: null, kpis: [], category: 'Tea', promise: 'Warm', differentiators: [], prohibitedClaims: [],
+    offer: '', offerTerms: '', marginFloorPct: null, totalBudgetNpr: '1000', paidMediaNpr: null, aiCapNpr: null,
+  },
+  'POST /api/brands/:brandId/plan/strategy/approve': { version: 1 },
   'POST /api/brands/:brandId/plan/weeks/:weekStart/items': { day: SUN, channel: 'instagram', segmentId: '$segment', campaignId: '$campaign', factIds: ['cite:fact'] },
   'PATCH /api/brands/:brandId/plan/items/:id': { segmentId: '$segment', campaignId: '$campaign', factIds: ['cite:fact'] },
   'POST /api/brands/:brandId/studio/drafts/estimate': { planItemIds: ['$item'] },

@@ -6,7 +6,9 @@ import { errorResponse as E, createRouter, json } from '../../http/router.ts';
 import { remainingMonthlyCap } from '../costs/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { approveBrief, editBrief, estimateBrief } from './brief.ts';
-import { createCampaign, getCampaign, listCampaigns, updateCampaign, type Campaign } from './campaigns.ts';
+import { createCampaign, getCampaign, listCampaigns, pauseCampaign, resumeCampaign, updateCampaign, type Campaign } from './campaigns.ts';
+import { approveStrategy, getStrategy, saveStrategy, type Strategy } from './strategy.ts';
+import { workspace } from './workspace.ts';
 import { cancelRun, estimateWeek, generateBrief, getRun, retryRun, startWeekDraft, type PlanRun } from './draft.ts';
 import { briefView, overview, weekView } from './overview.ts';
 import { getSettings, setSettings } from './settings.ts';
@@ -26,7 +28,13 @@ const toRun = (r: PlanRun): z.infer<typeof C.PlanRun> => ({
 });
 const toCampaign = (c: Campaign): z.infer<typeof C.Campaign> => ({
   id: c.id, name: c.name, objective: c.objective, status: c.status, startsOn: c.startsOn, endsOn: c.endsOn, segmentId: c.segmentId,
-  opportunityId: c.opportunityId, budgetNpr: c.budgetNpr, createdAt: c.createdAt.toISOString(),
+  opportunityId: c.opportunityId, budgetNpr: c.budgetNpr, primaryKpi: c.primaryKpi, kpiTarget: c.kpiTarget, kpiBaseline: c.kpiBaseline,
+  pausedAt: iso(c.pausedAt), pausedBy: c.pausedBy, createdAt: c.createdAt.toISOString(),
+});
+const toStrategy = (s: Strategy): z.infer<typeof C.Strategy> => ({
+  id: s.id, status: s.status, version: s.version, approvedAt: iso(s.approvedAt), goal: s.goal, goalOwner: s.goalOwner, startsOn: s.startsOn, endsOn: s.endsOn, kpis: s.kpis,
+  category: s.category, promise: s.promise, differentiators: s.differentiators, prohibitedClaims: s.prohibitedClaims, offer: s.offer, offerTerms: s.offerTerms,
+  marginFloorPct: s.marginFloorPct, totalBudgetNpr: s.totalBudgetNpr, paidMediaNpr: s.paidMediaNpr, aiCapNpr: s.aiCapNpr, budgetChange: s.budgetChange, updatedAt: s.updatedAt.toISOString(),
 });
 const toBrief = (b: Brief | null): z.infer<typeof C.Brief> | null =>
   b && { id: b.id, campaignId: b.campaignId, version: b.version, status: b.status, body: b.body as z.infer<typeof C.BriefBody>, leftOut: b.leftOut as z.infer<typeof C.Brief>['leftOut'], approvedAt: iso(b.approvedAt), createdAt: b.createdAt.toISOString() };
@@ -107,6 +115,57 @@ export const routes = createRouter()
     async (c) => {
       const { brandId, id } = c.req.valid('param');
       return c.json(toCampaign(await withBrand(brandId, (tx) => updateCampaign(tx, brandId, id, c.req.valid('json')))), 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'get', path: `${P}/campaigns/{id}/workspace`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.Workspace), 404: E } }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const w = await withBrand(brandId, async (tx) => workspace(tx, brandId, id, await approvedFacts(tx, brandId)));
+      const ts = (d: Date | null) => (d ? d.toISOString() : null);
+      return c.json({
+        ...w, campaign: toCampaign(w.campaign),
+        cost: { ...w.cost, blockedAt: ts(w.cost.blockedAt) },
+        pause: { ...w.pause, pausedAt: ts(w.pause.pausedAt) },
+        timeline: w.timeline.map((t) => ({ ...t, publishedAt: ts(t.publishedAt) })),
+        audience: { segment: w.audience.segment, facts: w.audience.facts.map(toFact) },
+      }, 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'post', path: `${P}/campaigns/{id}/pause`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.Campaign), 404: E, 409: E } }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(toCampaign(await withBrand(brandId, (tx) => pauseCampaign(tx, brandId, id))), 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'post', path: `${P}/campaigns/{id}/resume`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.Campaign), 404: E, 409: E } }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(toCampaign(await withBrand(brandId, (tx) => resumeCampaign(tx, brandId, id))), 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'get', path: `${P}/strategy`, tags, request: { params: BrandParams }, responses: { 200: json(C.StrategyView), 404: E } }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      const s = await withBrand(brandId, (tx) => getStrategy(tx, brandId));
+      return c.json({ strategy: s && toStrategy(s) }, 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'put', path: `${P}/strategy`, tags, request: { params: BrandParams, ...body(C.StrategyInput) }, responses: { 200: json(C.Strategy), 400: E, 404: E } }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(toStrategy(await withBrand(brandId, (tx) => saveStrategy(tx, brandId, c.req.valid('json')))), 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'post', path: `${P}/strategy/approve`, tags, request: { params: BrandParams, ...body(C.ApproveBody) }, responses: { 200: json(C.Strategy), 400: E, 404: E, 409: E } }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(toStrategy(await withBrand(brandId, (tx) => approveStrategy(tx, brandId, c.req.valid('json').version))), 200);
     },
   )
   .openapi(

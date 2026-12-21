@@ -11,3 +11,4 @@ export { overview } from './overview.ts';
 export { currentPlans, getItem, getPlan, listItems } from './weeks.ts';
 export { latestRun } from './draft.ts';
 export { addDays, todayIn, weekStartOf } from './dates.ts';
+export { getStrategy, spendBlocker, type Strategy } from './strategy.ts';

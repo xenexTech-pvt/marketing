@@ -10,6 +10,8 @@ import { planWorkflow } from '../../workflows/plan-draft.ts';
 import { audit } from '../audit/index.ts';
 import { estimateBrief } from './brief.ts';
 import { getCampaign } from './campaigns.ts';
+import { spendBlocker } from './strategy.ts';
+import { assertCanSpend } from './workspace.ts';
 import { checkWeekDraft, estimateWeekCost } from './steps.ts';
 import { NO_FACTS } from './steps.ts';
 import { ValidationError } from '../../http/errors.ts';
@@ -37,13 +39,18 @@ async function start(brandId: string, kind: 'week' | 'brief', targetId: string, 
 /** Refused with a ValidationError before any run or model call when there is no approved fact or no channel. */
 export async function startWeekDraft(brandId: string, weekStart: string, facts: ApprovedFact[]): Promise<{ runId: string }> {
   await checkWeekDraft(brandId, weekStart, facts);
-  return start(brandId, 'week', weekStart, facts, await estimateWeekCost(brandId, weekStart, facts));
+  const estimate = await estimateWeekCost(brandId, weekStart, facts);
+  await withBrand(brandId, (tx) => spendBlocker(tx, brandId, estimate.npr));
+  return start(brandId, 'week', weekStart, facts, estimate);
 }
 
 export async function generateBrief(brandId: string, campaignId: string, facts: ApprovedFact[]): Promise<{ runId: string }> {
   if (!facts.length) throw new ValidationError(NO_FACTS);
   await withBrand(brandId, (tx) => getCampaign(tx, brandId, campaignId));
-  return start(brandId, 'brief', campaignId, facts, await estimateBrief(brandId, campaignId, facts));
+  const estimate = await estimateBrief(brandId, campaignId, facts);
+  await assertCanSpend(brandId, campaignId, estimate);
+  await withBrand(brandId, (tx) => spendBlocker(tx, brandId, estimate.npr));
+  return start(brandId, 'brief', campaignId, facts, estimate);
 }
 
 export async function getRun(tx: Tx, brandId: string, runId: string): Promise<PlanRun> {

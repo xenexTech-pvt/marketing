@@ -12,6 +12,10 @@ export type Campaign = Schemas['PlanCampaign'];
 export type Run = Schemas['PlanRun'];
 export type FactRef = Schemas['PlanFactRef'];
 export type Body = Schemas['PlanBriefBody'];
+export type Strategy = Schemas['PlanStrategy'];
+export type StrategyInput = Schemas['PlanStrategyInput'];
+export type Kpi = Schemas['PlanKpiNode'];
+export type Workspace = Schemas['PlanWorkspace'];
 
 const root = (b: string) => ['plan', b] as const;
 const p = (b: string) => ({ params: { path: { brandId: b } } });
@@ -42,6 +46,10 @@ export const useCampaigns = (b: string) =>
   useQuery({ queryKey: [...root(b), 'campaigns'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/plan/campaigns', p(b))) });
 export const useBrief = (b: string, id: string) =>
   useQuery({ queryKey: [...root(b), 'brief', id], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/plan/campaigns/{id}/brief', { params: { path: { brandId: b, id } } })) });
+export const useStrategy = (b: string) =>
+  useQuery({ queryKey: [...root(b), 'strategy'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/plan/strategy', p(b))) });
+export const useWorkspace = (b: string, id: string) =>
+  useQuery({ queryKey: [...root(b), 'workspace', id], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/plan/campaigns/{id}/workspace', { params: { path: { brandId: b, id } } })) });
 export const fetchRun = (b: string, id: string) => unwrap(api.GET('/api/brands/{brandId}/plan/runs/{id}', { params: { path: { brandId: b, id } } }));
 export const runKey = (b: string, id: string) => [...root(b), 'run', id] as const;
 

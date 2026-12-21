@@ -6,7 +6,8 @@ import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Async, BackLink, CostConfirm, LiveStatus, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
-import { factText, fetchRun, runKey, SECTIONS, useAct, useBrief, type Body, type FactRef } from './lib';
+import { factText, fetchRun, runKey, SECTIONS, useAct, useBrief, useWorkspace, type Body, type FactRef } from './lib';
+import { Banners, CostPanel, KpiPanel, RisksPanel, TAB_LABEL, TABS, TabBody, TaskGraph, type Tab } from './campaign-workspace';
 import { formatYmd } from '@/lib/time';
 import { nprText } from '@/lib/money';
 import { label } from '@/lib/labels';
@@ -30,6 +31,9 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
   const [editing, setEditing] = useState(false);
   const [warn, setWarn] = useState(false);
   const [est, setEst] = useState<Schemas['PlanEstimate'] | null>(null);
+  const [tab, setTab] = useState<Tab>('brief');
+  const ws = useWorkspace(brandId, id);
+  const pause = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/plan/campaigns/{id}/pause', { params: { path: { brandId, id } } })));
   const path = { params: { path: { brandId, id } } };
   const estimate = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/plan/campaigns/{id}/brief/estimate', path)));
   const generate = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/plan/campaigns/{id}/brief/generate', path)));
@@ -53,6 +57,7 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
         description={`${label(c.objective)}${c.startsOn ? ` · ${formatYmd(c.startsOn)}${c.endsOn ? ` to ${formatYmd(c.endsOn)}` : ''}` : ''}${c.budgetNpr ? ` · budget ${nprText(c.budgetNpr)}` : ''}`}
         actions={
           <>
+            {c.status === 'active' ? <button type="button" className="btn btn-secondary" disabled={pause.isPending} onClick={() => pause.mutate()}>{pause.isPending ? 'Pausing…' : 'Pause campaign'}</button> : null}
             <label className="sr-only" htmlFor="c-status">Campaign status</label>
             <select id="c-status" className="input !h-9 !w-auto" value={c.status} onChange={(e) => setStatus.mutate(e.target.value as Schemas['PlanCampaignStatus'])}>
               {STATUSES.map((s) => <option key={s} value={s}>{label(s)}</option>)}
@@ -60,10 +65,27 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
           </>
         }
       />
-      <MutationError error={setStatus.error} />
+      <MutationError error={setStatus.error ?? pause.error} />
       <LiveStatus message={setStatus.isSuccess ? `Campaign status is now ${label(setStatus.variables)}.` : ''} />
 
-      <div className="grid gap-6">
+      {ws.data ? <div className="grid gap-4 pb-6"><Banners brandId={brandId} id={id} w={ws.data} /></div> : null}
+      <div role="tablist" aria-label="Campaign sections" className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
+        {TABS.map((t) => (
+          <button key={t} type="button" role="tab" id={`tab-${t}`} aria-selected={tab === t} aria-controls="tab-panel" onClick={() => setTab(t)}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap ${tab === t ? 'border-brand text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
+            {TAB_LABEL[t]}
+          </button>
+        ))}
+      </div>
+      <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="grid min-w-0 gap-6">
+        {tab !== 'brief' ? (
+          ws.data ? <TabBody tab={tab} w={ws.data} brandId={brandId} />
+            : ws.isError ? <StateBlock state="error" size="inline" title="This tab could not be loaded" action={<button type="button" className="btn btn-secondary" onClick={() => void ws.refetch()}>Try again</button>}>{ws.error.message}</StateBlock>
+            : <StateBlock state="loading" title="Loading the campaign" />
+        ) : (
+        <>
+        {ws.data ? <><KpiPanel key={`${ws.data.kpi.name}|${ws.data.kpi.target}|${ws.data.kpi.baseline}`} brandId={brandId} id={id} w={ws.data} /><TaskGraph w={ws.data} /></> : null}
         {!v.ready.facts ? (
           <StateBlock state="empty" size="inline" title="No approved brand facts yet" action={<Link className="btn btn-secondary" href={`/app/b/${brandId}/brand`}>Review the brand</Link>}>
             A brief is drafted only from approved facts.
@@ -160,6 +182,12 @@ function Inner({ brandId, id, v }: { brandId: string; id: string; v: View }) {
             </section>
           </section>
         )}
+        </>
+        )}
+      </div>
+      <aside aria-label="Campaign cost and risks" className="grid content-start gap-6">
+        {ws.data ? <><CostPanel key={`${ws.data.cost.cap}`} brandId={brandId} id={id} w={ws.data} /><RisksPanel w={ws.data} /></> : null}
+      </aside>
       </div>
     </>
   );
