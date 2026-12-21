@@ -1,18 +1,25 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { testDb, type TestDb } from '../../../test/helpers.ts';
+import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
 import { mockAi } from '../../ai/index.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { BudgetError, ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { enterFact } from '../knowledge/index.ts';
 import { getCampaign } from '../plan/index.ts';
-import { cancelBrief, confirmBrief, createBrief, exportBrief, getBrief, retryBrief, turnIntoCampaign } from './briefs.ts';
+import { cancelBrief, confirmBrief as startBrief, createBrief, exportBrief, getBrief, retryBrief, turnIntoCampaign } from './briefs.ts';
 import { listOpportunities } from './opportunities.ts';
 
 let t: TestDb;
+let stop:()=>Promise<void>;
+async function confirmBrief(brand:string,id:string){
+ await startBrief(brand,id);
+ const read=()=>withBrand(brand,tx=>getBrief(tx,brand,id));
+ await expect.poll(async()=>(await read()).state,{timeout:15000}).not.toBe('running');
+ return read();
+}
 beforeAll(async () => {
-  t = await testDb();
+  t = await testDb();stop=await launchTestWorkflows(t);
 });
-afterAll(() => t.close());
+afterAll(async()=>{await stop();await t.close()});
 afterEach(() => mockAi.reset());
 
 const IN = { question: 'What do gift buyers worry about?', scope: 'The Valley', budgetCapNpr: 300, freshnessMonths: 6 };

@@ -44,7 +44,7 @@ export async function imagesFor(brandId: string): Promise<ImageModelEntry> {
 }
 
 /** A cost-row id that is the same every time one attempt is run, so a replayed attempt finds the row its first run wrote. */
-const attemptId = (key: string) => {
+export const attemptId = (key: string) => {
   const h = createHash('sha256').update(`image-attempt:${key}`).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
 };

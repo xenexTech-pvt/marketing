@@ -1,3 +1,6 @@
+import {DBOS} from '@dbos-inc/dbos-sdk';
+import {briefWorkflow} from '../../workflows/research-brief.ts';
+import {QUEUE} from '../../workflows/index.ts';
 import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { dataJson, estimateTokens, extract, AiError } from '../../ai/index.ts';
@@ -82,11 +85,6 @@ async function spent(tx: Tx, id: string): Promise<Money> {
   return m!;
 }
 
-// shortcut: the call runs inside the confirm request, so a process that dies mid-call leaves the brief `running`; move it to a workflow like the watch and discovery runs if briefs get long.
-/**
- * The owner accepts the estimate: the call runs now, within the confirm request. It is held to what was priced (the
- * evidence is cut from the end until the call fits the estimate), to the brief's own cap and to this month's cap.
- */
 export async function confirmBrief(brandId: string, id: string): Promise<ResearchBrief> {
   const run = await withBrand(brandId, async (tx) => {
     const b = await getBrief(tx, brandId, id);
@@ -98,20 +96,34 @@ export async function confirmBrief(brandId: string, id: string): Promise<Researc
     const moved = await move(tx, brandId, id, ['awaiting_approval'], { state: 'running', startedAt: new Date(), error: null });
     if (!moved) throw new ConflictError('This research is not waiting for approval');
     await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.confirm', objectType: 'research_brief', objectId: id, result: 'ok' });
-    return { b: moved, items: await buildBriefEvidence(tx, brandId) };
+    return moved;
   });
-  const { b } = run;
-  let items = run.items;
+  try{
+    await DBOS.startWorkflow(briefWorkflow,{queueName:QUEUE,workflowID:randomUUID()})(brandId,id,run.startedAt!.getTime());
+  }catch{
+    return withBrand(brandId,async tx=>await move(tx,brandId,id,['running'],{state:'failed_retryable',finishedAt:new Date(),error:'Could not start research'})??getBrief(tx,brandId,id));
+  }
+  return run;
+}
+
+export async function answerBrief(brandId:string,id:string,started:number,attempt:string){
+  const b=await withBrand(brandId,tx=>getBrief(tx,brandId,id));
+  if(b.state!=='running'||b.startedAt?.getTime()!==started)return;
+  let items=await withBrand(brandId,tx=>buildBriefEvidence(tx,brandId));
   const limit = Number(b.estimate?.npr ?? '0');
   while (items.length && Number(priced(b, items).npr) > limit) items = items.slice(0, -1);
   const finish = (state: 'completed' | 'failed_retryable' | 'failed_final', patch: Partial<typeof researchBriefs.$inferInsert>, reason?: string) =>
     withBrand(brandId, async (tx) => {
-      await move(tx, brandId, id, ['running'], { state, finishedAt: new Date(), actual: await spent(tx, id), ...patch });
+      const actual=await spent(tx,id);
+      if(!await move(tx,brandId,id,['running'],{state,finishedAt:new Date(),actual,...patch})){
+        await tx.update(researchBriefs).set({actual}).where(and(eq(researchBriefs.id,id),eq(researchBriefs.state,'cancelled')));
+        return;
+      }
       await audit(tx, { brandId, actor: 'system', action: `research.brief.${state}`, objectType: 'research_brief', objectId: id, result: state === 'completed' ? 'ok' : 'failed', reason });
     });
   try {
     if (!items.length) throw new ValidationError(NOTHING);
-    const { object } = await extract({ brandId, runType: RUN_TYPE, runId: id, system: SYSTEM, schema: BriefAnswer, maxOutputTokens: OUTPUT_CAP, parts: [{ type: 'text', text: prompt(b, items) }] });
+    const { object } = await extract({ attempt, brandId, runType: RUN_TYPE, runId: id, system: SYSTEM, schema: BriefAnswer, maxOutputTokens: OUTPUT_CAP, parts: [{ type: 'text', text: prompt(b, items) }] });
     const checked = checkBrief(object, items, b.freshnessMonths);
     const limits = [
       ...checked.limits,
@@ -128,11 +140,11 @@ export async function confirmBrief(brandId: string, id: string): Promise<Researc
   return withBrand(brandId, (tx) => getBrief(tx, brandId, id));
 }
 
-/** Withdraws a brief that is still waiting; 409 once it has run. */
+/** Cancellation discards any answer already in flight. */
 export async function cancelBrief(tx: Tx, brandId: string, id: string): Promise<ResearchBrief> {
   await getBrief(tx, brandId, id);
-  const row = await move(tx, brandId, id, ['awaiting_approval'], { state: 'cancelled', finishedAt: new Date() });
-  if (!row) throw new ConflictError('Only a brief waiting for approval can be cancelled');
+  const row = await move(tx, brandId, id, ['awaiting_approval','running'], { state: 'cancelled', finishedAt: new Date() });
+  if (!row) throw new ConflictError('Only a running or pending brief can be cancelled');
   await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.cancel', objectType: 'research_brief', objectId: id, result: 'ok' });
   return row;
 }

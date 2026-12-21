@@ -17272,7 +17272,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Finished or failed; the model call runs within this request",
+            "description": "Started. Poll the brief until it finishes.",
             "content": {
               "application/json": {
                 "schema": {

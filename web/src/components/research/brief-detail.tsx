@@ -52,7 +52,7 @@ export function BriefDetail({ brandId, brief: b }: { brandId: string; brief: Bri
       ) : null}
 
       {b.state === 'running' ? (
-        <StateBlock state="loading" size="inline" title="Researching">Other screens stay usable while this runs. The findings appear here when it finishes.</StateBlock>
+        <div><button className="btn btn-secondary" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel research</button><StateBlock state="loading" size="inline" title="Researching">Other screens stay usable while this runs. The findings appear here when it finishes.</StateBlock></div>
       ) : null}
 
       {b.state === 'failed_retryable' || b.state === 'failed_final' ? (
@@ -66,7 +66,7 @@ export function BriefDetail({ brandId, brief: b }: { brandId: string; brief: Bri
         </StateBlock>
       ) : null}
 
-      {b.state === 'cancelled' ? <p className="text-sm text-muted">Cancelled before it ran. Nothing was spent.</p> : null}
+      {b.state === 'cancelled' ? <p className="text-sm text-muted">Cancelled. A request already sent can still incur a charge.</p> : null}
 
       {b.state === 'completed' ? (
         <>

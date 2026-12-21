@@ -56,7 +56,6 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Research | A step and a running count while a discovery run is in progress | The run shows its state; the counts appear when it ends |
 | Research | Research briefs that search the web, read reviews or pull search trends (S07) | A brief is answered only from what the brand already holds: approved facts, competitor changes, profiles and discovery rows. Its limits say so on every brief. Web research, the 120-review sample and search-trend sources of the design need the search gateway and review consent designed first |
 | Research | Research brief PDF export, a named requester and role, a denied state | Export is CSV only. The requester is always `operator` and there is no role while login is out |
-| Research | Cancelling or resuming a brief while it runs | The model call runs inside the confirm request. A brief can be cancelled while it waits for confirmation, and retried after a retryable failure; a process that dies mid-call leaves it `running` (fix by hand in `research_briefs`) |
 | Research | Review and voice-of-customer scan | Needs consent and PII handling |
 | Research | Social content scan | Platform APIs and policies vary by channel; it belongs with Publish |
 | Research | Email or push alerts | There is no user to notify; new observations show on the Research screen |
@@ -262,3 +261,4 @@ Migrations: run `pnpm db:migrate` as the owner role (it applies `src/db/migratio
 ## Posts from uploaded media
 
 Studio → New post or Assets → Make a post starts an own draft. Pick up to ten photos or one H.264 MP4 or MOV (300 MB maximum). Both ffprobe and ffmpeg must be installed. Approval and publishing use the uploaded files. Live Meta verification is pending.
+Research confirmation queues a DBOS workflow. Cancel while running discards the answer. A call already sent can still cost money.

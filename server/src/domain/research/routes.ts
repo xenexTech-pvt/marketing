@@ -333,7 +333,7 @@ export const routes = createRouter()
   .openapi(
     createRoute({
       method: 'post', path: `${P}/briefs/{id}/confirm`, tags, request: { params: BrandItemParams },
-      responses: { 200: json(C.ResearchBrief, 'Finished or failed; the model call runs within this request'), 402: E, 404: E, 409: E },
+      responses: { 200: json(C.ResearchBrief, 'Started. Poll the brief until it finishes.'), 402: E, 404: E, 409: E },
     }),
     async (c) => {
       const { brandId, id } = c.req.valid('param');

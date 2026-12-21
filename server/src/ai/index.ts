@@ -80,7 +80,9 @@ async function callModel(model: string, system: string, messages: ModelMessage[]
  * tools, validates the answer against the schema with one repair attempt, and records a cost_events
  * row for every call, failed or not. Throws AiError { retryable } when it cannot return a valid object.
  */
+import {attemptId} from './images.ts';
 export async function extract<T>(o: {
+  attempt?:string;
   brandId: string;
   runType: string;
   runId: string;
@@ -106,15 +108,18 @@ export async function extract<T>(o: {
   ];
   const used = { input: 0, output: 0 };
 
+  let callNumber=0;
   const attempt = async (): Promise<{ call: Call; parsed?: T; problem?: string }> => {
     const inputTokens = estimateTokens([{ type: 'text', text: system }, ...o.parts]) + used.input;
     const estimate = estimateCost(model, inputTokens, maxOutputTokens);
-    const cost = { id: randomUUID(), brandId: o.brandId, runType: o.runType, runId: o.runId, model };
+    const cost = { id: o.attempt ? attemptId("text:"+o.attempt+":"+callNumber++) : randomUUID(), brandId: o.brandId, runType: o.runType, runId: o.runId, model };
     // The check and a cost row reserving the estimate commit together, one tenant transaction at a
     // time, so concurrent calls cannot each spend the same remainder. The row gets the real usage below.
     await withBrand(o.brandId, async (tx) => {
       await assertRoleOn(tx, o.brandId, o.runType);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-cap:${await tenantOf(tx)}`}, 0))`);
+      if(o.attempt && (await tx.execute(sql`select 1 from cost_events where id = ${cost.id}`)).rows.length)
+        throw new AiError('This call was interrupted. Check its cost before retrying.',true);
       const remaining = await remainingMonthlyCap(tx);
       if (Number(estimate.npr) > Number(remaining.npr))
         throw new BudgetError(`This call may cost NPR ${estimate.npr}; NPR ${remaining.npr} of this month's AI budget is left`);

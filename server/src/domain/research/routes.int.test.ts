@@ -71,7 +71,11 @@ describe('research API', () => {
     expect(created.status).toBe(201);
     expect(created.body).toMatchObject({ state: 'awaiting_approval', freshnessMonths: 6, budgetCapNpr: '300.00' });
     mockAi.queue({ findings: [{ title: 'Craft', detail: 'd', confidence: 'medium', evidence: ['e1'] }], assumptions: [], limits: [] });
-    const done = await call('POST', `/brands/${brand}/research/briefs/${created.body.id}/confirm`);
+    const started = await call('POST', `/brands/${brand}/research/briefs/${created.body.id}/confirm`);
+    expect(started.body.state).toBe('running');
+    const read=()=>call('GET','/brands/'+brand+'/research/briefs/'+created.body.id);
+    await expect.poll(async()=>(await read()).body.state,{timeout:15000}).toBe('completed');
+    const done=await read();
     expect(done.body).toMatchObject({ state: 'completed', findings: [{ id: 'F1', hypothesis: true, confidence: 'low' }] });
     const csv = await app.request(`/api/brands/${brand}/research/briefs/${created.body.id}/export`);
     expect(csv.headers.get('content-type')).toContain('text/csv');

@@ -3933,7 +3933,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Finished or failed; the model call runs within this request */
+                /** @description Started. Poll the brief until it finishes. */
                 200: {
                     headers: {
                         [name: string]: unknown;
