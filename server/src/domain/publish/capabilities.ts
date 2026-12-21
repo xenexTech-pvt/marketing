@@ -34,4 +34,7 @@ export const CAPABILITIES: Record<Platform, Capabilities> = {
 // Studio and fit.ts both read them from it.
 export { MAX_PHOTOS, MAX_VIDEO_BYTES, VIDEO_LIMITS, INSTAGRAM_IMAGE_ASPECT } from '../../platforms/media.ts';
 
+/** The most hashtags a post may carry, where the platform states one (Instagram: 30). Not part of the capabilities answer. */
+export const HASHTAG_LIMITS: Partial<Record<Platform, number>> = { instagram: 30 };
+
 export const isPlatform = (p: string): p is Platform => (platforms as readonly string[]).includes(p);

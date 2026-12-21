@@ -11,6 +11,8 @@ const W = /^(POST|PUT|PATCH|DELETE)$/;
  */
 const RULES: Rule[] = [
   {method:/^POST$/,path:/^\/studio\/drafts\/own$/,role:'editor'},
+  // A rewrite is one priced model call on a draft's copy; nothing is saved until an edit accepts it.
+  { method: /^POST$/, path: /^\/studio\/drafts\/[^/]+\/rewrite$/, role: 'editor' },
   // Connections, AI setup, budget and the brand's own rules: Owner.
   { method: W, path: /^\/settings\//, role: 'owner' },
   { method: W, path: /^\/roles$/, role: 'owner' },

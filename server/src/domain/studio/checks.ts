@@ -4,14 +4,15 @@ import { foldText, WORD_END, WORD_START } from '../../text/normalise.ts';
 import { contrast } from '../knowledge/index.ts';
 import type { BrandKit } from '../../render/index.ts';
 import { mediaProblem } from '../../platforms/media.ts';
+import { CAPABILITIES, HASHTAG_LIMITS, isPlatform } from '../publish/capabilities.ts'; // the leaf file, not publish/index.ts: Publish reads Studio lazily to avoid an import cycle
 
 export type Finding = {
   check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags' | 'ai_picture' | 'unbacked_claim' | 'missing_alt' | 'platform_fit';
   blocking: boolean; where: string; message: string;
 };
 
-/** Caption limits in characters by channel; email and website have none. */
-const CAPTION_LIMITS: Record<string, number> = { x: 280, whatsapp: 1024, facebook: 2000, instagram: 2200, tiktok: 2200, linkedin: 3000, youtube: 5000 };
+/** Limits by channel come from Publish's capabilities (email and website have no caption limit). */
+const capsOf = (channel: string) => (isPlatform(channel) ? CAPABILITIES[channel] : undefined);
 
 /** "1,500.50" is "1500.5"; compared as text, so no two numbers share a form (Number() makes NaN, Infinity, rounding). */
 function canonical(n: string): string {
@@ -53,7 +54,7 @@ export function cardsOf(kind: DraftKind, c: DraftContent): { headline: string; s
 }
 
 /** Every fact id the content cites: its sentences', slides' and scenes'. */
-export const citedIds = (c: DraftContent) => [...new Set([...c.copies.flatMap((x) => x.sentences), ...c.slides, ...c.scenes].flatMap((s) => s.factIds ?? []))];
+export const citedIds = (c: DraftContent) => [...new Set([...c.copies.flatMap((x) => x.sentences), ...(c.variants ?? []).flatMap((x) => x.sentences), ...c.slides, ...c.scenes].flatMap((s) => s.factIds ?? []))];
 
 const len = (s: string) => Array.from(s.normalize('NFC')).length;
 const captionOf = (c: DraftContent['copies'][number]) => c.sentences.map((s) => s.text).join(' ');
@@ -69,6 +70,11 @@ export function unitsOf(c: DraftContent): [string, string, string[]][] {
     unit(`caption ${x.language}`, [captionOf(x)]);
     unit(`cta ${x.language}`, [x.cta]);
     unit(`hashtags ${x.language}`, x.hashtags);
+  }
+  for (const x of c.variants ?? []) {
+    unit(`caption ${x.language} @${x.channel}`, [captionOf(x)]);
+    unit(`cta ${x.language} @${x.channel}`, [x.cta]);
+    unit(`hashtags ${x.language} @${x.channel}`, x.hashtags);
   }
   c.slides.forEach((s, n) => unit(`slide ${n + 1}`, [s.headline, s.subline, s.badge]));
   c.scenes.forEach((s, n) => unit(`scene ${n + 1}`, [s.onScreenText, s.voiceover]));
@@ -126,7 +132,15 @@ export function claimsOf(c: DraftContent, facts: ApprovedFact[]): Claim[] {
 export const cardAlt = (s: { headline: string; subline?: string; badge?: string }) => [s.headline, s.subline, s.badge].filter(Boolean).join('. ');
 
 /** The caption limit of a channel in characters, or null when it has none. */
-export const captionLimit = (channel: string): number | null => CAPTION_LIMITS[channel] ?? null;
+export const captionLimit = (channel: string): number | null => capsOf(channel)?.textLimit ?? null;
+/** The most hashtags a channel takes, or null when it states none. */
+export const hashtagLimit = (channel: string): number | null => (isPlatform(channel) ? HASHTAG_LIMITS[channel] : undefined) ?? null;
+
+/** The tightest of a set of limits, with the channel that sets it. */
+const tightest = (channels: string[], of: (ch: string) => number | null): [string, number] | null => {
+  const l = channels.flatMap((ch) => { const n = of(ch); return n === null ? [] : [[ch, n] as [string, number]]; });
+  return l.length ? l.reduce((a, b) => (b[1] < a[1] ? b : a)) : null;
+};
 
 export function checkDraft(i: {
   kind: DraftKind; channel: string; content: DraftContent; renders: RenderRecord[]; version: number; facts: ApprovedFact[];
@@ -168,16 +182,22 @@ export function checkDraft(i: {
     for (const w of i.prohibited)
       if (where.startsWith('hashtags') ? inTags(text, w) : containsWord(text, w)) add('prohibited_word', true, where, `Uses "${w}", which the brand prohibits`);
 
-  // An own post goes to every channel the owner picked, so the tightest limit counts.
+  // An own post goes to every channel the owner picked, so the tightest limit counts. A channel with a variant of a language is judged on its variant, with its own limits.
   const channels = i.kind === 'own' && c.channels?.length ? c.channels : [i.channel];
-  const limits = channels.flatMap((ch) => (CAPTION_LIMITS[ch] === undefined ? [] : [[ch, CAPTION_LIMITS[ch]!] as const]));
-  const [limitChannel, limit] = limits.length ? limits.reduce((a, b) => (b[1] < a[1] ? b : a)) : [i.channel, undefined];
-  for (const x of c.copies) {
+  const hasVariant = (ch: string, language: string) => !!c.variants?.some((v) => v.channel === ch && v.language === language);
+  const judge = (x: DraftContent['copies'][number], where: string, on: string[]) => {
     const n = len(captionOf(x));
-    if (limit !== undefined && n > limit) add('too_long', true, `caption ${x.language}`, `${n} characters; ${limitChannel} allows ${limit}`);
+    const cap = tightest(on, captionLimit);
+    if (cap && n > cap[1]) add('too_long', true, `caption ${where}`, `${n} characters; ${cap[0]} allows ${cap[1]}`);
+    const tags = tightest(on, hashtagLimit);
+    if (tags && x.hashtags.length > tags[1]) add('platform_fit', true, `hashtags ${where}`, `${x.hashtags.length} hashtags; ${tags[0]} allows ${tags[1]}`);
+    if (x.hashtags.length > 10) add('many_hashtags', false, `hashtags ${where}`, `${x.hashtags.length} hashtags; 10 or fewer read better`);
+  };
+  for (const x of c.copies) {
+    judge(x, x.language, channels.filter((ch) => !hasVariant(ch, x.language)));
     if (!x.cta.trim()) add('missing_cta', true, `cta ${x.language}`, 'No call to action');
-    if (x.hashtags.length > 10) add('many_hashtags', false, `hashtags ${x.language}`, `${x.hashtags.length} hashtags; 10 or fewer read better`);
   }
+  for (const v of c.variants ?? []) judge(v, `${v.language} @${v.channel}`, [v.channel]);
   if (!c.copies.length) add('missing_cta', true, 'copy', 'No call to action');
 
   c.slides.forEach((s, n) => {

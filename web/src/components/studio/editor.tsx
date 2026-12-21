@@ -7,20 +7,21 @@ import { useParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react';
 import { Async, BackLink, Can, MoneyText, MutationError, PageHeader, ReadOnlyNote, RunProgress, StateBlock, StatusBadge, useBrandId, WriteScope } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
-import { ChecksPanel, CharCount, VersionsPanel, captionLength, useAltSuggest } from './checks';
+import { ChecksPanel, VersionsPanel, useAltSuggest } from './checks';
 import { ChannelPick, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from './own';
 import { SlidePictures } from './pictures';
 import { Preview } from './preview';
+import { Area } from './fields';
+import { BriefPanel, Checked, CopyTabs, copyBody, slideText, toFormCopy, type FormCopy, type FormVariant } from './copy';
 import { CHECK_LABEL, LANGUAGE_LABEL, NO_COST, cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useDraft, useTemplates, whyUnavailable, type Asset, type DraftView, type Ratio, type Template } from './lib';
 import { label } from '@/lib/labels';
 
-type Sentence = Schemas['StudioSentence'];
-// The contract's bounds: a carousel has 2 to 10 slides, a video 1 to 10 scenes, a caption at most 30 sentences.
+// The contract's bounds: a carousel has 2 to 10 slides, a video 1 to 10 scenes.
 const SLIDES = { min: 2, max: 10 };
 const SCENES = { min: 1, max: 10 };
-const SENTENCES = { min: 1, max: 30 };
 type Form = {
-  copies: { language: string; sentences: Sentence[]; hashtags: string; cta: string }[];
+  copies: FormCopy[];
+  variants: FormVariant[];
   /** from: the slide's index in the version the form started from (none for a new slide), so its pictures follow it. */
   slides: NonNullable<Schemas['StudioContentPatch']['slides']>;
   scenes: Schemas['StudioScene'][];
@@ -33,9 +34,10 @@ type Form = {
 
 const toForm = (v: DraftView): Form => ({
   copies: [
-    ...v.content.copies.map((c) => ({ language: c.language, sentences: c.sentences, hashtags: (c.hashtags ?? []).join(' '), cta: c.cta ?? '' })),
+    ...v.content.copies.map(toFormCopy),
     ...v.missingLanguages.map((language) => ({ language, sentences: [{ text: '', claim: false, factIds: [] }], hashtags: '', cta: '' })),
   ],
+  variants: (v.content.variants ?? []).map((x) => ({ ...toFormCopy(x), channel: x.channel })),
   slides: v.content.slides.map((s, from) => ({ ...s, from })),
   scenes: v.content.scenes,
   template: v.content.template,
@@ -45,14 +47,8 @@ const toForm = (v: DraftView): Form => ({
 });
 
 const toPatch = (f: Form, baseVersion: number, own: Schemas['Asset'][] | null): Schemas['StudioContentPatch'] => ({
-  copies: f.copies
-    .map((c) => ({
-      language: c.language,
-      sentences: c.sentences.filter((s) => s.text.trim()).map((s) => ({ ...s, text: s.text.trim() })),
-      hashtags: c.hashtags.split(/[\s,]+/).map((h) => h.replace(/^#/, '')).filter(Boolean),
-      cta: c.cta.trim(),
-    }))
-    .filter((c) => c.sentences.length > 0),
+  copies: f.copies.map(copyBody).filter((c) => c.sentences.length > 0),
+  variants: f.variants.map((x) => ({ ...copyBody(x), channel: x.channel })).filter((c) => c.sentences.length > 0) as NonNullable<Schemas['StudioContentPatch']['variants']>,
   ...(f.slides.length ? { slides: f.slides } : {}),
   ...(f.scenes.length ? { scenes: f.scenes } : {}),
   template: f.template,
@@ -130,6 +126,7 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
         </div>
         <div className="grid min-w-0 gap-6">
           <Findings v={v} blockingCount={blocking.length} />
+          <BriefPanel v={v} />
           <WriteScope need="editor" quiet>
             <ChecksPanel key={`checks-${v.version.version}`} brandId={brandId} v={v} />
             <EditForm key={v.version.version} brandId={brandId} v={v} onDirty={setDirty} save={save} />
@@ -221,11 +218,6 @@ function LeftOut({ v }: { v: DraftView }) {
   );
 }
 
-function factLabel(f: Schemas['StudioFactRef']): string {
-  const value = f.value === undefined || f.value === null ? '' : typeof f.value === 'string' ? f.value : JSON.stringify(f.value);
-  return `${f.subjectName ?? label(f.section)} · ${label(f.field)}${value ? `: ${value}${f.unit ? ` ${f.unit}` : ''}` : ''}`;
-}
-
 function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView; onDirty: (d: boolean) => void; save: MutableRefObject<(() => void) | null> }) {
   const [initial] = useState(() => toForm(v));
   const [f, setF] = useState<Form>(initial);
@@ -307,6 +299,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
                   </button>
                 </div>
               ) : null}
+              {s.from !== undefined && v.content.slides[s.from] ? <Checked name={`slide ${s.from + 1}`} lang={v.languages[0]} text={slideText(v.content.slides[s.from]!)} claims={v.claims.filter((x) => x.where === `slide ${s.from! + 1}`)} facts={v.facts} /> : null}
               <Area label={f.slides.length > 1 ? `Headline, slide ${i + 1}` : 'Headline'} value={s.headline} onChange={(t) => set('slides', upd(f.slides, i, { headline: t }))} lang={v.languages[0]} />
               <Area label={f.slides.length > 1 ? `Subline, slide ${i + 1}` : 'Subline'} value={s.subline ?? ''} onChange={(t) => set('slides', upd(f.slides, i, { subline: t }))} lang={v.languages[0]} />
               <div className="field">
@@ -370,53 +363,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
         </fieldset>
       ) : null}
 
-      {f.copies.map((c, ci) => {
-        const lang = LANGUAGE_LABEL[c.language] ?? c.language;
-        const setCopy = (part: Partial<typeof c>) => set('copies', upd(f.copies, ci, part));
-        return (
-          <fieldset key={c.language} className="panel grid gap-3 p-4">
-            <legend className="sr-only">Copy in {lang}</legend>
-            <h2 className="text-lg font-semibold" aria-hidden>Copy in {lang}</h2>
-            {c.sentences.every((s) => !s.text) ? <p className="text-sm text-muted">The model wrote nothing in this language. Write the caption here.</p> : null}
-            {c.sentences.map((s, si) => {
-              const cited = (s.factIds ?? []).map((id) => ({ id, fact: factFor(id) }));
-              return (
-                <div key={si} className="grid gap-1.5">
-                  <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1"><Area label={`Sentence ${si + 1} in ${lang}`} value={s.text} lang={c.language} onChange={(t) => setCopy({ sentences: upd(c.sentences, si, { text: t }) })} /></div>
-                    <button type="button" className="btn btn-quiet px-2" disabled={c.sentences.length <= SENTENCES.min} aria-label={`Remove ${lang} sentence ${si + 1}`} onClick={() => setCopy({ sentences: c.sentences.filter((_, j) => j !== si) })}>
-                      <Trash2 className="size-4" aria-hidden />
-                    </button>
-                  </div>
-                  <ul aria-label={`Facts cited by sentence ${si + 1}`} className="flex flex-wrap gap-1.5 text-xs">
-                    {s.claim ? null : <li className="rounded-full bg-[color-mix(in_oklab,var(--theme-ink)_7%,transparent)] px-2 py-0.5 text-muted">Not a claim</li>}
-                    {s.claim && cited.length === 0 ? <li className="rounded-full bg-[color-mix(in_oklab,var(--theme-danger)_11%,transparent)] px-2 py-0.5 font-medium text-danger">A claim with no fact</li> : null}
-                    {cited.map(({ id, fact }) => fact ? (
-                      <li key={id} className="max-w-full rounded-full bg-success-bg px-2 py-0.5 break-words text-success">Fact: {factLabel(fact)}</li>
-                    ) : (
-                      <li key={id} className="rounded-full bg-[color-mix(in_oklab,var(--theme-danger)_11%,transparent)] px-2 py-0.5 font-medium text-danger">A cited fact is no longer approved</li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })}
-            <button type="button" className="btn btn-secondary justify-self-start" disabled={c.sentences.length >= SENTENCES.max} onClick={() => setCopy({ sentences: [...c.sentences, { text: '', claim: false, factIds: [] }] })}>
-              <Plus className="size-4" aria-hidden />Add a sentence in {lang}
-            </button>
-            <CharCount n={captionLength(c.sentences)} limit={v.captionLimit} channel={v.channel} />
-            <div className="field">
-              <label className="label" htmlFor={`cta-${ci}`}>Call to action in {lang}</label>
-              <input id={`cta-${ci}`} className="input" lang={c.language} value={c.cta} onChange={(e) => setCopy({ cta: e.target.value })} />
-            </div>
-            <div className="field">
-              <label className="label" htmlFor={`tags-${ci}`}>Hashtags in {lang}</label>
-              {/* grows with the list, so every hashtag can be read without scrolling inside the box */}
-              <textarea id={`tags-${ci}`} rows={1} className="input field-sizing-content h-auto min-h-10 resize-y py-2 leading-normal" lang={c.language} value={c.hashtags} onChange={(e) => setCopy({ hashtags: e.target.value })} />
-              <p className="hint">Separate with spaces. No # needed.</p>
-            </div>
-          </fieldset>
-        );
-      })}
+      <CopyTabs brandId={brandId} v={v} copies={f.copies} variants={f.variants} dirty={dirty} setCopies={(c) => set('copies', c)} setVariants={(x) => set('variants', x)} />
 
       <div className="flex flex-wrap items-center gap-3">
         {patch.isPending ? <p className="text-sm text-muted" role="status">Saving…</p> : null}
@@ -424,21 +371,6 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
       </div>
       <MutationError error={patch.error} />
     </form>
-  );
-}
-
-function Area({ label, value, onChange, lang, hint, maxLength }: { label: string; value: string; onChange: (t: string) => void; lang?: string; hint?: string; maxLength?: number }) {
-  const id = `a-${label.replace(/\W+/g, '-')}`;
-  return (
-    <div className="field">
-      <label className="label" htmlFor={id}>{label}</label>
-      {/* field-sizing grows the box with its text, so long Devanagari lines are never clipped */}
-      <textarea
-        id={id} lang={lang} rows={1} value={value} maxLength={maxLength} aria-describedby={hint ? `${id}-hint` : undefined}
-        onChange={(e) => onChange(e.target.value)} className="input field-sizing-content h-auto min-h-10 resize-y py-2 leading-normal"
-      />
-      {hint ? <p id={`${id}-hint`} className="hint">{hint}</p> : null}
-    </div>
   );
 }
 

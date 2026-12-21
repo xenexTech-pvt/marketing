@@ -141,7 +141,7 @@ async function check(tx: Tx, brandId: string, i: { draftId: string; channelId: s
   if (new Date(approval.expiresAt).getTime() < at.getTime())
     throw new ConflictError(`The approval expires at ${describeAt(new Date(approval.expiresAt), brand.timezone)}, before that time`);
   if (channel.status !== 'connected') throw new ConflictError(`The channel is ${channel.status === 'disabled' ? 'disabled' : 'waiting to be reconnected'}`);
-  const fit = fits({ draft, captionLength: captionLength(draft), platform: channel.platform });
+  const fit = fits({ draft, captionLength: captionLength(draft, channel.platform), platform: channel.platform });
   if (!fit.ok) throw new ConflictError(fit.reason);
   await checkSpacing(tx, brandId, draft.id, at, brand.timezone, settings, i.exceptJobId);
   return { at, channel, draft, approval, settings };

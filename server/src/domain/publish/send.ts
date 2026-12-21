@@ -119,7 +119,7 @@ async function gate(tx: Tx, brandId: string, job: Job, r: Reads): Promise<Gated>
 
 /** The post: the first language's caption with its call to action, its hashtags, and the media in the platform's shape. */
 function requestFor(draft: Pick<DraftForPublish, 'kind' | 'content' | 'renders'>, channel: { platform: string; accountName: string }): PublishRequest {
-  const [copy] = copiesOf(draft.content);
+  const [copy] = copiesOf(draft.content, channel.platform);
   const { items } = mediaFor(draft as DraftForPublish, channel.platform);
   return {
     platform: channel.platform, accountName: channel.accountName,

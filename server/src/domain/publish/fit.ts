@@ -7,23 +7,35 @@ export type Copy = { language: string; caption: string; cta: string; hashtags: s
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
-/** The draft's copy per language, read defensively: Studio stores sentences, hashtags without # and a call to action. */
-export function copiesOf(content: unknown): Copy[] {
-  const copies = (content as { copies?: unknown } | null)?.copies;
-  if (!Array.isArray(copies)) return [];
-  return copies.map((c) => ({
-    language: str(c?.language),
-    caption: (Array.isArray(c?.sentences) ? c.sentences : []).map((s: { text?: unknown }) => str(s?.text)).filter(Boolean).join(' '),
-    cta: str(c?.cta),
-    hashtags: (Array.isArray(c?.hashtags) ? c.hashtags : []).map((h: unknown) => str(h).replace(/^#+/, '')).filter(Boolean).map((h: string) => `#${h}`),
-  }));
+const copyOf = (c: Record<string, any> | null | undefined): Copy => ({
+  language: str(c?.language),
+  caption: (Array.isArray(c?.sentences) ? c.sentences : []).map((s: { text?: unknown }) => str(s?.text)).filter(Boolean).join(' '),
+  cta: str(c?.cta),
+  hashtags: (Array.isArray(c?.hashtags) ? c.hashtags : []).map((h: unknown) => str(h).replace(/^#+/, '')).filter(Boolean).map((h: string) => `#${h}`),
+});
+
+/**
+ * The draft's copy per language, read defensively: Studio stores sentences, hashtags without # and a call to action.
+ * With a platform, a variant written for it replaces the master copy of its language (an empty call to action keeps the master's).
+ */
+export function copiesOf(content: unknown, platform?: string): Copy[] {
+  const c = content as { copies?: unknown; variants?: unknown } | null;
+  if (!Array.isArray(c?.copies)) return [];
+  const variants: Record<string, any>[] = platform && Array.isArray(c?.variants) ? c.variants.filter((v: any) => v?.channel === platform) : [];
+  return c.copies.map((m: Record<string, any>) => {
+    const master = copyOf(m);
+    const v = variants.find((x) => str(x?.language) === master.language);
+    if (!v) return master;
+    const own = copyOf(v);
+    return { ...own, cta: own.cta || master.cta };
+  });
 }
 
 /** The text that is posted: caption, call to action and hashtags. */
 const postText = (c: Copy) => [c.caption, c.cta, c.hashtags.join(' ')].filter(Boolean).join('\n\n');
 
 /** The longest posted text over the draft's languages, in characters (code points). */
-export const captionLength = (d: DraftForPublish) => Math.max(0, ...copiesOf(d.content).map((c) => [...postText(c)].length));
+export const captionLength = (d: DraftForPublish, platform?: string) => Math.max(0, ...copiesOf(d.content, platform).map((c) => [...postText(c)].length));
 
 export const isVideo = (r: Render) => r.type === 'video' || /\.(mp4|webm|mov)$/i.test(r.key);
 

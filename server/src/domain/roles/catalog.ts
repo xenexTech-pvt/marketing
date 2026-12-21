@@ -34,7 +34,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Drafts post copy from an approved plan item and the facts it may cite, and drafts fact entries for the Brand section.',
     excludes: 'Publishing, price changes, new claims',
     allowedActions: ['Read approved facts and the plan item', 'Save a draft version of the copy', 'Suggest a value for a brand field'],
-    runTypes: ['studio_copy', 'studio_alt', 'studio_voice', 'knowledge_draft'],
+    runTypes: ['studio_copy', 'studio_alt', 'studio_voice', 'studio_rewrite', 'knowledge_draft'],
   },
   {
     key: 'designer', name: 'Designer', kind: 'image',
