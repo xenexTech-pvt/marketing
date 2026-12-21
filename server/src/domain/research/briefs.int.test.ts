@@ -168,3 +168,21 @@ describe('export and hand-off', () => {
     await expect(withBrand(other, (tx) => getBrief(tx, other, b.id))).rejects.toBeInstanceOf(NotFoundError);
   });
 });
+
+it('discards a late answer after cancellation and records the spend',async()=>{
+ const brand=await t.makeBrand();
+ await seed(brand);
+ const b=await run(brand);
+ let release!:()=>void;
+ const held=new Promise<void>(resolve=>{release=resolve});
+ mockAi.queue(held.then(()=>answer()));
+ try{
+  const active=await startBrief(brand,b.id);
+  expect(active.state).toBe('running');
+  await expect.poll(()=>mockAi.calls.length,{timeout:10000}).toBe(1);
+  await withBrand(brand,tx=>cancelBrief(tx,brand,b.id));
+ }finally{release()}
+ const read=()=>withBrand(brand,tx=>getBrief(tx,brand,b.id));
+ await expect.poll(async()=>(await read()).actual,{timeout:10000}).not.toBeNull();
+ expect(await read()).toMatchObject({state:'cancelled',findings:[]});
+});

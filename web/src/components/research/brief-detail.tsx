@@ -45,7 +45,7 @@ export function BriefDetail({ brandId, brief: b }: { brandId: string; brief: Bri
         <Async q={costs} what="budget">
           {(c) => (
             <CostConfirm estimate={b.estimate!} remaining={c.remaining} pending={confirm.isPending} onConfirm={() => confirm.mutate()} onCancel={() => cancel.mutate()}>
-              {confirm.isPending ? 'Reading the evidence and writing the findings. This can take a minute.' : `Answering from ${b.counts.evidence ?? 0} evidence items, within your cap of NPR ${Number(b.budgetCapNpr).toLocaleString('en-IN')}.`}
+              {confirm.isPending ? 'Starting research…' : `Answering from ${b.counts.evidence ?? 0} evidence items, within your cap of NPR ${Number(b.budgetCapNpr).toLocaleString('en-IN')}.`}
             </CostConfirm>
           )}
         </Async>
