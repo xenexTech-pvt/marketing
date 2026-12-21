@@ -16,7 +16,7 @@ export type StoredSentence = { text: string; claim: boolean; factIds: string[] }
 export type StoredCopy = { language: string; sentences: StoredSentence[]; hashtags: string[]; cta: string };
 // claim and factIds work as on a sentence; a slide or scene stored before they were recorded has neither.
 // picture is the brief an image model is given for the slide's picture; it is never published.
-export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string; picture?: string; claim?: boolean; factIds?: string[] };
+export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string; /** What a screen reader says for the photograph. */ alt?: string; picture?: string; claim?: boolean; factIds?: string[] };
 export type StoredScene = { onScreenText: string; voiceover: string; shot: string; seconds: number; claim?: boolean; factIds?: string[] };
 export type DraftContent = {
   copies: StoredCopy[]; slides: StoredSlide[]; scenes: StoredScene[]; template: TemplateName; ratios: Ratio[];

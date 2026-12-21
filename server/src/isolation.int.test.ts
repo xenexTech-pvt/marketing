@@ -74,6 +74,7 @@ const BODY: Record<string, unknown> = {
   'PATCH /api/brands/:brandId/studio/drafts/:id': { slides: [{ headline: 'New', photoAssetId: '$asset' }] },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures/estimate': { slide: 0 },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures': { slide: 0 },
+  'POST /api/brands/:brandId/studio/drafts/:id/alt/suggest': { slide: 0 },
   'POST /api/brands/:brandId/approve/queue/:draftId/approve': { payloadHash: HASH, channelId: '$channel', scheduledAt: AT },
   'POST /api/brands/:brandId/approve/queue/:draftId/request-changes': { payloadHash: HASH, note: 'Fix the price' },
   'POST /api/brands/:brandId/approve/queue/:draftId/reject': { payloadHash: HASH, reason: 'No' },

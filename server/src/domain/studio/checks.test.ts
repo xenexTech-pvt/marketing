@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { F1, F2, fact } from '../../../test/fixtures/plan/facts.ts';
 import type { DraftContent, RenderRecord } from '../../db/schema/studio.ts';
-import { checkDraft, containsWord, numbersIn, type Finding } from './checks.ts';
+import { cardAlt, captionLimit, checkDraft, claimsOf, containsWord, numbersIn, type Finding } from './checks.ts';
 
 const kit = { colours: { primary: '#0f5257', text: '#141414', background: '#ffffff' } };
 const content = (o: Partial<DraftContent['copies'][number]> = {}, rest: Partial<DraftContent> = {}): DraftContent => ({
@@ -150,4 +150,53 @@ describe('checkDraft', () => {
     expect(only(run({ content: tags(11) }), 'many_hashtags')).toMatchObject([{ blocking: false }]);
     expect(only(run({ content: tags(10) }), 'many_hashtags')).toEqual([]);
   });
+});
+
+describe('claims', () => {
+  const cert = fact(F2, 'certification', 'Certified organic by NASAA');
+  it('a superlative, guarantee, health, finance or credential word no cited fact holds is an unbacked_claim (blocking)', () => {
+    for (const text of ['The best shawl in town.', 'Guaranteed warmth.', 'It cures colds.', 'Great returns for you.', 'Certified wool.']) {
+      const f = only(run({ content: sent(text) }), 'unbacked_claim');
+      expect([text, f.length, f[0]?.blocking]).toEqual([text, 1, true]);
+    }
+  });
+  it('is backed when a cited approved fact holds the word, and judged by whole words in the folded form', () => {
+    const c = sent('Certified organic wool.', [F1, F2]);
+    expect(only(run({ content: c, facts: [fact(F1), cert] }), 'unbacked_claim')).toEqual([]);
+    expect(claimsOf(c.copies[0] ? c : c, [fact(F1), cert]).filter((k) => k.kind === 'credential')).toMatchObject([{ backed: true, factId: F2 }, { backed: true, factId: F2 }]);
+    // an uncited fact does not back it; look-alike letters do not hide it
+    expect(only(run({ content: sent('Certified organic wool.'), facts: [fact(F1), cert] }), 'unbacked_claim')).toHaveLength(2);
+    expect(only(run({ content: sent('The b\u0435st shawl.') }), 'unbacked_claim')).toHaveLength(1);
+    expect(only(run({ content: sent('A bestseller.') }), 'unbacked_claim')).toEqual([]);
+  });
+  it('lists numbers and prices as claims too, without blocking them twice', () => {
+    const c = sent('NPR 4000 for 15% off');
+    const k = claimsOf(c, [fact(F1, 'price', 'NPR 4000, 15% off until 24 October')]);
+    expect(k).toMatchObject([{ kind: 'price', text: '4000', backed: true }, { kind: 'price', text: '15', backed: true }]);
+    expect(only(run({ content: sent('NPR 9999'), facts: [fact(F1)] }), 'unbacked_claim')).toEqual([]);
+    expect(claimsOf(sent('NPR 9999'), [fact(F1)])).toMatchObject([{ kind: 'price', backed: false }]);
+  });
+  it('reads claims in slides, scenes and the call to action', () => {
+    const f = run({ kind: 'carousel', content: content({ cta: 'Guaranteed delivery' }, { slides: [{ headline: 'The best', factIds: [F1] }, { headline: 'Two' }] }), renders: [] });
+    expect(only(f, 'unbacked_claim').map((x) => x.where).sort()).toEqual(['cta en', 'slide 1']);
+  });
+});
+
+describe('alt text', () => {
+  const photo = (alt?: string) => content({}, { slides: [{ headline: 'One', photoAssetId: 'p', ...(alt === undefined ? {} : { alt }) }] });
+  const f = (c: DraftContent) => run({ kind: 'static', content: c, assetsWithRights: new Set(['p']) });
+  it('a slide with a photograph and no alt text blocks (missing_alt); blank counts as none', () => {
+    expect(only(f(photo()), 'missing_alt')).toMatchObject([{ blocking: true, where: 'slide 1' }]);
+    expect(only(f(photo('  ')), 'missing_alt')).toHaveLength(1);
+    expect(only(f(photo('Tea gardens at dawn')), 'missing_alt')).toEqual([]);
+  });
+  it('a card with no photograph reads out as its own text', () => {
+    expect(only(run({ kind: 'static', content: content({}, { slides: [{ headline: 'One' }] }) }), 'missing_alt')).toEqual([]);
+    expect(cardAlt({ headline: 'Pashmina', subline: 'Hand-woven', badge: '15% off' })).toBe('Pashmina. Hand-woven. 15% off');
+  });
+});
+
+it('captionLimit', () => {
+  expect(captionLimit('x')).toBe(280);
+  expect(captionLimit('email')).toBeNull();
 });
