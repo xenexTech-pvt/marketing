@@ -7,7 +7,8 @@ export {
   approveBatch, approvedFacts, approveFact, editFact, enterFact, factHistory, findOrCreateSubject, listFacts, listSubjects,
   proposeFacts, rejectFact, resolveConflict, type Fact, type ProposedFact, type Subject,
 } from './facts/index.ts';
-export { createAsset, getAsset, listAssets } from './assets.ts';
+export { attachProof, createAsset, getAsset, libraryAssets, listAssets, setArchived, usableAssets } from './assets.ts';
+export { EXPIRING_DAYS, rightsOf, type RightsState, type RightsView } from './rights.ts';
 export { contrast, getPalette } from './palette/index.ts';
 export { readiness } from './readiness.ts';
 export { listImports } from './import/index.ts';

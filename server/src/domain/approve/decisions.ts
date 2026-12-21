@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import { approvals, approvalViews } from '../../db/schema/approve.ts';
-import { assets } from '../../db/schema/knowledge.ts';
 import { isUuid, currentTenantId, type Tx } from '../../db/tenant.ts';
 import { ConflictError, HttpError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { brandPrefix, underPrefix } from '../../storage/index.ts';
 import { audit } from '../audit/index.ts';
+import { usableAssets } from '../knowledge/index.ts';
 import { getSettings as getPlanSettings, weekStartOf } from '../plan/index.ts';
 import { payloadHash, payloadOf } from './hash.ts';
 import { plain, riskOf, textOf } from './risk.ts';
@@ -33,12 +33,7 @@ export async function ruleContext(tx: Tx, brandId: string, facts: ApprovedFact[]
   const now = new Date();
   // A fact past its expiry is not approved today, whatever list the caller passed.
   const live = facts.filter((f) => !f.expiresAt || Date.parse(f.expiresAt) > now.getTime());
-  const rights = new Map<string, Date | null>();
-  for (const a of await tx.select({ id: assets.id, rights: assets.rights }).from(assets).where(eq(assets.brandId, brandId))) {
-    const licensed = typeof a.rights.licence === 'string' && a.rights.licence.trim() !== '';
-    const until = a.rights.expiresAt ? new Date(a.rights.expiresAt) : null; // unparsable: NaN, never in the future
-    if (licensed && (!until || until.getTime() > now.getTime())) rights.set(a.id, until);
-  }
+  const rights = await usableAssets(tx, brandId, now);
   const industry = live
     .filter((f) => f.section === 'identity' && (f.field === 'industry' || f.field === 'sub_industry'))
     .map((f) => (typeof f.value === 'string' ? f.value : JSON.stringify(f.value)))

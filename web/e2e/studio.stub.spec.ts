@@ -386,10 +386,21 @@ test('errors show an error state with a way to retry', async ({ page }) => {
   await expect(page.getByRole('alert').filter({ hasText: 'The draft could not be loaded' })).toContainText('The draft broke.');
 });
 
-const asset = (id: string, filename: string, o: Record<string, any> = {}) => ({
-  id, sourceId: `s-${id}`, kind: 'photo', variant: null, rights: { licence: 'Own photo, all uses' }, licensed: true, createdAt: NOW,
-  source: { id: `s-${id}`, kind: 'upload', uri: `upload:${id}`, meta: { filename }, downloadUrl: IMG }, ...o,
-});
+// What the server says of an asset's rights (server/src/domain/knowledge/rights.ts), for the few cases the specs use.
+const rightsView = (r: { licence?: string; expiresAt?: string }) => {
+  const end = r.expiresAt ? Date.parse(r.expiresAt) : null;
+  if (!r.licence) return { state: 'missing', blocked: true, reason: 'No licence is on file', expiresAt: null, daysLeft: null };
+  if (end !== null && end <= Date.now()) return { state: 'expired', blocked: true, reason: `The licence ended on ${r.expiresAt!.slice(0, 10)}`, expiresAt: new Date(end).toISOString(), daysLeft: null };
+  return { state: 'ok', blocked: false, reason: null, expiresAt: end === null ? null : new Date(end).toISOString(), daysLeft: null };
+};
+const asset = (id: string, filename: string, o: Record<string, any> = {}) => {
+  const rights = o.rights ?? { licence: 'Own photo, all uses' };
+  return {
+    id, sourceId: `s-${id}`, kind: 'photo', variant: null, name: filename, folder: null, tags: [], proof: null, archivedAt: null,
+    rights, rightsView: rightsView(rights), licensed: !!rights.licence, createdAt: NOW,
+    source: { id: `s-${id}`, kind: 'upload', uri: `upload:${id}`, meta: { filename }, downloadUrl: IMG }, ...o,
+  };
+};
 const lastPatch = (w: World) => w.bodies.filter((b) => b.m === 'PATCH').at(-1)!.body;
 
 test('the back link opens the draft\'s own week, and the plain dashboard when the item is gone', async ({ page }) => {
@@ -458,7 +469,7 @@ test('scenes and caption sentences can be added and removed', async ({ page }) =
 test('a slide photo is picked from the brand assets: unlicensed and expired ones are shown as unavailable with the reason', async ({ page }) => {
   const assets = [
     asset('a-ok', 'shawl.jpg'),
-    asset('a-none', 'untitled.jpg', { licensed: false, rights: {} }),
+    asset('a-none', 'untitled.jpg', { rights: {} }),
     asset('a-old', 'old-campaign.jpg', { rights: { licence: 'Agency, one season', expiresAt: '2025-01-31' } }),
     asset('a-logo', 'logo.png', { kind: 'logo' }),
   ];
@@ -467,8 +478,8 @@ test('a slide photo is picked from the brand assets: unlicensed and expired ones
   await page.getByRole('button', { name: 'Choose a photo for slide 2' }).click();
   const list = page.getByRole('group', { name: 'Photos for slide 2' });
   await expect(list.getByText('logo.png')).toHaveCount(0);
-  await expect(list.getByRole('listitem').filter({ hasText: 'untitled.jpg' })).toContainText('Unavailable: No licence recorded.');
-  await expect(list.getByRole('listitem').filter({ hasText: 'old-campaign.jpg' })).toContainText('Unavailable: The licence expired on 2025-01-31.');
+  await expect(list.getByRole('listitem').filter({ hasText: 'untitled.jpg' })).toContainText('Unavailable: No licence is on file. Fix it in Assets.');
+  await expect(list.getByRole('listitem').filter({ hasText: 'old-campaign.jpg' })).toContainText('Unavailable: The licence ended on 2025-01-31. Fix it in Assets.');
   await expect(list.getByRole('button', { name: /untitled.jpg/ })).toBeDisabled();
   await expect(list.getByRole('button', { name: /old-campaign.jpg/ })).toBeDisabled();
   await list.getByRole('button', { name: /shawl.jpg/ }).click();
@@ -496,7 +507,7 @@ test('a brand without photos says where to add one', async ({ page }) => {
   await page.goto(`/app/b/${B}/studio/drafts/d-1`);
   await page.getByRole('button', { name: 'Choose a photo for slide 3' }).click();
   await expect(page.getByRole('group', { name: 'Photos for slide 3' })).toContainText('The brand has no photos yet');
-  await expect(page.getByRole('link', { name: 'Sources' })).toHaveAttribute('href', `/app/b/${B}/brand/sources`);
+  await expect(page.getByRole('group', { name: 'Photos for slide 3' }).getByRole('link', { name: 'Assets' })).toHaveAttribute('href', `/app/b/${B}/assets`);
 });
 
 test('on a phone the editor fits the screen: the header buttons wrap, every hashtag shows and the nav shows Studio', async ({ page }) => {

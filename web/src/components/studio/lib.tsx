@@ -56,9 +56,9 @@ export const useAssets = (b: string) =>
 
 /** Why an asset cannot go on a slide (the server refuses a photo without a live licence), or null when it can. */
 export function whyUnavailable(a: Asset): string | null {
-  if (!a.licensed) return 'No licence recorded.';
-  const expires = a.rights.expiresAt ? Date.parse(a.rights.expiresAt) : NaN;
-  return !Number.isNaN(expires) && expires < Date.now() ? `The licence expired on ${a.rights.expiresAt!.slice(0, 10)}.` : null;
+  const v = a.rightsView;
+  if (!v.blocked) return null;
+  return `${v.reason}. Fix it in Assets.`;
 }
 
 export const runKey = (b: string, id: string) => [...root(b), 'run', id] as const;

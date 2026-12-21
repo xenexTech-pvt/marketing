@@ -48,6 +48,7 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/knowledge/drafts': { section: 'positioning', field: 'value_proposition' },
   'POST /api/brands/:brandId/knowledge/assets': { sourceId: '$source', kind: 'photo', rights: { licence: 'Own work' } },
   'PATCH /api/brands/:brandId/knowledge/assets/:id': { variant: 'square' },
+  'POST /api/brands/:brandId/knowledge/assets/:id/proof': { sourceId: '$source' },
   'PUT /api/brands/:brandId/knowledge/palette': { colours: [{ hex: '#0f5257', role: 'primary' }] },
   'POST /api/brands/:brandId/research/targets': { competitorId: '$competitor', url: 'https://rival.example/offers' },
   'POST /api/brands/:brandId/research/targets/suggest': { competitorId: '$competitor' },

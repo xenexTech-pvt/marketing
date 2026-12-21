@@ -11,6 +11,7 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 export const storedFactStatuses = ['approved', 'unverified', 'inferred', 'conflicting', 'rejected'] as const;
 export const factOrigins = ['stated', 'inferred', 'owner'] as const;
 export const assetKinds = ['logo', 'font', 'photo', 'other'] as const;
+export const assetFolders = ['brand_kit', 'product', 'campaigns', 'customer_content', 'licensed'] as const;
 export const paletteRoles = ['primary', 'secondary', 'accent', 'text', 'background'] as const;
 export const paletteOrigins = ['logo', 'site', 'guide', 'owner'] as const;
 export const importStages = ['fetch', 'estimate', 'extract', 'verify', 'done'] as const;
@@ -84,6 +85,14 @@ export const assets = pgTable(
     kind: text('kind', { enum: assetKinds }).notNull(),
     variant: text('variant'),
     rights: jsonb('rights').$type<AssetRights>().notNull().default({}),
+    /** The name shown in the library; the upload's file name when empty. */
+    name: text('name'),
+    folder: text('folder', { enum: assetFolders }),
+    tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+    /** The consent or licence file that backs the rights record. */
+    proofSourceId: uuid('proof_source_id').references(() => sources.id),
+    /** An archived asset stays on record but no post, draft or approval may use it. */
+    archivedAt: timestamptz('archived_at'),
     createdAt: createdAt(),
   },
   (t) => [index('assets_brand').on(t.brandId), ...brandPolicies('assets')],

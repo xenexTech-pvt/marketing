@@ -174,25 +174,80 @@ export const AssetRights = z
   })
   .openapi('AssetRights');
 
+const folders = ['brand_kit', 'product', 'campaigns', 'customer_content', 'licensed'] as const;
+export const AssetFolder = z.enum(folders).openapi('AssetFolder');
+/** A folder or none, built apart from AssetFolder so the named schema stays a plain enum. */
+const MaybeFolder = z.enum(folders).nullable();
+export const RightsState = z
+  .enum(['ok', 'expiring', 'missing', 'no_consent', 'expired'])
+  .openapi('RightsState', { description: 'missing, no_consent and expired block every use; expiring still allows it.' });
+export const RightsView = z
+  .object({
+    state: RightsState,
+    blocked: z.boolean(),
+    reason: z.string().nullable(),
+    expiresAt: z.string().nullable(),
+    daysLeft: z.number().int().nullable(),
+  })
+  .openapi('RightsView');
+const AssetTags = z.array(z.string().trim().min(1).max(40)).max(20);
+
 export const Asset = z
   .object({
     id,
     sourceId: z.string(),
     kind: AssetKind,
     variant: z.string().nullable().openapi({ example: 'white on transparent' }),
+    name: z.string().openapi({ description: 'The library name; the file name when none was given.' }),
+    folder: MaybeFolder,
+    tags: z.array(z.string()),
     rights: AssetRights,
+    /** What the rights record allows today. Studio and Approve judge by this. */
+    rightsView: RightsView,
     licensed: z.boolean().openapi({ description: 'True when rights.licence is filled in.' }),
     source: FactSource,
+    /** The consent or licence file backing the rights, if one is attached. */
+    proof: z.object({ id: z.string(), filename: z.string(), downloadUrl: z.string() }).nullable(),
+    archivedAt: z.string().nullable(),
     createdAt: z.string(),
   })
   .openapi('Asset');
 
 export const AssetCreate = z
-  .object({ sourceId: z.string(), kind: AssetKind, variant: z.string().trim().max(200).nullable().optional(), rights: AssetRights.optional() })
+  .object({
+    sourceId: z.string(), kind: AssetKind, variant: z.string().trim().max(200).nullable().optional(), rights: AssetRights.optional(),
+    name: z.string().trim().min(1).max(200).optional(), folder: MaybeFolder.optional(), tags: AssetTags.optional(),
+  })
   .openapi('AssetCreate', { description: 'Registers a completed upload as an asset.' });
 export const AssetUpdate = z
-  .object({ kind: AssetKind.optional(), variant: z.string().trim().max(200).nullable().optional(), rights: AssetRights.optional() })
+  .object({
+    kind: AssetKind.optional(), variant: z.string().trim().max(200).nullable().optional(), rights: AssetRights.optional(),
+    name: z.string().trim().min(1).max(200).nullable().optional(), folder: MaybeFolder.optional(), tags: AssetTags.optional(),
+  })
   .openapi('AssetUpdate', { description: '`rights` replaces the stored rights.' });
+export const AssetProofAttach = z
+  .object({ sourceId: z.string() })
+  .openapi('AssetProofAttach', { description: 'Attaches a completed upload as the proof. On a photo of people it records the consent.' });
+
+export const AssetLibraryQuery = z.object({
+  q: z.string().trim().max(200).optional().openapi({ description: 'Matches name, tags, owner, licence and file name.' }),
+  folder: AssetFolder.optional(),
+  state: RightsState.optional(),
+  archived: z.enum(['no', 'only']).optional().openapi({ description: 'Archived assets are left out unless this is `only`.' }),
+});
+export const AssetLibrary = z
+  .object({
+    items: z.array(Asset),
+    counts: z
+      .object({
+        total: z.number().int(),
+        archived: z.number().int(),
+        byState: z.record(z.string(), z.number().int()),
+        byFolder: z.record(z.string(), z.number().int()),
+      })
+      .openapi({ description: 'Over every live asset of the brand, whatever the filters.' }),
+  })
+  .openapi('AssetLibrary');
 
 // ── Palette ────────────────────────────────────────────────────────────────
 
@@ -377,6 +432,7 @@ export type BrandTemplateOut = z.infer<typeof BrandTemplate>;
 export type FactSourceOut = z.infer<typeof FactSource>;
 export type ImportRunOut = z.infer<typeof ImportRun>;
 export type AssetOut = z.infer<typeof Asset>;
+export type AssetLibraryOut = z.infer<typeof AssetLibrary>;
 export type PaletteOut = z.infer<typeof Palette>;
 export type ReadinessOut = z.infer<typeof Readiness>;
 export type BrandBookOut = z.infer<typeof BrandBook>;

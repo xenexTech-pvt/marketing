@@ -1982,6 +1982,223 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/brands/{brandId}/knowledge/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Matches name, tags, owner, licence and file name. */
+                    q?: string;
+                    folder?: components["schemas"]["AssetFolder"];
+                    /** @description missing, no_consent and expired block every use; expiring still allows it. */
+                    state?: components["schemas"]["RightsState"];
+                    /** @description Archived assets are left out unless this is `only`. */
+                    archived?: "no" | "only";
+                };
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AssetLibrary"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/assets/{id}/proof": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssetProofAttach"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Asset"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/assets/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Asset"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/assets/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Asset"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/knowledge/palette": {
         parameters: {
             query?: never;
@@ -8193,10 +8410,22 @@ export interface components {
             kind: components["schemas"]["AssetKind"];
             /** @example white on transparent */
             variant: string | null;
+            /** @description The library name; the file name when none was given. */
+            name: string;
+            /** @enum {string|null} */
+            folder: "brand_kit" | "product" | "campaigns" | "customer_content" | "licensed" | null;
+            tags: string[];
             rights: components["schemas"]["AssetRights"];
+            rightsView: components["schemas"]["RightsView"];
             /** @description True when rights.licence is filled in. */
             licensed: boolean;
             source: components["schemas"]["FactSource"];
+            proof: {
+                id: string;
+                filename: string;
+                downloadUrl: string;
+            } | null;
+            archivedAt: string | null;
             createdAt: string;
         };
         /** @enum {string} */
@@ -8215,18 +8444,58 @@ export interface components {
             attribution?: string;
             modelRelease?: boolean;
         };
+        RightsView: {
+            state: components["schemas"]["RightsState"];
+            blocked: boolean;
+            reason: string | null;
+            expiresAt: string | null;
+            daysLeft: number | null;
+        };
+        /**
+         * @description missing, no_consent and expired block every use; expiring still allows it.
+         * @enum {string}
+         */
+        RightsState: "ok" | "expiring" | "missing" | "no_consent" | "expired";
         /** @description Registers a completed upload as an asset. */
         AssetCreate: {
             sourceId: string;
             kind: components["schemas"]["AssetKind"];
             variant?: string | null;
             rights?: components["schemas"]["AssetRights"];
+            name?: string;
+            /** @enum {string|null} */
+            folder?: "brand_kit" | "product" | "campaigns" | "customer_content" | "licensed" | null;
+            tags?: string[];
         };
         /** @description `rights` replaces the stored rights. */
         AssetUpdate: {
             kind?: components["schemas"]["AssetKind"];
             variant?: string | null;
             rights?: components["schemas"]["AssetRights"];
+            name?: string | null;
+            /** @enum {string|null} */
+            folder?: "brand_kit" | "product" | "campaigns" | "customer_content" | "licensed" | null;
+            tags?: string[];
+        };
+        AssetLibrary: {
+            items: components["schemas"]["Asset"][];
+            /** @description Over every live asset of the brand, whatever the filters. */
+            counts: {
+                total: number;
+                archived: number;
+                byState: {
+                    [key: string]: number;
+                };
+                byFolder: {
+                    [key: string]: number;
+                };
+            };
+        };
+        /** @enum {string} */
+        AssetFolder: "brand_kit" | "product" | "campaigns" | "customer_content" | "licensed";
+        /** @description Attaches a completed upload as the proof. On a photo of people it records the consent. */
+        AssetProofAttach: {
+            sourceId: string;
         };
         Palette: {
             colours: components["schemas"]["PaletteColour"][];
