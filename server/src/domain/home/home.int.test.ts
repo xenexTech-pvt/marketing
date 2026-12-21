@@ -11,7 +11,7 @@ import { approveFact, approvedFacts, enterFact, listFacts, proposeFacts, resolve
 import { addItem, approveWeek, createCampaign, getWeek, setSettings } from '../plan/index.ts';
 import { approveBrief, storeBrief } from '../plan/brief.ts';
 import { briefSections } from '../plan/enums.ts';
-import { createChannel, cancelJob, confirmManual, resolveUnknown, scheduleJob } from '../publish/index.ts';
+import { createChannel, cancelJob, confirmManual, resolveUnknown, scheduleJob, setSettings as setPublishSettings } from '../publish/index.ts';
 import { fakeReads } from '../publish/fake-reads.ts';
 import { decideOpportunity, generateOpportunities } from '../research/index.ts';
 import { addDays, todayIn as dayIn } from '../plan/index.ts';
@@ -96,6 +96,8 @@ describe('each kind appears from seeded data and goes when it is dealt with', ()
     use();
     const brand = await t.makeBrand();
     const channel = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'facebook', accountName: '@brand' }));
+    // Three posts at one time: this test is about Home's items, not the spacing rule.
+    await withBrand(brand, (tx) => setPublishSettings(tx, brand, { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 0 }));
     const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
     const job = async (state: string) => {
       const d = pub.add(brand);

@@ -4,6 +4,14 @@ Source: the "AI Marketing OS product walkthrough" design canvas (27 screens, S01
 
 Rules for every phase: follow `CLAUDE.md` (brand data inside `withBrand`, model calls through `extract` and `generateImages`, publishing only through `validApproval`, migrations generated). Each new screen needs the mockup's ready, loading, empty, error and (once roles exist) denied states, and a Playwright spec. Mockup screens carry numbered notes: read them with the screen and copy the rules into the module's design doc.
 
+## Decision 2026-12-21: login stays out
+
+The owner opted out of login for now. Not planned until they say so: S01 Sign-in, users, roles, MFA, tenant from the request, separate approvers, and the denied state on every screen. The product keeps one tenant (`TENANT_SLUG`) and the actor `operator`. Phase 3 item 1 and the S27 people and roles parts below are on hold; the API must stay behind something that authenticates until that changes (`docs/status.md` section 4).
+
+## Progress
+
+Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. Still to do in Phase 1: Meta live, Results, Learn, comment inbox, S07 Research workspace, S08 Strategy, the claim, alt-text and voice checks.
+
 ## Phase 1: close the MVP loop
 
 The MVP is Meta live, live models, Results, Learn and a comment inbox (decided 2026-12-13). Items marked (MVP) come from that scope; the rest are mockup gaps that sit inside the same loop.
@@ -41,7 +49,7 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 
 Before the API is exposed or a second tenant exists (`docs/status.md` section 4):
 
-1. Login, users, roles, MFA, tenant from the request (S01, S27). Replace the `operator` actor in audit and approval rows. This unlocks the denied states and separate approvers.
+1. On hold (login is out, see the decision above): login, users, roles, MFA, tenant from the request (S01, S27). It would replace the `operator` actor in audit and approval rows and unlock the denied states and separate approvers.
 2. Workflows (S21): one list of runs across modules, pause, resume, emergency pause.
 3. Models (S23): routing and privacy tiers, per-brand choice. AI roles and prompts as data with versions (S22).
 4. Integrations (S24) beyond Meta, secrets vault.
