@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Async, MutationError, PageHeader, useBrandId } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, useBrandId, WriteScope } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { CHANNELS, PILLARS, useAct, useSettings, type Settings } from './lib';
 import { WEEKDAYS } from '@/lib/time';
@@ -13,7 +13,8 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title="Plan settings" description="Where the brand posts, how often, and what it talks about. Drafts follow these." />
-      <Async q={q} what="settings">{(s) => <Form brandId={brandId} s={s} />}</Async>
+      <ReadOnlyNote need="editor" />
+      <Async q={q} what="settings">{(s) => <WriteScope need="editor" quiet><Form brandId={brandId} s={s} /></WriteScope>}</Async>
     </>
   );
 }
@@ -84,7 +85,7 @@ function Form({ brandId, s }: { brandId: string; s: Settings }) {
 
       <MutationError error={save.error} />
       <div className="flex items-center gap-3">
-        <button type="submit" className="btn btn-primary" disabled={save.isPending || invalid}>{save.isPending ? 'Saving…' : 'Save settings'}</button>
+        <Can need="editor"><button type="submit" className="btn btn-primary" disabled={save.isPending || invalid}>{save.isPending ? 'Saving…' : 'Save settings'}</button></Can>
         {invalid ? <span className="text-sm text-danger">Posts per week must be 1 to 14, and weights cannot be negative.</span> : null}
         {saved ? <span role="status" className="text-sm text-muted">Saved</span> : null}
       </div>

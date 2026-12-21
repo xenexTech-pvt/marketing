@@ -12,3 +12,4 @@ export { EXPIRING_DAYS, rightsOf, type RightsState, type RightsView } from './ri
 export { contrast, getPalette } from './palette/index.ts';
 export { readiness } from './readiness.ts';
 export { listImports } from './import/index.ts';
+export { audienceSegments, createProduct, productTable, setPrice } from './products.ts';

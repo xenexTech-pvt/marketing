@@ -11,8 +11,12 @@
 @source "../../components/assets";
 @source "../../components/approve";
 @source "../../components/publish";
+@source "../../components/crm";
 @source "../../components/results";
 @source "../../components/inbox";
+@source "../../components/paid";
+@source "../../components/journeys";
+@source "../../components/seo";
 @source "../../components/home";
 @source "../../components/costs";
 @source "../../components/settings";

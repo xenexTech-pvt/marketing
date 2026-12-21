@@ -8,7 +8,8 @@ import { config } from '../config.ts';
 import type { Money } from '../contracts/common.ts';
 import { tenantOf, withBrand } from '../db/tenant.ts';
 import { estimateCost, recordCost, remainingMonthlyCap } from '../domain/costs/index.ts';
-import { assertRoleOn } from '../domain/roles/guard.ts';
+import { assertAiAllowed } from '../domain/roles/guard.ts';
+import { rolePrompt } from '../domain/roles/prompts.ts';
 import { BudgetError } from '../http/errors.ts';
 import { estimateTokens, type AiPart } from './estimate.ts';
 import { AiError } from './errors.ts';
@@ -98,7 +99,9 @@ export async function extract<T>(o: {
   // shortcut: the estimates modules compute for a run (estimateCost with their own caps) leave this allowance out; add it there when a paid model gets thinkingTokens.
   const maxOutputTokens = (o.maxOutputTokens ?? DEFAULT_MAX_OUTPUT) + (modelEntry(model).thinkingTokens ?? 0);
   const jsonSchema = JSON.stringify(z.toJSONSchema(o.schema, { unrepresentable: 'any' }));
-  const system = `${o.system}\n\nAnswer with one JSON object and nothing else. It must match this JSON Schema:\n${jsonSchema}`;
+  // The role's active prompt (Owner-edited, versioned) and the data-not-instructions rules come first, the call site's own task after.
+  const preamble = await withBrand(o.brandId, (tx) => rolePrompt(tx, o.runType));
+  const system = `${preamble ? `${preamble}\n\n` : ''}${o.system}\n\nAnswer with one JSON object and nothing else. It must match this JSON Schema:\n${jsonSchema}`;
   const messages: ModelMessage[] = [
     {
       role: 'user',
@@ -117,7 +120,7 @@ export async function extract<T>(o: {
     // The check and a cost row reserving the estimate commit together, one tenant transaction at a
     // time, so concurrent calls cannot each spend the same remainder. The row gets the real usage below.
     await withBrand(o.brandId, async (tx) => {
-      await assertRoleOn(tx, o.brandId, o.runType);
+      await assertAiAllowed(tx, o.brandId, o.runType, estimate.npr);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-cap:${await tenantOf(tx)}`}, 0))`);
       if(o.attempt && (await tx.execute(sql`select 1 from cost_events where id = ${cost.id}`)).rows.length)
         throw new AiError('This call was interrupted. Check its cost before retrying.',true);

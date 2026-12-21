@@ -42,7 +42,8 @@ server/
 | Costs (base) | `costs` | `cost_events` (`core.ts`) | `/brands/{brandId}/costs` | none |
 | Audit (base) | `audit` | `audit_events` (`core.ts`) | `/brands/{brandId}/audit` (filters: actor, action, result, from, to, limit), `/brands/{brandId}/audit/verify` | none |
 | Workflows | `runs` | none: reads each module's run table and `publish_jobs` | `/brands/{brandId}/runs`, `/runs/{id}`, `/runs/{id}/cancel`, `/runs/{id}/retry` | none |
-| AI roles | `roles` | `ai_role_settings` (`roles.ts`) | `/brands/{brandId}/roles` (GET, PUT `{role, enabled}`) | none |
+| AI roles | `roles` | `ai_role_settings` (`roles.ts`), `ai_role_prompts`, `ai_role_budgets` (`platform.ts`) | `/brands/{brandId}/roles` (GET, PUT `{role, enabled}`), `/roles/prompts`, `/roles/prompt`, `/roles/prompt/rollback`, `/roles/budget` | none |
+| Platform controls | `controls` (emergency pause, tenant cap, job switches; read by `ai`, `search`, `roles`, `publish`) | `tenant_controls`, `schedule_controls`, `secret_rotations` (`platform.ts`) | routes live in Workflows (`/workflows/schedules`, `/schedules/run`, `/emergency`, `/dead-letter`) and Settings (`/settings/cap`, `/settings/secrets`) | none |
 | Brand | `knowledge` | `subjects`, `facts`, `assets`, `palette_colours`, `import_runs` (`knowledge.ts`) | `/brands/{brandId}/knowledge` | `brand-import.ts` |
 | Research | `research` | `watch_targets`, `watch_schedules`, `watch_runs`, `competitor_profiles`, `observations`, `opportunities`, `battlecards`, `discovery_runs`, `discovery_candidates` (`research.ts`) | `/brands/{brandId}/research` | `research-watch.ts` (hourly schedule), `research-discovery.ts` |
 | Plan | `plan` | `plan_settings`, `campaigns`, `campaign_briefs`, `week_plans`, `plan_items`, `plan_runs`, `strategies` (`plan.ts`) | `/brands/{brandId}/plan` | `plan-draft.ts` |
@@ -50,7 +51,10 @@ server/
 | Approve | `approve` | `approvals`, `approval_views`, `approve_settings` (`approve.ts`) | `/brands/{brandId}/approve` | none |
 | Publish | `publish` | `channels`, `publish_jobs`, `publish_settings` (`publish.ts`) | `/brands/{brandId}/publish` | `publish-run.ts` (every-minute schedule) |
 | Results | `results` | `result_metrics`, `result_syncs`, `learnings` (`results.ts`) | `/brands/{brandId}/results` | `results-ingest.ts` (daily schedule) |
+| Journeys | `journeys` | `journeys`, `journey_templates`, `journey_enrolments`, `journey_sends`, `journey_suppressions` (`journeys.ts`) | `/brands/{brandId}/journeys`, public `/unsubscribe/{token}` | `journey-run.ts` (one workflow per enrolment, every-minute scan) |
 | Inbox | `inbox` | `inbox_items`, `inbox_replies` (`inbox.ts`) | `/brands/{brandId}/inbox` | `inbox-sync.ts` (ten-minute schedule, reads only) |
+| CRM | `crm` | `crm_contacts`, `crm_consents`, `crm_notes`, `crm_activity` (`crm.ts`) | `/brands/{brandId}/crm` | none |
+| SEO and GEO | `seo` | `seo_audits`, `seo_topics`, `seo_geo_checks`, `seo_answers`, `seo_briefs` (`seo.ts`) | `/brands/{brandId}/seo` | `seo-audit.ts` (a run per audit, no schedule) |
 | Home | `home` | none | `/brands/{brandId}/home` | none |
 | Settings | `settings` | `model_choices`, `integration_checks` (`settings.ts`) | `/brands/{brandId}/settings` (`/models`, `/integrations`, `/integrations/test`) | none |
 
@@ -68,7 +72,10 @@ What each module's folder holds beyond `routes.ts` and `index.ts`:
 | `publish` | `capabilities.ts`, `fit.ts`, `schedule.ts`, `state.ts` (the job state machine), `send.ts`, `manual.ts`, `channels.ts`, `connectors/` (`types.ts`, `manual.ts`, `mock.ts`), `reads.ts` (the one read of Approve and Studio), `summary.ts` |
 | `settings` | `models.ts` (the model list with price and key presence, the per-task choice), `integrations.ts` (the connection list and the checks `checkers` runs; tests swap them) |
 | `results` | `metrics.ts` (`MetricsSource`, the fake), `meta-source.ts`, `ingest.ts` (the fetch), `manual.ts`, `overview.ts` (roll-ups), `learn.ts` (Learn, `acceptedLearnings`); reads Publish only through its `index.ts` |
+| `crm` | `contacts.ts` (list, create, convert an Inbox lead, stage, owner, notes, consent, `hasConsent`, `leadsSummary`), `keys.ts` (email and phone keys, masking), `score.ts`, `csv.ts`, `portability.ts` (import, export), `journeys.ts` (`crmContacts`, the `JourneyContacts` implementation) |
+| `journeys` | `contacts.ts` (the `JourneyContacts` interface, `FakeContacts`, `contactsSource` = the CRM's `crmContacts`), `store.ts` (journeys, templates, suppressions, send check, start), `send.ts` (every send's checks), `run.ts` (advance, scan), `unsubscribe.ts` |
 | `inbox` | `source.ts` (the `CommentSource` interface, `FakeSource`, `sourceFor`), `meta.ts` (Graph API), `triage.ts` (human-only rules, answer times, number check), `classify.ts`, `draft.ts` (reply from approved facts, flags), `items.ts` (pull, queue, assign, status, hide, escalate), `reply.ts` (edit, approve, send, unknown outcome), `detail.ts` |
+| `paid` | `limits.ts` (the caps, `committed`), `campaigns.ts` (plan, `problemsOf`, approve, launch, pause, resume), `connector.ts` (`AdsConnector`, `FakeAdsConnector`; none connected), `reads.ts` (the one read of Studio and Approve), `results.ts` (by day, `paidSummary` for Results), `totals.ts`, `view.ts`; the gate for an ad plan is `approve/ad.ts` |
 | `home` | `collect.ts` (one reader per module), `rank.ts`; `readers` is where tests swap Studio and Publish |
 
 Rules of the layout:
@@ -94,7 +101,7 @@ web/
    │  └─ time.ts  money.ts  labels.ts  utils.ts  url.ts (httpUrl: the only way text becomes a link)
    ├─ components/
    │  ├─ app/                 shell and shared product components (section 4)
-   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
+   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ paid/ crm/ journeys/ seo/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
    │  └─ brand.tsx, Aurora.tsx, …   landing-page components
    └─ app/
       ├─ (marketing)/         the landing page

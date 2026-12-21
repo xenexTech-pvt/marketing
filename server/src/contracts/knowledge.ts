@@ -382,6 +382,16 @@ export const Readiness = z
     score: z.number().int().openapi({ description: '0 to 100. Not rescaled: 70 is the most this sprint can reach.' }),
     band: z.enum(['blocked', 'draft_only', 'limited_pilot', 'automation']).openapi({ description: 'Any gate makes it blocked.' }),
     gates: z.array(z.object({ label: z.string(), fixPath: FixLink })).openapi({ description: 'Mandatory blockers; shown above the score.' }),
+    stages: z
+      .array(
+        z.object({
+          key: z.enum(['drafting', 'approving', 'publishing']),
+          label: z.string(),
+          blocked: z.boolean(),
+          reasons: z.array(z.object({ label: z.string(), fixPath: FixLink })),
+        }),
+      )
+      .openapi({ description: 'What each stage still needs from the brand, each reason linking to where it is fixed. Computed from the same data as the score.' }),
     dimensions: z.array(
       z.object({
         key: z.string(),
@@ -461,3 +471,78 @@ export type AssetLibraryOut = z.infer<typeof AssetLibrary>;
 export type PaletteOut = z.infer<typeof Palette>;
 export type ReadinessOut = z.infer<typeof Readiness>;
 export type BrandBookOut = z.infer<typeof BrandBook>;
+
+
+// ── Products with prices, audience segments ───────────────────────────────
+
+export const PriceOffer = z
+  .object({
+    factId: z.string(),
+    value: FactValue,
+    unit: z.string().nullable(),
+    status: FactStatus,
+    origin: z.enum(['stated', 'inferred', 'owner']),
+    verifiedBy: z.string().nullable(),
+    verifiedAt: z.string().nullable(),
+    expiresAt: z.string().nullable().openapi({ description: 'The end of the price\'s validity; null when it has none.' }),
+    source: z.object({ id: z.string(), kind: z.enum(['page', 'upload']), uri: z.string(), title: z.string().nullable() }).nullable(),
+    quote: z.string().nullable(),
+    citable: z.boolean().openapi({ description: 'True only for an approved, unexpired price: the only kind a draft may quote.' }),
+  })
+  .openapi('PriceOffer');
+
+export const ProductRow = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    sku: z.string().nullable(),
+    description: z.string().nullable(),
+    state: z.enum(['verified', 'unverified', 'conflict', 'expired', 'unknown']).openapi({
+      description: '`unknown`: no price fact at all; the screen shows [ask owner]. `verified`: an approved, unexpired price.',
+    }),
+    price: orNull(PriceOffer).openapi({ description: 'The approved price, else the one waiting for approval or past its end; null when there is none.' }),
+    rivals: z.array(PriceOffer).openapi({ description: 'The conflicting prices, while `state` is conflict.' }),
+    claims: z.number().int().openapi({ description: 'Approved claims about the product.' }),
+  })
+  .openapi('ProductRow');
+
+export const ProductCreate = z
+  .object({
+    name: z.string().trim().min(1).max(200),
+    sku: z.string().trim().min(1).max(100).optional(),
+    description: z.string().trim().min(1).max(10_000).optional(),
+    language: z.string().min(2).max(10),
+  })
+  .openapi('ProductCreate', { description: 'A product and the owner\'s own name, SKU and description. A price is never part of this: set it with PUT products/{id}/price.' });
+
+export const PriceSet = z
+  .object({
+    value: z.union([z.string().min(1).max(200), z.number()]),
+    unit: z.string().trim().min(1).max(20),
+    expiresAt: isoTime.nullable().optional().openapi({ description: 'When the price stops being valid; null for no end.' }),
+    language: z.string().min(2).max(10),
+  })
+  .openapi('PriceSet', { description: 'Approver only. The price becomes an approved fact (origin owner) that drafts may cite.' });
+
+export const Segment = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    pains: z.array(z.string()),
+    channels: z.array(z.string()),
+    problem: z.string().nullable(),
+    desiredOutcome: z.string().nullable(),
+    language: z.string().nullable(),
+    factIds: z.array(z.string()).openapi({ description: 'The approved facts this segment is made of.' }),
+  })
+  .openapi('Segment');
+export const SegmentList = z
+  .object({
+    items: z.array(Segment),
+    waiting: z.number().int().openapi({ description: 'Segment facts still waiting for approval; they are not in `items`.' }),
+  })
+  .openapi('SegmentList', { description: 'Approved segments only: a segment without an approved fact is not listed.' });
+export type PriceOfferOut = z.infer<typeof PriceOffer>;
+export type ProductRowOut = z.infer<typeof ProductRow>;
+export type SegmentListOut = z.infer<typeof SegmentList>;

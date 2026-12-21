@@ -7,9 +7,11 @@ import { isUniqueViolation } from '../db/client.ts';
 import { runStates } from '../db/schema/core.ts';
 import { planRuns } from '../db/schema/plan.ts';
 import { discoveryRuns, watchRuns } from '../db/schema/research.ts';
+import { seoAudits } from '../db/schema/seo.ts';
 import { studioRuns } from '../db/schema/studio.ts';
 import { withBrand, type Tx } from '../db/tenant.ts';
 import { audit } from '../domain/audit/index.ts';
+import { EmergencyPauseError } from '../domain/controls/index.ts';
 import { RoleOffError } from '../domain/roles/guard.ts';
 import { ConflictError, HttpError } from '../http/errors.ts';
 import { logger } from '../log.ts';
@@ -33,7 +35,7 @@ export function runError(e: unknown): string {
  * True when retrying cannot help: an answer the model will not change (a refusal, off-schema output) or a bad request.
  * An outage, the monthly cap (402), a switched-off AI role and anything unknown can be retried.
  */
-export const isFinal = (e: unknown): boolean => (e instanceof AiError && !e.retryable) || (e instanceof HttpError && e.status !== 402 && !(e instanceof RoleOffError));
+export const isFinal = (e: unknown): boolean => (e instanceof AiError && !e.retryable) || (e instanceof HttpError && e.status !== 402 && !(e instanceof RoleOffError) && !(e instanceof EmergencyPauseError));
 
 /** The one queue. Enqueue with DBOS.startWorkflow(fn, { queueName: QUEUE }). */
 export const QUEUE = 'default';
@@ -76,7 +78,7 @@ export async function retryWorkflow<T>(workflowId: string): Promise<WorkflowHand
 
 /** A run table that records its workflow ID: the module's getRun (404 outside the brand) and the names its audit events use. */
 export type RunTable = {
-  table: typeof planRuns | typeof studioRuns | typeof watchRuns | typeof discoveryRuns;
+  table: typeof planRuns | typeof studioRuns | typeof watchRuns | typeof discoveryRuns | typeof seoAudits;
   get: (tx: Tx, brandId: string, runId: string) => Promise<{ state: RunState; workflowId: string | null }>;
   /** `<action>.cancel`, `<action>.retry` */
   action: string;

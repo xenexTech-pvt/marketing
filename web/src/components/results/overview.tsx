@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { Fragment, useState } from 'react';
-import { Async, LiveStatus, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, PageHeader, ReadOnlyNote, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { ManualForm } from './manual-form';
+import { PeriodSelect } from './period';
 import { count, METRICS, percent, useAct, useResults, type Overview, type Post, type Rollup } from './lib';
 
-const RANGES = [7, 30, 90] as const;
+
 
 export function ResultsView() {
   const brandId = useBrandId()!;
@@ -22,16 +23,12 @@ export function ResultsView() {
         description="What each published post reached. A number the platform did not report shows as a dash, never as zero, and every number says whether it was fetched or typed."
         actions={
           <>
-            <label className="field">
-              <span className="sr-only">Period</span>
-              <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                {RANGES.map((d) => <option key={d} value={d}>Last {d} days</option>)}
-              </select>
-            </label>
-            <button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? 'Fetching…' : 'Fetch numbers now'}</button>
+            <PeriodSelect days={days} onChange={setDays} />
+            <Can need="editor"><button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? 'Fetching…' : 'Fetch numbers now'}</button></Can>
           </>
         }
       />
+      <ReadOnlyNote need="editor" />
       <LiveStatus message={sync.isSuccess ? `Fetched ${sync.data.fetched} post${sync.data.fetched === 1 ? '' : 's'}` : ''} />
       <Async q={q} what="results" rows={5}>
         {(o) =>
@@ -62,6 +59,14 @@ function Body({ o, brandId }: { o: Overview; brandId: string }) {
           {o.reliability.rate == null ? '–' : `${Math.round(o.reliability.rate * 100)}%`}
         </Stat>
       </dl>
+      {o.paid ? (
+        <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Paid media">
+          <Stat term="Ad spend" note={`${o.paid.campaigns} campaign${o.paid.campaigns === 1 ? '' : 's'}, from Paid media`}>NPR {o.paid.spendNpr.toLocaleString('en')}</Stat>
+          <Stat term="Ad clicks" note="a dash means not reported">{count(o.paid.clicks)}</Stat>
+          <Stat term="Cost per lead" note={o.paid.leads ? `${o.paid.leads} leads` : 'no leads reported'}>{o.paid.costPerLeadNpr == null ? '–' : `NPR ${o.paid.costPerLeadNpr.toLocaleString('en')}`}</Stat>
+          <Stat term="Cost per conversion" note={o.paid.conversions ? `${o.paid.conversions} conversions` : 'none reported'}>{o.paid.costPerConversionNpr == null ? '–' : `NPR ${o.paid.costPerConversionNpr.toLocaleString('en')}`}</Stat>
+        </dl>
+      ) : null}
       {noNumbers ? (
         <StateBlock state="partial" size="inline" title="No numbers for these posts yet">
           Open a post below and enter its numbers, or wait for the daily fetch. Totals stay empty until a number exists.
@@ -154,7 +159,7 @@ function PostTable({ posts, brandId }: { posts: Post[]; brandId: string }) {
                     {p.source === 'meta' ? 'Fetched' : p.source === 'manual' ? `Typed: ${p.note}` : p.manual ? 'Posted by hand: type the numbers' : 'No numbers yet'}
                     {p.measuredAt ? <> · <Time iso={p.measuredAt} /></> : null}
                   </td>
-                  <td className="p-2"><button type="button" className="btn btn-quiet" aria-expanded={open === p.jobId} onClick={() => setOpen(open === p.jobId ? null : p.jobId)}>{p.metrics ? 'Edit numbers' : 'Enter numbers'}</button></td>
+                  <td className="p-2"><Can need="editor"><button type="button" className="btn btn-quiet" aria-expanded={open === p.jobId} onClick={() => setOpen(open === p.jobId ? null : p.jobId)}>{p.metrics ? 'Edit numbers' : 'Enter numbers'}</button></Can></td>
                 </tr>
                 {open === p.jobId ? (
                   <tr><td colSpan={METRICS.length + 3} className="p-2"><ManualForm brandId={brandId} post={p} onDone={() => setOpen(null)} /></td></tr>

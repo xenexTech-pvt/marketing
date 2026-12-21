@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Clock3, GitCompareArrows, X } from 'lucide-react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { formatDateOnly } from '@/lib/time';
@@ -39,6 +39,7 @@ export function KnowledgeScreen() {
   return (
     <>
       <PageHeader title="Brand knowledge" description="The source of truth for what the brand may say. Every fact has a source, a verifier, a date and an expiry." />
+      <ReadOnlyNote need="approver" />
       <div role="tablist" aria-label="Knowledge views" className="mb-4 flex gap-5 border-b border-line">
         {(['facts', 'history'] as const).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
@@ -208,10 +209,10 @@ function Panel({ brandId, f, now, onClose }: { brandId: string; f: Fact; now: nu
       {f.status === 'conflicting' ? (
         <Link className="btn btn-primary justify-self-start" href={`/app/b/${brandId}/brand/review?section=${f.section}`}>Choose the correct answer</Link>
       ) : canAct && mode === 'view' ? (
-        <div className="flex flex-wrap gap-2">
+        <Can need="approver"><div className="flex flex-wrap gap-2">
           <button type="button" className="btn btn-primary" onClick={() => setMode('reverify')}>Re-verify and extend</button>
           {f.status === 'approved' ? <button type="button" className="btn btn-secondary" onClick={() => setMode('expire')}>Mark expired</button> : null}
-        </div>
+        </div></Can>
       ) : null}
       {mode === 'reverify' ? <Reverify brandId={brandId} f={f} onDone={() => setMode('view')} /> : null}
       {mode === 'expire' ? <Expire brandId={brandId} f={f} drafts={drafts.length} onDone={() => setMode('view')} /> : null}

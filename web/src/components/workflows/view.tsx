@@ -2,7 +2,9 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Async, MoneyText, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { Async, Can, MoneyText, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { DeadLetters } from './dead-letter';
+import { ScheduleBoard } from './schedules';
 import { badgeOf, KIND_LABEL, runAction, useRunDetail, useRuns, type WorkflowRun } from './lib';
 
 export function WorkflowsView() {
@@ -13,9 +15,13 @@ export function WorkflowsView() {
     <>
       <PageHeader
         title="Workflows"
-        description="Every run this brand's work has started: imports, plan and studio drafts, research and publish sends. Retry resumes from the step that failed, so a paid call that finished is not paid for again."
+        description="The recurring jobs, with a pause for each, and every run this brand's work has started: imports, plan and studio drafts, research and publish sends. Retry resumes from the step that failed, so a paid call that finished is not paid for again."
         actions={<button type="button" className="btn btn-secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>{q.isFetching ? 'Refreshing…' : 'Refresh'}</button>}
       />
+      <div className="mb-6 grid gap-6">
+        <ScheduleBoard />
+        <DeadLetters />
+      </div>
       <Async q={q} what="workflow runs" rows={5}>
         {(runs) =>
           runs.length === 0 ? (
@@ -86,8 +92,8 @@ function Detail({ brandId, id }: { brandId: string; id: string }) {
                 <h2 className="text-lg font-semibold">{r.label}</h2>
                 <StatusBadge status={b.status} label={b.label} />
                 <span className="ml-auto flex gap-2">
-                  {r.canRetry ? <button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate('retry')}>Retry from the failed step</button> : null}
-                  {r.canCancel ? <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate('cancel')}>Cancel run</button> : null}
+                  {r.canRetry ? <Can need="editor"><button type="button" className="btn btn-primary" disabled={act.isPending} onClick={() => act.mutate('retry')}>Retry from the failed step</button></Can> : null}
+                  {r.canCancel ? <Can need="editor"><button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate('cancel')}>Cancel run</button></Can> : null}
                 </span>
               </div>
               <MutationError error={act.error} />

@@ -7,3 +7,4 @@ export { decideOpportunity, generateOpportunities, listOpportunities, restoreOpp
 export { approveBattlecard, buildBattlecard, generateBattlecard, getBattlecards } from './battlecard.ts';
 export * from './watch/index.ts';
 export * from './discovery/index.ts';
+export { activityByCompetitor, changedSince, listTags, setTags } from './tags.ts';

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, CostConfirm, LiveStatus, MoneyText, MutationError, StateBlock, Time } from '@/components/app';
+import { Async, CostConfirm, LiveStatus, MoneyText, MutationError, StateBlock, Time, Can } from '@/components/app';
 import { StatusBadge } from '@/components/app/status-badge';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { downloadText } from '@/lib/csv';
@@ -44,15 +44,15 @@ export function BriefDetail({ brandId, brief: b }: { brandId: string; brief: Bri
       {b.state === 'awaiting_approval' && b.estimate ? (
         <Async q={costs} what="budget">
           {(c) => (
-            <CostConfirm estimate={b.estimate!} remaining={c.remaining} pending={confirm.isPending} onConfirm={() => confirm.mutate()} onCancel={() => cancel.mutate()}>
+            <Can need="owner"><CostConfirm estimate={b.estimate!} remaining={c.remaining} pending={confirm.isPending} onConfirm={() => confirm.mutate()} onCancel={() => cancel.mutate()}>
               {confirm.isPending ? 'Starting research…' : `Answering from ${b.counts.evidence ?? 0} evidence items, within your cap of NPR ${Number(b.budgetCapNpr).toLocaleString('en-IN')}.`}
-            </CostConfirm>
+            </CostConfirm></Can>
           )}
         </Async>
       ) : null}
 
       {b.state === 'running' ? (
-        <div><button className="btn btn-secondary" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel research</button><StateBlock state="loading" size="inline" title="Researching">Other screens stay usable while this runs. The findings appear here when it finishes.</StateBlock></div>
+        <div><Can need="editor"><button className="btn btn-secondary" disabled={cancel.isPending} onClick={()=>cancel.mutate()}>Cancel research</button></Can><StateBlock state="loading" size="inline" title="Researching">Other screens stay usable while this runs. The findings appear here when it finishes.</StateBlock></div>
       ) : null}
 
       {b.state === 'failed_retryable' || b.state === 'failed_final' ? (
@@ -60,7 +60,7 @@ export function BriefDetail({ brandId, brief: b }: { brandId: string; brief: Bri
           state="error"
           size="inline"
           title="The research did not finish"
-          action={b.state === 'failed_retryable' ? <button type="button" className="btn btn-primary" onClick={() => retry.mutate()} disabled={retry.isPending}>Retry</button> : undefined}
+          action={b.state === 'failed_retryable' ? <Can need="editor"><button type="button" className="btn btn-primary" onClick={() => retry.mutate()} disabled={retry.isPending}>Retry</button></Can> : undefined}
         >
           {b.error} {b.state === 'failed_retryable' ? 'Retrying prices it again and asks you to confirm.' : 'Asking again would give the same answer; reword the question.'}
         </StateBlock>
@@ -193,9 +193,9 @@ function UseResearch({ brandId, brief: b }: { brandId: string; brief: Brief }) {
               {OBJECTIVES.map((o) => <option key={o} value={o}>{cap(o)}</option>)}
             </select>
           </div>
-          <button type="button" className="btn btn-primary" disabled={toCampaign.isPending || b.findings.length === 0} onClick={() => toCampaign.mutate()}>
+          <Can need="editor"><button type="button" className="btn btn-primary" disabled={toCampaign.isPending || b.findings.length === 0} onClick={() => toCampaign.mutate()}>
             {toCampaign.isPending ? 'Creating…' : 'Turn into campaign brief'}
-          </button>
+          </button></Can>
           <p className="text-sm text-muted">Creates a draft campaign that carries these findings. Hypotheses stay labelled as hypotheses. Nothing is drafted or published.</p>
         </>
       )}

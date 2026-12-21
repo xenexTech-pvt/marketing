@@ -11,3 +11,8 @@ export * from './inbox.ts';
 export * from './roles.ts';
 export * from './auth.ts';
 export * from './people.ts';
+export * from './paid.ts';
+export * from './platform.ts';
+export * from './crm.ts';
+export * from './journeys.ts';
+export * from './seo.ts';

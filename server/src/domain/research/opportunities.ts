@@ -7,13 +7,14 @@ import type { ApprovedFact, Money } from '../../contracts/common.ts';
 import { opportunities, type OpportunityEvidence } from '../../db/schema/research.ts';
 import { isUuid, withBrand, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
-import { cleanCut, foldText } from '../../text/normalise.ts';
+import { cleanCut, foldText, stripInvisible } from '../../text/normalise.ts';
 import { audit } from '../audit/index.ts';
 import { estimateCost } from '../costs/index.ts';
 import { buildEvidence, factItem, LABEL_MAX, observationEvidence, type EvidenceItem } from './opportunity-evidence.ts';
 import { MAX_OUTPUT_TOKENS } from './watch/prompts.ts';
 import { currentActor } from '../../auth/context.ts';
 
+export const REASON_MAX = 300;
 export type Opportunity = typeof opportunities.$inferSelect;
 
 const Level = z.enum(['low', 'medium', 'high']);
@@ -159,14 +160,17 @@ export async function listOpportunities(tx: Tx, brandId: string, status?: string
   return withEvidence(tx, brandId, rows.sort(byRank));
 }
 
-export async function decideOpportunity(tx: Tx, brandId: string, id: string, decision: 'accepted' | 'dismissed'): Promise<Opportunity> {
+export async function decideOpportunity(tx: Tx, brandId: string, id: string, decision: 'accepted' | 'dismissed', reasonText?: string): Promise<Opportunity> {
+  // A dismissal says why, so the history can show it: the reason is stored, audited and listed with the dismissed row.
+  const reason = decision === 'dismissed' ? cleanCut(stripInvisible(reasonText ?? ''), REASON_MAX) : '';
+  if (decision === 'dismissed' && !reason) throw new ValidationError('Say why you are dismissing it');
   const [row] = isUuid(id)
     ? await tx
-        .update(opportunities).set({ status: decision, decidedAt: new Date() })
+        .update(opportunities).set({ status: decision, decidedAt: new Date(), dismissReason: reason || null })
         .where(and(eq(opportunities.id, id), eq(opportunities.brandId, brandId))).returning()
     : [];
   if (!row) throw new NotFoundError('opportunity', id);
-  await audit(tx, { brandId, actor: currentActor(), action: `research.opportunity.${decision}`, objectType: 'opportunity', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: `research.opportunity.${decision}`, objectType: 'opportunity', objectId: id, result: 'ok', ...(reason ? { reason } : {}) });
   return (await withEvidence(tx, brandId, [row]))[0]!;
 }
 
@@ -174,7 +178,7 @@ export async function decideOpportunity(tx: Tx, brandId: string, id: string, dec
 export async function restoreOpportunity(tx: Tx, brandId: string, id: string): Promise<Opportunity> {
   if (!isUuid(id)) throw new NotFoundError('opportunity', id);
   const mine = and(eq(opportunities.id, id), eq(opportunities.brandId, brandId));
-  const [row] = await tx.update(opportunities).set({ status: 'new', decidedAt: null }).where(and(mine, eq(opportunities.status, 'dismissed'))).returning();
+  const [row] = await tx.update(opportunities).set({ status: 'new', decidedAt: null, dismissReason: null }).where(and(mine, eq(opportunities.status, 'dismissed'))).returning();
   if (!row) {
     const [found] = await tx.select({ status: opportunities.status }).from(opportunities).where(mine);
     if (!found) throw new NotFoundError('opportunity', id);

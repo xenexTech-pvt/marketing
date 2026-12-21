@@ -10,6 +10,9 @@ import { ConflictError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { brandCosts, estimateCost } from '../costs/index.ts';
 import { currentActor } from '../../auth/context.ts';
+import { monthlyCapNpr } from '../controls/index.ts';
+
+const capSource = async (tx: Tx) => ({ source: (await monthlyCapNpr(tx)).source, serverDefault: config.AI_MONTHLY_CAP_NPR });
 
 const TASKS: Record<ModelTask, { label: string; description: string }> = {
   research: { label: 'Research', description: 'Reading competitor pages, finding competitors, opportunities and battlecards.' },
@@ -40,10 +43,11 @@ export async function modelsView(tx: Tx, brandId: string) {
     const choice = choices.find((c) => c.task === task)?.model ?? null;
     const effective = task === 'images' ? (await imageModelNameFor(brandId)) ?? null : pickText(choice, config.AI_MODEL);
     const usable = choice !== null && (task === 'images' ? imageUsable(choice) : textUsable(choice));
-    return { task, ...TASKS[task], choice, effective, usingDefault: !usable };
+    const fallback = choice !== null && !usable ? `${choice} cannot run: its provider key is not set on the server, so ${effective ?? 'no model'} runs instead` : null;
+    return { task, ...TASKS[task], choice, effective, usingDefault: !usable, fallback };
   }));
   const costs = await brandCosts(tx, brandId);
-  return { tasks, models: modelList(), cap: { month: costs.month, cap: costs.cap, spent: costs.total, remaining: costs.remaining } };
+  return { tasks, models: modelList(), cap: { month: costs.month, cap: costs.cap, spent: costs.total, remaining: costs.remaining, ...(await capSource(tx)) } };
 }
 
 /** Sets or clears the brand's model for a task. The model must be a selectable one of the task's kind whose key is set. */

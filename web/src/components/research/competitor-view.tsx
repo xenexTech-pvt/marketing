@@ -9,6 +9,7 @@ import { httpUrl } from '@/lib/url';
 import { BattlecardSection } from './battlecard';
 import { useCompetitors, useObservations, useProfile } from './lib';
 import { ObservationCard } from './observation-card';
+import { TagEditor } from './tag-editor';
 import { WatchList } from './watch-list';
 
 const KIND = { positioning: 'Positioning', product: 'Products', offer: 'Offers', cta: 'Calls to action' } as const;
@@ -42,6 +43,7 @@ export function CompetitorView() {
               }
             />
             <div className="grid gap-10">
+              <TagEditor brandId={brandId} competitorId={c.id} />
               <WatchList brandId={brandId} competitorId={c.id} site={c.site} />
               <ChangeLog brandId={brandId} competitorId={c.id} />
               <Profile brandId={brandId} competitorId={c.id} />

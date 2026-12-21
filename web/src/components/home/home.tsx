@@ -123,14 +123,14 @@ function Tile({ title, value, note, tone, href }: { title: string; value: React.
   );
 }
 
-/** Three numbers, each from the module that owns it. A leads tile is left out: the product has no leads source yet. */
+/** Four numbers, each from the module that owns it. */
 function Kpis({ h }: { h: Home }) {
   const at = (p: string) => `/app/b/${h.brand.id}${p}`;
-  const { approvals, spend, unresolved } = h.kpis;
+  const { approvals, leads, spend, unresolved } = h.kpis;
   const unknown = <span className="text-muted">Unknown</span>;
   return (
     <section aria-label="Key numbers">
-      <ul className="grid gap-3 sm:grid-cols-3">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Tile title="Waiting for approval" href={at('/approve')}
           value={approvals ? approvals.waiting : unknown}
           note={!approvals ? 'Approve did not answer' : approvals.expiringSoon ? `${approvals.expiringSoon} approved ${approvals.expiringSoon === 1 ? 'draft expires' : 'drafts expire'} within 24 hours` : 'No approval ends within 24 hours'}
@@ -139,6 +139,10 @@ function Kpis({ h }: { h: Home }) {
           value={spend ? <MoneyText value={spend.spent} /> : unknown}
           note={spend ? <>of <MoneyText value={spend.cap} /> · {spend.percent}% · day {spend.day} of {spend.daysInMonth}</> : 'The cost could not be read'}
           tone={spend && spend.percent >= 100 ? 'danger' : undefined} />
+        <Tile title="New leads" href={at('/crm')}
+          value={leads ? leads.newLeads : unknown}
+          note={!leads ? 'CRM did not answer' : leads.breached ? `${leads.breached} past the first-owner time` : `${leads.open} open ${leads.open === 1 ? 'lead' : 'leads'}`}
+          tone={leads?.breached ? 'danger' : undefined} />
         <Tile title="Unresolved outcomes" href={at('/publish/jobs')}
           value={unresolved === null ? unknown : unresolved}
           note={unresolved === null ? 'Publish did not answer' : unresolved ? 'A send returned no answer. Do not retry yet.' : 'Every send has an answer'}

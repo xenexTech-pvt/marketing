@@ -50,11 +50,14 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 | S03 Today | Built 2026-12-21: KPI strip, readiness, unresolved external actions, recent activity. Left: per-item cost and owner, campaign health, leads tile (no source) |
 | S05 Knowledge | Built 2026-12-21: fact table, filters, used in, re-verify, mark expired, change history. Left: voice rules tab inside this screen, stable fact numbers |
 | S09 Campaign | Assets, Timeline, Audience, Approvals and Results tabs, task graph, cost panel with cap enforcement, pause and resume |
-| S10 Studio | Master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate, brief panel |
-| S02, S04 | Readiness score with gates, onboarding wizard, product and price table, audience segments, standard error and empty states |
-| S06 | Competitor tagging, Changed today, dismiss reason |
+| S10 Studio | Built 2026-12-21: master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate (proposals the owner accepts), brief panel. Left: slide and scene variants, a price before a rewrite, version compare and restore in Studio |
+| S02, S04 | Built 2026-12-21: wizard, readiness stages (drafting, approving, publishing) with fix links, product and price table with approved-price rule, audience segments. Left: per-brand readiness and role on the brand list, open-unknowns list, segment evidence and funnel stage |
+| S06 | Built 2026-12-21: tags per competitor with a filter on the overview, Changed today (observations of the last 24 hours), a required reason when dismissing an opportunity, kept and shown in the Dismissed list. Left: Add competitor and Run pulse from this screen's header, source-stale banner, Contributor-style denied state (the shared one is used), confidence with source counts |
+| S20 | Built 2026-12-21: Funnel and revenue, Experiments, Competitors and Cost tabs on Results. Left: Channels, Content and Campaigns tabs as separate tabs (the Overview holds the roll-ups), weekly report and CSV export, reach-by-week chart, hook rate and watch time, ad spend (paid media is not built), CTR/CPL against ad spend |
 
 ## Phase 3: platform
+
+Built on `ui-platform` (migration 0013): S21 recurring jobs (cadence, last and next run, per-brand Pause, Resume, Skip next, Run now), Owner Emergency pause all and a dead-letter list; S22 versioned role prompts with roll back and per-role NPR budgets; S23 Owner-editable monthly cap and the key-missing fallback note; S24 secrets vault (names only) and Meta login end date and permissions per channel. Not built from those screens: "New workflow" and the workflow catalogue, Edit cadence, Mark as published / not published from the run panel (that stays in the Calendar), replay of a dead letter after a final failure, prompt diff between versions and test-run of a prompt, privacy tiers T0 to T4, local models, per-task caps, adding a provider, key rotation from the screen (the Owner changes the key on the server and marks it rotated), and OAuth for providers beyond Meta.
 
 Before the API is exposed or a second tenant exists (`docs/status.md` section 4):
 
@@ -65,7 +68,7 @@ Before the API is exposed or a second tenant exists (`docs/status.md` section 4)
 
 ## Phase 4: growth modules
 
-Each needs its own design before code: CRM and leads (S16), Journeys with consent (S17), SEO and GEO (S18), Paid media with spend limits (S19). Analytics (S20) grows beyond Results here.
+CRM and leads (S16) is built (contacts, consent, score, import and export; see `docs/status.md`). Journeys with consent (S17) is built (email only; see `docs/status.md`). Each needs its own design before code: SEO and GEO (S18), Paid media with spend limits (S19, built 2026-12-21 without a real ad platform: plans, caps, approval, manual launch record, results; see docs/status.md for what is left). Analytics (S20) grows beyond Results here. SEO and GEO (S18) is built (audit, topic plan, GEO check and answer log, briefs to Studio; see `docs/status.md`).
 
 ## Decisions the canvas leaves open
 

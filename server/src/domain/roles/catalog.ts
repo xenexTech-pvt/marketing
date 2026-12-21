@@ -20,7 +20,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Reads the brand site and uploads, finds and watches competitors, and compares them side by side.',
     excludes: 'Publishing, approving facts, choosing the strategy',
     allowedActions: ['Read the brand’s pages and uploaded files', 'Run web and Maps searches', 'Propose facts, competitor profiles and observations for the owner to approve'],
-    runTypes: ['brand_import', 'research_watch', 'research_discovery', 'research_brief'],
+    runTypes: ['brand_import', 'research_watch', 'research_discovery', 'research_brief', 'seo_topics', 'seo_geo', 'seo_brief'],
   },
   {
     key: 'strategist', name: 'Strategist', kind: 'text',
@@ -34,7 +34,7 @@ export const ROLES: RoleDef[] = [
     purpose: 'Drafts post copy from an approved plan item and the facts it may cite, and drafts fact entries for the Brand section.',
     excludes: 'Publishing, price changes, new claims',
     allowedActions: ['Read approved facts and the plan item', 'Save a draft version of the copy', 'Suggest a value for a brand field'],
-    runTypes: ['studio_copy', 'studio_alt', 'studio_voice', 'knowledge_draft'],
+    runTypes: ['studio_copy', 'studio_alt', 'studio_voice', 'studio_rewrite', 'knowledge_draft'],
   },
   {
     key: 'designer', name: 'Designer', kind: 'image',

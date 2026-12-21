@@ -4,6 +4,7 @@ import { config } from '../../config.ts';
 import type { Money } from '../../contracts/common.ts';
 import { costEvents } from '../../db/schema/core.ts';
 import type { Tx } from '../../db/tenant.ts';
+import { monthlyCapNpr } from '../controls/index.ts';
 
 // Money math in BigInt fixed point: a decimal string becomes an integer scaled by 10^scale.
 function units(decimal: string, scale: number): bigint {
@@ -35,8 +36,9 @@ export function estimateCost(model: string, inputTokens: number, maxOutputTokens
 
 /** What the tenant may still spend this calendar month (UTC), across all its brands. Never below zero. */
 export async function remainingMonthlyCap(tx: Tx): Promise<Money> {
+  const cap = (await monthlyCapNpr(tx)).npr;
   const { rows } = await tx.execute<{ npr: string }>(
-    sql`select greatest(0, ${config.AI_MONTHLY_CAP_NPR}::numeric - tenant_month_cost_npr())::numeric(14,2)::text as npr`,
+    sql`select greatest(0, ${cap}::numeric - tenant_month_cost_npr())::numeric(14,2)::text as npr`,
   );
   return nprMoney(rows[0]!.npr);
 }
@@ -122,7 +124,7 @@ export async function brandCosts(tx: Tx, brandId: string) {
   return {
     month: new Date().toISOString().slice(0, 7),
     total: { usd: sum('usd', 4, 4), npr: sum('npr', 2, 2) },
-    cap: nprMoney(config.AI_MONTHLY_CAP_NPR),
+    cap: nprMoney((await monthlyCapNpr(tx)).npr),
     remaining: await remainingMonthlyCap(tx),
     failed: { usd: format(units(failedRows[0]!.usd, 4), 4, 4), npr: format(units(failedRows[0]!.npr, 2), 2, 2) },
     models: modelRows.map((r) => ({
@@ -136,4 +138,22 @@ export async function brandCosts(tx: Tx, brandId: string) {
       lastAt: new Date(r.last_at).toISOString(),
     })),
   };
+}
+
+/** What each run id cost the brand, in NPR with 2 decimals (a run id with no recorded cost is absent). All time, failed calls included. */
+export async function costsByRun(tx: Tx, brandId: string, runIds: string[]): Promise<Map<string, string>> {
+  if (!runIds.length) return new Map();
+  const { rows } = await tx.execute<{ run_id: string; npr: string }>(sql`
+    select run_id, sum(cost_npr)::text as npr from cost_events
+    where brand_id = ${brandId} and run_id in (${sql.join(runIds.map((r) => sql`${r}`), sql`, `)})
+    group by run_id`);
+  return new Map(rows.map((r) => [r.run_id, r.npr]));
+}
+
+/** The brand's recorded spend between two times, in NPR with 2 decimals, and the number of calls. */
+export async function costBetween(tx: Tx, brandId: string, from: Date, to: Date): Promise<{ npr: string; calls: number }> {
+  const { rows } = await tx.execute<{ npr: string; calls: number }>(sql`
+    select coalesce(sum(cost_npr), 0)::numeric(14,2)::text as npr, count(*)::int as calls from cost_events
+    where brand_id = ${brandId} and created_at >= ${from.toISOString()} and created_at < ${to.toISOString()}`);
+  return rows[0]!;
 }

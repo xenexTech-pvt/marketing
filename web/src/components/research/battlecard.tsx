@@ -1,7 +1,7 @@
 'use client';
 
 import { CircleCheck } from 'lucide-react';
-import { Async, MutationError, StateBlock, StatusBadge, Time } from '@/components/app';
+import { Async, MutationError, StateBlock, StatusBadge, Time, Can, ReadOnlyNote } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { useAct, useBattlecard } from './lib';
 
@@ -23,10 +23,11 @@ export function BattlecardSection({ brandId, competitorId }: { brandId: string; 
     <section aria-labelledby="bc-h" className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="bc-h" className="text-xl font-semibold">Battlecard</h2>
-        <button type="button" className="btn btn-secondary" onClick={() => generate.mutate()} disabled={generate.isPending}>
+        <Can need="editor"><button type="button" className="btn btn-secondary" onClick={() => generate.mutate()} disabled={generate.isPending}>
           {generate.isPending ? 'Writing…' : 'Generate a draft'}
-        </button>
+        </button></Can>
       </div>
+      <ReadOnlyNote need="editor" />
       <MutationError error={generate.error ?? approve.error} />
       <Async q={card} what="battlecard">
         {({ approved, draft }) =>
@@ -55,9 +56,9 @@ function Version({ card, onApprove, pending }: { card: Card; onApprove?: () => v
           <span className="text-sm text-muted">{draft ? <>Written <Time iso={card.createdAt} year /></> : card.approvedAt ? <>Approved <Time iso={card.approvedAt} year /></> : null}</span>
         </div>
         {draft && onApprove ? (
-          <button type="button" className="btn btn-primary" onClick={onApprove} disabled={pending}>
+          <Can need="approver"><button type="button" className="btn btn-primary" onClick={onApprove} disabled={pending}>
             <CircleCheck className="size-4" aria-hidden />{pending ? 'Approving…' : 'Approve this version'}
-          </button>
+          </button></Can>
         ) : null}
       </div>
       {PARTS.map(([k, title]) => (

@@ -7,19 +7,21 @@ import { isUuid } from '../../db/tenant.ts';
 import { NotFoundError } from '../../http/errors.ts';
 import { bucketReachable } from '../../storage/index.ts';
 import { audit } from '../audit/index.ts';
-import { getChannel, listChannels, testChannel } from '../publish/index.ts';
+import { getChannel, listChannels, metaTokenInfo, testChannel } from '../publish/index.ts';
 import { currentActor } from '../../auth/context.ts';
 
 export type Status = 'connected' | 'untested' | 'needs_attention' | 'not_configured' | 'not_built' | 'disabled';
 export type Integration = {
   key: string; group: 'publish' | 'insights' | 'storage' | 'models' | 'planned'; name: string; detail: string; status: Status;
-  lastCheckedAt: Date | null; lastCheckMessage: string | null; canTest: boolean; needsOauth: boolean; channelId: string | null;
+  lastCheckedAt: Date | null; lastCheckMessage: string | null; expiresAt: Date | null; scopes: string[] | null; canTest: boolean; needsOauth: boolean; channelId: string | null;
 };
-export type CheckResult = { ok: boolean; message: string };
+export type CheckResult = { ok: boolean; message: string; expiresAt?: Date | null; scopes?: string[] | null };
 
 /** The checks "Test connection" runs. Each reads or counts something and sends nothing; tests swap them for fakes. */
 export const checkers = {
   channel: (tx: Tx, brandId: string, channelId: string): Promise<CheckResult> => testChannel(tx, brandId, channelId),
+  /** What Meta says about a channel's login: the date it ends (null: no end) and its permissions. Null when it could not be read. Tests replace it. */
+  metaToken: (tx: Tx, brandId: string, channelId: string): Promise<{ expiresAt: Date | null; scopes: string[] } | null> => metaTokenInfo(tx, brandId, channelId),
   storage: async (): Promise<CheckResult> => ((await bucketReachable()) ? { ok: true, message: 'The storage bucket answered' } : { ok: false, message: 'The storage bucket did not answer' }),
 };
 
@@ -44,7 +46,7 @@ export async function integrationList(tx: Tx, brandId: string): Promise<Integrat
   const last = (key: string) => checks.get(key);
   const base = (key: string, group: Integration['group'], name: string, detail: string, status: Status, o: Partial<Integration> = {}): Integration => {
     const c = last(key);
-    return { key, group, name, detail, status, lastCheckedAt: c?.checkedAt ?? null, lastCheckMessage: c?.message ?? null, canTest: false, needsOauth: false, channelId: null, ...o };
+    return { key, group, name, detail, status, lastCheckedAt: c?.checkedAt ?? null, lastCheckMessage: c?.message ?? null, expiresAt: c?.expiresAt ?? null, scopes: c?.scopes ?? null, canTest: false, needsOauth: false, channelId: null, ...o };
   };
   /** A set-up connection: its last test decides the status, and no test means untested. */
   const tested = (key: string): Status => (last(key) ? (last(key)!.ok ? 'connected' : 'needs_attention') : 'untested');
@@ -81,6 +83,13 @@ export async function testIntegration(tx: Tx, brandId: string, key: string) {
     if (!isUuid(id)) throw new NotFoundError('channel', id);
     await getChannel(tx, brandId, id); // 404 and a denied event for another brand's channel
     result = await checkers.channel(tx, brandId, id);
+    if (result.ok && (await getChannel(tx, brandId, id)).connector === 'meta') {
+      const info = await checkers.metaToken(tx, brandId, id);
+      if (info) {
+        const soon = info.expiresAt && info.expiresAt.getTime() - Date.now() < 7 * 86_400_000;
+        result = { ...result, ...info, ok: !soon, message: soon ? `The login ends ${info.expiresAt!.toISOString().slice(0, 10)}: reconnect it on the Channels screen` : result.message };
+      }
+    }
   } else if (key === 'meta-app') {
     const miss = missingMeta();
     result = miss.length ? { ok: false, message: `Missing on the server: ${miss.join(', ')}` } : { ok: true, message: 'All five Meta settings are set (no call to Meta was made)' };
@@ -93,8 +102,9 @@ export async function testIntegration(tx: Tx, brandId: string, key: string) {
     throw new NotFoundError('integration', key);
   }
   const checkedAt = new Date();
-  await tx.insert(integrationChecks).values({ brandId, key, ok: result.ok, message: result.message, checkedAt })
-    .onConflictDoUpdate({ target: [integrationChecks.brandId, integrationChecks.key], set: { ok: result.ok, message: result.message, checkedAt } });
+  const extra = { expiresAt: result.expiresAt ?? null, scopes: result.scopes ?? null };
+  await tx.insert(integrationChecks).values({ brandId, key, ok: result.ok, message: result.message, checkedAt, ...extra })
+    .onConflictDoUpdate({ target: [integrationChecks.brandId, integrationChecks.key], set: { ok: result.ok, message: result.message, checkedAt, ...extra } });
   await audit(tx, { brandId, actor: currentActor(), action: 'settings.integration.test', objectType: 'integration', objectId: key, result: result.ok ? 'ok' : 'failed', reason: result.message });
-  return { key, ...result, checkedAt };
+  return { key, ok: result.ok, message: result.message, checkedAt, ...extra };
 }

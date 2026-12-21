@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { MutationError } from '@/components/app';
+import { Can, MutationError } from '@/components/app';
 import { uploadFile } from '@/components/brand/data';
 import { api, unwrap } from '@/lib/api/client';
 import { formatDateOnly } from '@/lib/time';
@@ -77,7 +77,7 @@ export function AssetDetail({ brandId, asset, onClose }: { brandId: string; asse
               </dd>
             </div>
           </dl>
-          <div className="flex flex-wrap gap-2">
+          <Can need="editor"><div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>Edit rights</button>
             <label className="btn btn-secondary cursor-pointer has-[:focus-visible]:outline-2">
               {asset.proof ? 'Replace proof' : needsConsent ? 'Attach consent proof' : 'Attach proof'}
@@ -88,7 +88,7 @@ export function AssetDetail({ brandId, asset, onClose }: { brandId: string; asse
             ) : (
               <button type="button" className="btn btn-secondary" disabled={act.isPending} onClick={() => act.mutate(() => unwrap(api.POST('/api/brands/{brandId}/knowledge/assets/{id}/archive', path)))}>Archive</button>
             )}
-          </div>
+          </div></Can>
           {needsConsent ? <p className="text-sm text-muted">People photos need their consent. Attaching the signed release or their message records it and lifts the block.</p> : null}
         </>
       )}

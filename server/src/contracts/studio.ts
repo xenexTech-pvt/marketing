@@ -29,6 +29,8 @@ export const Copy = z
     cta: z.string().trim().max(300).default(''),
   })
   .openapi('StudioCopy');
+export const Variant = Copy.extend({ channel: z.enum(channels).openapi({ description: 'A channel of the draft. The variant replaces the master copy of its language when the draft goes there.' }) })
+  .openapi('StudioVariant', { description: 'A copy written for one channel, under that channel\'s limits. At most one per channel and language.' });
 // A slide or scene is judged as a whole by a sentence's rule. Absent on cards stored before they were recorded.
 const cardBacking = {
   claim: z.boolean().optional().openapi({ description: 'As on a sentence: a card marked claim is kept only while it cites at least one approved fact.' }),
@@ -61,6 +63,7 @@ export const Content = z
     scenes: z.array(Scene).openapi({ description: 'video drafts. Empty for others.' }), template: Template, ratios: z.array(Ratio),
     media: z.array(OwnMedia).optional().openapi({ description: 'own drafts: the library assets posted, in order.' }),
     channels: z.array(z.enum(channels)).optional().openapi({ description: 'own drafts: the platforms picked.' }),
+    variants: z.array(Variant).optional().openapi({ description: 'Per-channel variants of the master copies.' }),
   })
   .openapi('StudioContent');
 export const ContentPatch = z
@@ -72,6 +75,7 @@ export const ContentPatch = z
     scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
     media: z.array(OwnMedia).max(10).optional().openapi({ description: 'own drafts only: replaces the media and their order. One video, or 1 to 10 photos.' }),
     channels: z.array(z.enum(channels)).min(1).max(9).optional().openapi({ description: 'own drafts only: replaces the platforms.' }),
+    variants: z.array(Variant).max(30).optional().openapi({ description: 'Replaces the whole set of per-channel variants (an empty list removes them). Each channel must be one of the draft\'s channels.' }),
     baseVersion: z.number().int().optional().openapi({ description: 'The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one.' }),
   })
   .partial()
@@ -81,7 +85,7 @@ export const ContentPatch = z
 
 // ---------- facts, checks, renders
 export const FactRef = z
-  .object({ id: z.string(), section: z.string(), subjectName: z.string().nullable(), field: z.string(), value: z.unknown(), unit: z.string().nullable() })
+  .object({ id: z.string(), section: z.string(), subjectName: z.string().nullable(), field: z.string(), value: z.unknown(), unit: z.string().nullable(), expiresAt: z.string().nullable().optional() })
   .openapi('StudioFactRef', { description: 'An approved fact that the draft cites. A cited id missing from the list is not approved today.' });
 export const LeftOut = z
   .object({
@@ -212,6 +216,15 @@ export const DraftView = z
     facts: z.array(FactRef), findings: z.array(Finding).openapi({ description: 'Blocking first. Computed on every read against today\'s facts and rights.' }),
     claims: z.array(Claim).openapi({ description: 'Every claim found in the caption, call to action, slide and scene text, each backed or not.' }),
     captionLimit: z.number().int().nullable().openapi({ description: "The channel's caption limit in characters; null when it has none." }),
+    limits: z.array(z.object({ channel: z.string(), captionLimit: z.number().int().nullable(), hashtagLimit: z.number().int().nullable() })).openapi({ description: "Each channel the draft may go to with its own limits, from Publish's capabilities." }),
+    brief: z.object({
+      item: z.object({ idea: z.string(), cta: z.string(), day: z.string(), channel: z.string(), format: z.string().nullable(), pillar: z.string().nullable(), funnel: z.string().nullable(), intent: z.string().nullable() }),
+      campaign: z.object({ id: z.string(), name: z.string(), objective: z.string().nullable() }).nullable(),
+      brief: z.object({
+        version: z.number().int(), status: z.enum(['approved', 'draft']),
+        sections: z.array(z.object({ section: z.string(), statements: z.array(z.object({ text: z.string(), factIds: z.array(z.string()) })) })),
+      }).nullable(),
+    }).nullable().openapi({ description: 'What the draft came from: its plan item and the campaign brief (the approved one, else the newest draft). null for an own post.' }),
     blockingCount: z.number().int(), renders: z.array(Render).openapi({ description: 'Of the current version only.' }),
     canMarkReady: z.boolean(), cannotMarkReadyReason: z.string().nullable(),
     latestRun: orNull(StudioRun).openapi({ description: 'The newest run of this draft (its generate run or a render run).' }),
@@ -263,3 +276,27 @@ export const VoiceCheck = z
     cost: orNull(StudioMoney),
   })
   .openapi('StudioVoiceCheck', { description: 'Advice on how the draft departs from the brand voice. It never blocks Ready.' });
+
+// ---------- rewrite actions
+export const RewriteRequest = z
+  .object({
+    action: z.enum(['regenerate', 'shorter', 'warmer', 'translate']),
+    language: z.string().trim().min(1).max(10).openapi({ description: 'The brand language of the copy to rewrite; for translate, the language to translate into.' }),
+    channel: z.enum(channels).optional().openapi({ description: 'Rewrite the variant for this channel; leave out for the master copy.' }),
+    from: z.string().trim().min(1).max(10).optional().openapi({ description: 'translate only: the language to translate from. Default: the first other language with a copy.' }),
+    baseVersion: z.number().int().optional(),
+  })
+  .openapi('StudioRewriteRequest');
+export const RewriteProposal = z
+  .object({
+    action: z.enum(['regenerate', 'shorter', 'warmer', 'translate']),
+    baseVersion: z.number().int().openapi({ description: 'The version the proposal was made from. Accepting it is a PATCH on that version; a newer current version answers 409.' }),
+    channel: z.string().nullable(), language: z.string(),
+    proposal: Copy,
+    before: orNull(Copy).openapi({ description: 'The copy it would replace, if there is one.' }),
+    leftOut: z.array(z.object({ text: z.string(), reason: z.string() })).openapi({ description: 'Claims the model wrote with no approved fact behind them; they are not in the proposal.' }),
+    claims: z.array(Claim).openapi({ description: 'The claims of the proposed text, backed or not, judged as the draft would be.' }),
+    captionLimit: z.number().int().nullable(), hashtagLimit: z.number().int().nullable(),
+    cost: StudioMoney,
+  })
+  .openapi('StudioRewriteProposal', { description: 'Nothing is saved. The owner accepts a proposal by sending it as a PATCH (copies, or variants for a channel) and discards it by doing nothing; accepting makes a new version through the same claim rules as any edit.' });

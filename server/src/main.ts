@@ -8,6 +8,7 @@ import { applyResearchSchedule } from './workflows/research-watch.ts';
 import { applyPublishSchedule } from './workflows/publish-run.ts';
 import { applyResultsSchedule } from './workflows/results-ingest.ts';
 import { applyInboxSchedule } from './workflows/inbox-sync.ts';
+import { applyJourneySchedule } from './workflows/journey-run.ts';
 
 // createApp's import of src/modules.ts has registered every workflow by now.
 const app = createApp();
@@ -17,6 +18,7 @@ await applyResearchSchedule();
 await applyPublishSchedule();
 await applyResultsSchedule();
 await applyInboxSchedule();
+await applyJourneySchedule();
 serve({ fetch: app.fetch, port: config.PORT, hostname: '127.0.0.1' }, (info) =>
   logger.info(`API listening on http://127.0.0.1:${info.port}`),
 );

@@ -3,11 +3,12 @@
 import { ArrowRight, Check, CircleDashed, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
+import { Async, Can, PageHeader, StateBlock, useBrandId } from '@/components/app';
 import type { Schemas } from '@/lib/api/client';
 import { AskCard } from './ask';
 import { useBook, Value, type Fact } from './data';
 import { FromFile } from './from-file';
+import { StagesBlock } from './stages';
 
 type Readiness = Schemas['Readiness'];
 
@@ -71,7 +72,7 @@ export function BookScreen() {
   );
 }
 
-function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
+export function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
   const all = r.dimensions.flatMap((d) => d.criteria);
   const askable = (c: (typeof all)[number]) => !c.pass && !!c.ask;
   const [open, setOpen] = useState<string | null>(null);
@@ -100,6 +101,7 @@ function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
           </ul>
         </div>
       ) : null}
+      <StagesBlock stages={r.stages} />
       <div className="panel grid gap-6 p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid gap-1">
@@ -140,7 +142,7 @@ function ReadinessCard({ r, brandId }: { r: Readiness; brandId: string }) {
                             {open === c.label ? 'Close' : 'Answer'}<span className="sr-only"> {c.label}</span>
                           </button>
                         ) : !c.pass ? <Link href={c.fixPath} className="font-medium text-action underline">Fix<span className="sr-only"> {c.label}</span></Link> : null}
-                        {open === c.label && c.ask ? <div className="mt-2 basis-full"><AskCard brandId={brandId} ask={c.ask} fixPath={c.fixPath} /></div> : null}
+                        {open === c.label && c.ask ? <Can need="editor"><div className="mt-2 basis-full"><AskCard brandId={brandId} ask={c.ask} fixPath={c.fixPath} /></div></Can> : null}
                       </li>
                     ))}
                   </ul>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { MutationError, SourceQuote, StatusBadge } from '@/components/app';
+import { Can, MutationError, SourceQuote, StatusBadge } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { httpUrl } from '@/lib/url';
 import { useAct, useCandidates, useSources, useTargets, type Candidate } from './lib';
@@ -183,15 +183,15 @@ export function DiscoverTable({ brandId, own }: { brandId: string; own: OwnRow |
       {shown.data?.length && !list.length ? <p className="text-sm text-muted">No business of that kind. Choose All to see the rest.</p> : null}
       <MutationError error={watch.error ?? dismiss.error ?? restore.error} />
       <div className="flex flex-wrap items-center gap-3">
-        <button
+        <Can need="editor"><button
           type="button"
           className="btn btn-primary"
           disabled={!picked.length || over || watch.isPending}
           onClick={() => watch.mutate(picked, { onSuccess: (r) => { setUnreadable(r.unreadable); after(); } })}
         >
           {watch.isPending ? 'Watching…' : 'Watch selected'}
-        </button>
-        <button type="button" className="btn btn-secondary" disabled={!picked.length || dismiss.isPending} onClick={() => dismiss.mutate(picked, { onSuccess: after })}>Not a competitor</button>
+        </button></Can>
+        <Can need="editor"><button type="button" className="btn btn-secondary" disabled={!picked.length || dismiss.isPending} onClick={() => dismiss.mutate(picked, { onSuccess: after })}>Not a competitor</button></Can>
         <span className={`text-sm ${over ? 'text-danger' : 'text-muted'}`}>{free} slot{free === 1 ? '' : 's'} free{over ? `. Untick ${withSite - free}.` : ''}</span>
       </div>
       {hidden.data?.length ? (
@@ -201,7 +201,7 @@ export function DiscoverTable({ brandId, own }: { brandId: string; own: OwnRow |
             {hidden.data.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-2">
                 <span className="min-w-0 break-words">{c.name}</span>
-                <button type="button" className="btn btn-quiet" disabled={restore.isPending} onClick={() => restore.mutate(c.id)}>Restore<span className="sr-only"> {c.name}</span></button>
+                <Can need="editor"><button type="button" className="btn btn-quiet" disabled={restore.isPending} onClick={() => restore.mutate(c.id)}>Restore<span className="sr-only"> {c.name}</span></button></Can>
               </li>
             ))}
           </ul>

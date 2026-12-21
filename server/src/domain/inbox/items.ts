@@ -14,6 +14,7 @@ import { effectiveState, type ItemRow } from './reply-state.ts';
 import { sourceFor, type Capability, type Target } from './source.ts';
 import { humanOnlyOf, slaDue } from './triage.ts';
 import { currentActor } from '../../auth/context.ts';
+import { runGated } from '../controls/schedules.ts';
 
 export type Item = typeof inboxItems.$inferSelect;
 
@@ -165,11 +166,7 @@ export async function syncInbox(brandId: string): Promise<SyncResult> {
 /** The scheduled check: reads every active brand's channels. It pays nothing, so nothing is classified until the owner syncs. One brand failing never stops the others. */
 export async function pullAll(): Promise<void> {
   for (const b of (await withTenant(listBrands)).filter((b) => b.status === 'active'))
-    try {
-      await pullItems(b.id);
-    } catch (err) {
-      logger.error({ err, brandId: b.id }, 'inbox: pulling failed for one brand');
-    }
+    await runGated(b.id, 'inbox-pull', () => pullItems(b.id));
 }
 
 // ---------- the owner's actions on an item
@@ -216,4 +213,24 @@ export async function hideItem(brandId: string, id: string, hidden: boolean, onP
     }
   }
   return withBrand(brandId, (tx) => act(tx, brandId, id, hidden ? 'hide' : 'unhide', { hidden, ...(onPlatform ? { platformHidden: hidden } : {}) }, onPlatform ? 'on the platform' : undefined));
+}
+
+// ---------- what other modules read (through index.ts)
+
+/** An inbox item classified as a lead, as CRM reads it: who, where, what they said (cut short), and how urgent. */
+export type LeadItem = { id: string; authorName: string; platform: string; kind: 'comment' | 'dm'; body: string; urgency: 'low' | 'normal' | 'high' | null; receivedAt: Date };
+const toLead = (i: Item): LeadItem => ({ id: i.id, authorName: i.authorName, platform: i.platform, kind: i.kind, body: cleanCut(plainText(i.body), 300), urgency: i.urgency, receivedAt: i.receivedAt });
+
+/** Visible items the classifier called `lead`, newest first. */
+export async function leadItems(tx: Tx, brandId: string): Promise<LeadItem[]> {
+  const rows = await tx.select().from(inboxItems)
+    .where(and(eq(inboxItems.brandId, brandId), eq(inboxItems.category, 'lead'), eq(inboxItems.hidden, false)))
+    .orderBy(desc(inboxItems.receivedAt)).limit(200);
+  return rows.map(toLead);
+}
+
+/** One item if it is a visible lead of this brand, else null. */
+export async function leadItem(tx: Tx, brandId: string, id: string): Promise<LeadItem | null> {
+  const i = await findItem(tx, brandId, id);
+  return i && i.category === 'lead' && !i.hidden ? toLead(i) : null;
 }

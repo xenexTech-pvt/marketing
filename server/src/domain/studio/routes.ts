@@ -13,6 +13,7 @@ import { brandPrefix, presignDownload, underPrefix } from '../../storage/index.t
 import { remainingMonthlyCap } from '../costs/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { suggestAlt, voiceCheck } from './advice.ts';
+import { rewrite } from './rewrite.ts';
 import { editDraft, getDraft, markReady, type DraftView, type StudioRunRow } from './drafts.ts';
 import { estimateDrafts } from './generate.ts';
 import { createOwn } from './own.ts';
@@ -30,7 +31,7 @@ const toRun = (r: StudioRunRow): z.infer<typeof C.StudioRun> => ({
   id: r.id, kind: r.kind, targets: r.targets, state: r.state, error: r.error, startedAt: iso(r.startedAt), finishedAt: iso(r.finishedAt),
   estimate: r.estimate, actual: r.actual, counts: r.counts, createdAt: r.createdAt.toISOString(),
 });
-const toFact = (f: DraftView['facts'][number]): z.infer<typeof C.FactRef> => ({ id: f.id, section: f.section, subjectName: f.subjectName, field: f.field, value: f.value, unit: f.unit });
+const toFact = (f: DraftView['facts'][number]): z.infer<typeof C.FactRef> => ({ id: f.id, section: f.section, subjectName: f.subjectName, field: f.field, value: f.value, unit: f.unit, expiresAt: f.expiresAt ?? null });
 /** Presigned URLs are issued here, from keys read inside the brand's scope. The key and the hash stay server side. */
 const toView = async (v: DraftView, brandId: string, run: StudioRunRow | null): Promise<z.infer<typeof C.DraftView>> => ({
   draft: { id: v.id, planItemId: v.planItemId, kind: v.kind, status: v.status, currentVersion: v.currentVersion, readyVersion: v.readyVersion, readyAt: iso(v.readyAt), createdAt: v.createdAt.toISOString() },
@@ -38,8 +39,8 @@ const toView = async (v: DraftView, brandId: string, run: StudioRunRow | null): 
   versions: v.versions.map((x) => ({ ...x, createdAt: x.createdAt.toISOString() })),
   planItem: v.planItem && { ...v.planItem, channel: v.planItem.channel as never, format: v.planItem.format as never },
   planApproved: v.planApproved, weekStart: v.weekStart, channel: v.channel, channels: v.channels, languages: v.languages, missingLanguages: v.missingLanguages,
-  content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios, ...(v.kind === 'own' ? { media: v.content.media ?? [], channels: v.channels as never } : {}) },
-  leftOut: v.leftOut, facts: v.facts.map(toFact), findings: v.findings, claims: v.claims, captionLimit: v.captionLimit, blockingCount: v.blockingCount,
+  content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios, ...(v.kind === 'own' ? { media: v.content.media ?? [], channels: v.channels as never } : {}), ...(v.content.variants?.length ? { variants: v.content.variants as never } : {}) },
+  leftOut: v.leftOut, facts: v.facts.map(toFact), findings: v.findings, claims: v.claims, captionLimit: v.captionLimit, limits: v.limits, brief: v.brief ?? null, blockingCount: v.blockingCount,
   renders: await Promise.all(v.renders.map(async (r) => ({ ratio: r.ratio, width: r.width, height: r.height, overflow: r.overflow, index: r.index, type: r.type, url: await presignDownload(r.key) }))),
   canMarkReady: v.canMarkReady, cannotMarkReadyReason: v.cannotMarkReadyReason, latestRun: run && toRun(run),
 });
@@ -51,7 +52,7 @@ const viewOf = async (brandId: string, f: (tx: Parameters<Parameters<typeof with
   const { v, run } = await withBrand(brandId, async (tx) => {
     const fs = await approvedFacts(tx, brandId);
     const id = await f(tx, fs);
-    const v = await getDraft(tx, brandId, id, fs);
+    const v = await getDraft(tx, brandId, id, fs, true);
     return { v, run: await latestRun(tx, brandId, undefined, v.planItemId ? [id, v.planItemId] : [id]) };
   });
   return toView(v, brandId, run);
@@ -237,5 +238,15 @@ export const routes = createRouter()
     async (c) => {
       const { brandId, id } = c.req.valid('param');
       return c.json((await voiceCheck(brandId, id, await facts(brandId))) as z.infer<typeof C.VoiceCheck>, 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/drafts/{id}/rewrite`, tags, request: { params: BrandItemParams, ...body(C.RewriteRequest) },
+      responses: { 200: json(C.RewriteProposal), 400: E, 402: E, 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json((await rewrite(brandId, id, c.req.valid('json'), await facts(brandId))) as z.infer<typeof C.RewriteProposal>, 200);
     },
   );

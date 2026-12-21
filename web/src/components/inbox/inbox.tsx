@@ -2,7 +2,7 @@
 
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Async, LiveStatus, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, MutationError, PageHeader, ReadOnlyNote, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { ItemChips } from './chips';
 import { ItemDetail } from './detail';
@@ -26,11 +26,14 @@ export function Inbox() {
         title="Inbox"
         description="Comments and messages on your published posts, in one queue. AI drafts a reply from your approved facts, you approve it, and some topics never get an AI reply."
         actions={
-          <button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>
-            <RefreshCw className={`size-4 ${sync.isPending ? 'motion-safe:animate-spin' : ''}`} aria-hidden /> {sync.isPending ? 'Syncing…' : 'Sync and classify'}
-          </button>
+          <Can need="editor">
+            <button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>
+              <RefreshCw className={`size-4 ${sync.isPending ? 'motion-safe:animate-spin' : ''}`} aria-hidden /> {sync.isPending ? 'Syncing…' : 'Sync and classify'}
+            </button>
+          </Can>
         }
       />
+      <ReadOnlyNote need="editor" />
       <MutationError error={sync.error} />
       {sync.data ? <SyncNote r={sync.data} /> : null}
       <Async q={q} what="inbox">

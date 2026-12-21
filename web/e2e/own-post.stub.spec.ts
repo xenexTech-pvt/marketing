@@ -78,7 +78,7 @@ function viewOf(w: World, d: Own) {
     draft: { id: d.id, planItemId: null, kind: 'own', status: d.status, currentVersion: d.version, readyVersion: d.status === 'ready' ? d.version : null, readyAt: d.status === 'ready' ? NOW : null, createdAt: NOW },
     version: { version: d.version, origin: 'owner', createdAt: NOW }, versions: [{ version: d.version, origin: 'owner', createdAt: NOW }],
     planItem: null, planApproved: false, weekStart: null, channel: d.channels[0], channels: d.channels, languages: ['en'], missingLanguages: [],
-    content: contentOf(d), leftOut: [], facts: [], claims: [], captionLimit: 2200, findings, blockingCount: blocking.length, renders: rendersOf(w, d),
+    content: contentOf(d), leftOut: [], facts: [], claims: [], captionLimit: 2200, limits: d.channels.map((channel) => ({ channel, captionLimit: 2200, hashtagLimit: null })), brief: null, findings, blockingCount: blocking.length, renders: rendersOf(w, d),
     canMarkReady: blocking.length === 0, cannotMarkReadyReason: blocking.length ? `${blocking.length} blocking: ${blocking[0].message}` : null, latestRun: null, assetIds: d.media.map((m) => m.assetId), factIds: [],
   };
 }

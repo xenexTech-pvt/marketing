@@ -32,6 +32,9 @@ export const integrationChecks = pgTable(
     ok: boolean('ok').notNull(),
     message: text('message').notNull(),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+    /** What a Meta token check reported: when the login ends (null: Meta reports no end) and the permissions it holds. */
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    scopes: text('scopes').array(),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('integration_checks_key').on(t.brandId, t.key), ...brandPolicies('integration_checks')],

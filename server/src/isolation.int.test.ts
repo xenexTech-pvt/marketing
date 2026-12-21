@@ -41,6 +41,7 @@ const EMPTY_BRIEF = Object.fromEntries(['goal_kpi', 'audience', 'offer_message',
 const UNSCOPED = [
   'GET /api/auth/*','POST /api/auth/*','GET /api/me','GET /api/sign-in-options','GET /api/people','POST /api/people/invitations','POST /api/people/invitations/:id/resend','DELETE /api/people/invitations/:id','PUT /api/people/:userId/role','DELETE /api/people/:userId','GET /api/invitations/:id','POST /api/invitations/:id/accept',
   'GET /api/health', 'GET /api/brands', 'POST /api/brands',
+  'GET /api/unsubscribe/:token', 'POST /api/unsubscribe/:token', // public: the signed token names the brand and contact, and a token that does not verify finds nothing
   'GET /api/publish/meta/callback', // Meta needs one fixed redirect URI; the brand is read from state and checked with withBrand
 ];
 
@@ -60,6 +61,8 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/knowledge/facts/:id/expire': { reason: 'Gone' },
   'POST /api/brands/:brandId/knowledge/facts/:id/reverify': { verifier: 'Owner', confirmed: true, expiresAt: '2099-01-01T00:00:00.000Z' },
   'POST /api/brands/:brandId/knowledge/conflicts/resolve': { keepFactId: '$fact' },
+  'POST /api/brands/:brandId/knowledge/products': { name: 'Scarf set', language: 'en' },
+  'PUT /api/brands/:brandId/knowledge/products/:id/price': { value: 1500, unit: 'NPR', language: 'en' },
   'POST /api/brands/:brandId/knowledge/subjects': { type: 'product', name: 'Scarf' },
   'POST /api/brands/:brandId/knowledge/drafts': { section: 'positioning', field: 'value_proposition' },
   'POST /api/brands/:brandId/knowledge/assets': { sourceId: '$source', kind: 'photo', rights: { licence: 'Own work' } },
@@ -97,6 +100,7 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/studio/drafts/:id/pictures/estimate': { slide: 0 },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures': { slide: 0 },
   'POST /api/brands/:brandId/studio/drafts/:id/alt/suggest': { slide: 0 },
+  'POST /api/brands/:brandId/studio/drafts/:id/rewrite': { action: 'shorter', language: 'en' },
   'POST /api/brands/:brandId/approve/queue/:draftId/approve': { payloadHash: HASH, channelId: '$channel', scheduledAt: AT },
   'POST /api/brands/:brandId/approve/queue/:draftId/request-changes': { payloadHash: HASH, note: 'Fix the price' },
   'POST /api/brands/:brandId/approve/queue/:draftId/reject': { payloadHash: HASH, reason: 'No' },
@@ -112,6 +116,12 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
   'POST /api/brands/:brandId/publish/pause': { paused: true },
+  'POST /api/brands/:brandId/journeys': { name: 'Welcome', trigger: { type: 'stage', stage: 'New' } },
+  'PUT /api/brands/:brandId/journeys/:id': { name: 'Renamed', steps: [{ id: 's1', kind: 'message', templateId: '$journeyTemplate' }] },
+  'POST /api/brands/:brandId/journeys/:id/templates': { name: 'Nudge', subject: 'Hello', body: 'Body' },
+  'PUT /api/brands/:brandId/journeys/:id/templates/:templateId': { subject: 'Hello again' },
+  'POST /api/brands/:brandId/journeys/:id/templates/:templateId/approve': { version: 1, payloadHash: HASH },
+  'POST /api/brands/:brandId/journeys/suppressions': { email: 'someone@example.test' },
   'POST /api/brands/:brandId/inbox/items/:id/assign': { assignee: 'Sita' },
   'POST /api/brands/:brandId/inbox/items/:id/status': { status: 'done' },
   'POST /api/brands/:brandId/inbox/items/:id/hide': { hidden: true, onPlatform: false },
@@ -119,10 +129,44 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/inbox/items/:id/reply': { text: 'Thanks' },
   'POST /api/brands/:brandId/inbox/items/:id/reply/approve': { revision: 1, payloadHash: HASH },
   'POST /api/brands/:brandId/inbox/items/:id/reply/resolve-unknown': { posted: false },
+  'PUT /api/brands/:brandId/paid/settings': { capNpr: 1000, dailyCapNpr: 100, campaignCapNpr: 500 },
+  'POST /api/brands/:brandId/paid/campaigns': {
+    name: 'Gift box', objective: 'leads', audience: { segmentId: '$segment', locations: 'Kathmandu', ageMin: 25, ageMax: 44, languages: ['en'] },
+    creativeDraftIds: ['$draft'], dailyBudgetNpr: 100, totalBudgetNpr: 700, startsOn: '2026-12-22', endsOn: '2026-12-28', allowedCostNpr: 180,
+  },
+  'PATCH /api/brands/:brandId/paid/campaigns/:id': { name: 'Renamed', creativeDraftIds: ['$draft'] },
+  'POST /api/brands/:brandId/paid/campaigns/:id/approve': { payloadHash: HASH },
+  'POST /api/brands/:brandId/paid/campaigns/:id/launch': { platformCampaignId: 'platform-1' },
+  'POST /api/brands/:brandId/paid/campaigns/:id/pause': { reason: 'Hold it' },
+  'PUT /api/brands/:brandId/paid/campaigns/:id/results': { day: '2026-12-23', spendNpr: 50, note: 'Meta Ads Manager' },
+  'POST /api/brands/:brandId/crm/contacts': { name: 'Rabin', email: 'rabin@example.test' },
+  'POST /api/brands/:brandId/crm/contacts/from-inbox': { inboxItemId: '$leadItem' },
+  'POST /api/brands/:brandId/crm/contacts/:id/stage': { stage: 'contacted' },
+  'POST /api/brands/:brandId/crm/contacts/:id/assign': { assignee: 'Sita' },
+  'PUT /api/brands/:brandId/crm/contacts/:id/next-action': { nextAction: 'Call' },
+  'POST /api/brands/:brandId/crm/contacts/:id/notes': { body: 'Called' },
+  'POST /api/brands/:brandId/crm/contacts/:id/consents': { channel: 'email', purpose: 'Marketing email', method: 'form', proof: 'form 12' },
+  'POST /api/brands/:brandId/crm/import/preview': { csv: 'name,email\nA,a@example.test\n' },
+  'POST /api/brands/:brandId/crm/import': { csv: 'name,email\nA,a@example.test\n', mapping: { name: 'name', email: 'email' }, dryRun: true },
   'POST /api/brands/:brandId/publish/meta/connect': {},
   'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
   'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
+  'POST /api/brands/:brandId/results/outcomes': { kind: 'leads', value: 3, day: '2026-12-20', campaignId: '$campaign', note: 'Shop till' },
+  'POST /api/brands/:brandId/results/experiments': { hypothesis: 'Video beats a carousel', metric: 'ctr', variantA: '$draft', variantB: '$draft2' },
+  'POST /api/brands/:brandId/results/experiments/:id/conclude': { conclusion: 'Done' },
+  'PUT /api/brands/:brandId/research/competitors/:competitorId/tags': { tags: ['regional'] },
+  'POST /api/brands/:brandId/research/opportunities/:id/dismiss': { reason: 'Not now' },
   'PUT /api/brands/:brandId/roles': { role: 'copywriter', enabled: true },
+  'PUT /api/brands/:brandId/roles/prompt': { role: 'copywriter', system: 'You are the Copywriter. Draft post copy from the approved facts only.' },
+  'POST /api/brands/:brandId/roles/prompt/rollback': { role: 'copywriter', version: 0 },
+  'PUT /api/brands/:brandId/roles/budget': { role: 'copywriter', capNpr: null },
+  'PUT /api/brands/:brandId/workflows/schedules': { job: 'inbox-pull', paused: false },
+  'POST /api/brands/:brandId/workflows/schedules/run': { job: 'inbox-pull' },
+  'PUT /api/brands/:brandId/workflows/emergency': { paused: false },
+  'PUT /api/brands/:brandId/settings/cap': { capNpr: null },
+  'POST /api/brands/:brandId/settings/secrets/rotated': { name: 'SERPER_API_KEY' },
+  'PUT /api/brands/:brandId/seo/topics/:id/status': { status: 'planned' },
+  'POST /api/brands/:brandId/seo/answers': { engine: 'Engine A', prompt: 'Where to buy?', answer: 'Try Pahad Tea.', mentioned: true, answeredOn: '2026-12-14' },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 
@@ -135,9 +179,10 @@ const QUERY: Record<string, Record<string, string>> = {
 
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
-  competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
+  competitors: 'competitor', sources: 'source', facts: 'fact', products: 'product', assets: 'asset', imports: 'importRun', campaigns: 'campaign', 'paid/campaigns': 'adCampaign',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', journeys: 'journey', templates: 'journeyTemplate', suppressions: 'journeySuppression', contacts: 'contact', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
+  'seo/audits': 'seoAudit', 'seo/topics': 'seoTopic', 'seo/briefs': 'seoBrief', 'seo/answers': 'seoAnswer',
 };
 
 type Ids = Record<string, string>;
@@ -226,11 +271,27 @@ async function seed(brand: string): Promise<Ids> {
   ids.researchBrief = await one(
     `insert into research_briefs (tenant_id, brand_id, question, budget_cap_npr, state) values ($1, $2, 'Q?', 300, 'completed') returning id`,
   );
+  ids.seoAudit = await one(`insert into seo_audits (tenant_id, brand_id, site_url, page_cap, state) values ($1, $2, 'https://shop.example', 25, 'completed') returning id`);
+  ids.seoTopic = await one(
+    `insert into seo_topics (tenant_id, brand_id, topic, topic_key, intent, rationale, score) values ($1, $2, 'tea gift box', 'tea gift box', 'commercial', 'R', '{"relevance":3,"intent":4,"feasibility":3,"conversion":3,"evidence":2,"effort":"M","score":1}') returning id`,
+  );
+  ids.seoBrief = await one(`insert into seo_briefs (tenant_id, brand_id, topic_id, title, audience, sections) values ($1, $2, $3, 'T', 'A', '[]') returning id`, [ids.seoTopic]);
+  ids.seoAnswer = await one(`insert into seo_answers (tenant_id, brand_id, engine, prompt, answer, mentioned, answered_on) values ($1, $2, 'E', 'P', 'A', true, '2026-12-14') returning id`);
   ids.draft = await one(`insert into studio_drafts (tenant_id, brand_id, plan_item_id, kind) values ($1, $2, $3, 'static') returning id`, [ids.item]);
   await t.adminQuery(
     `insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`,
     [t.tenantId, brand, ids.draft, JSON.stringify(CONTENT)],
   );
+  ids.draft2 = await one(`insert into studio_drafts (tenant_id, brand_id, kind) values ($1, $2, 'static') returning id`);
+  await t.adminQuery(
+    `insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`,
+    [t.tenantId, brand, ids.draft2, JSON.stringify(CONTENT)],
+  );
+  ids.experiment = await one(
+    `insert into experiments (tenant_id, brand_id, number, hypothesis, metric, variant_a, variant_b, status) values ($1, $2, 1, 'H', 'ctr', $3, $4, 'running') returning id`,
+    [ids.draft, ids.draft2],
+  );
+  ids.outcome = await one(`insert into result_outcomes (tenant_id, brand_id, kind, value, day, note, entered_by) values ($1, $2, 'leads', 2, '2026-12-19', 'N', 'tester') returning id`);
   ids.studioRun = await one(`insert into studio_runs (tenant_id, brand_id, kind, targets, state) values ($1, $2, 'render', $3, 'completed') returning id`, [JSON.stringify([ids.draft])]);
   ids.picture = await one(
     `insert into studio_pictures (tenant_id, brand_id, draft_id, slide, run_id, brief, prompt, provider, model, object_key, sha256, width, height, mime)
@@ -242,10 +303,23 @@ async function seed(brand: string): Promise<Ids> {
      values ($1, $2, $3, 'instagram', 'comment', $4, 'Anita', 'Is it in stock?', now()) returning id`,
     [ids.channel, randomUUID()],
   );
+  ids.leadItem = await one(
+    `insert into inbox_items (tenant_id, brand_id, channel_id, platform, kind, external_id, author_name, body, received_at, category)
+     values ($1, $2, $3, 'instagram', 'comment', $4, 'Lead', 'Price list please', now(), 'lead') returning id`,
+    [ids.channel, randomUUID()],
+  );
+  ids.contact = await one(`insert into crm_contacts (tenant_id, brand_id, name, source, created_by) values ($1, $2, 'Rabin', 'manual', 'system') returning id`);
+  ids.journey = await one(`insert into journeys (tenant_id, brand_id, name, trigger, created_by) values ($1, $2, 'J', '{"type":"stage","stage":"New"}', 'system') returning id`);
+  ids.journeyTemplate = await one(`insert into journey_templates (tenant_id, brand_id, journey_id, name, subject, body, edited_by) values ($1, $2, $3, 'T', 'S', 'B', 'system') returning id`, [ids.journey]);
+  ids.journeySuppression = await one(`insert into journey_suppressions (tenant_id, brand_id, email, reason, added_by) values ($1, $2, $3, 'manual', 'system') returning id`, [`${randomUUID()}@example.test`]);
   ids.job = await one(
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,
     [ids.draft, HASH, ids.channel, randomUUID()],
+  );
+  ids.adCampaign = await one(
+    `insert into ad_campaigns (tenant_id, brand_id, name, objective, audience, daily_budget_npr, total_budget_npr, starts_on, ends_on, edited_by)
+     values ($1, $2, 'Seed', 'leads', '{"segmentId":null,"segmentName":null,"locations":"Kathmandu","ageMin":null,"ageMax":null,"languages":[]}', 100, 700, '2026-12-22', '2026-12-28', 'seed') returning id`,
   );
   ids.learning = await one(
     `insert into learnings (tenant_id, brand_id, batch_id, statement, action) values ($1, $2, $3, 'S', 'A') returning id`,

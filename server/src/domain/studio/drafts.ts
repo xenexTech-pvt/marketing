@@ -7,13 +7,18 @@ import {
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
-import { getItem, getPlan } from '../plan/index.ts';
-import { captionLimit, checkDraft, citedIds, claimsOf, prohibitedOf, type Claim, type Finding } from './checks.ts';
+import { currentBrief, getCampaign, getItem, getPlan } from '../plan/index.ts';
+import { captionLimit, hashtagLimit, checkDraft, citedIds, claimsOf, prohibitedOf, type Claim, type Finding } from './checks.ts';
 import { composeCopy, composeScenes, composeSlides, kindFor } from './compose.ts';
 import { ownRenders } from './own.ts';
 import { loadEnv, normLang, type Env } from './env.ts';
 import { currentActor } from '../../auth/context.ts';
 
+export type BriefView = {
+  item: { idea: string; cta: string; day: string; channel: string; format: string | null; pillar: string | null; funnel: string | null; intent: string | null };
+  campaign: { id: string; name: string; objective: string | null } | null;
+  brief: { version: number; status: 'approved' | 'draft'; sections: { section: string; statements: { text: string; factIds: string[] }[] }[] } | null;
+};
 export type Draft = typeof studioDrafts.$inferSelect;
 export type StudioRunRow = typeof studioRuns.$inferSelect;
 
@@ -29,6 +34,10 @@ export type DraftView = {
   claims: Claim[];
   /** The channel's caption limit in characters, or null. */
   captionLimit: number | null;
+  /** Each channel the draft may go to, with its own caption and hashtag limits (null: none stated). */
+  limits: { channel: string; captionLimit: number | null; hashtagLimit: number | null }[];
+  /** What the draft came from: its plan item and, when it has one, the campaign's brief. Only when asked for. */
+  brief?: BriefView | null;
   /** Every render of the current version; sha256 is the hex SHA-256 of the stored file, taken when it was stored. */
   renders: RenderRecord[];
   /** Every fact id the current version cites, approved today or not. */
@@ -60,7 +69,26 @@ export const versionRow = async (tx: Tx, draftId: string, version: number) => {
 
 const assetIdsOf = (c: DraftContent) => [...new Set([...c.slides.flatMap((s) => (s.photoAssetId ? [s.photoAssetId] : [])), ...(c.media ?? []).map((m) => m.assetId)])];
 
-export async function buildView(tx: Tx, brandId: string, d: Draft, facts: ApprovedFact[], env: Env): Promise<DraftView> {
+/** The plan item and campaign brief a draft came from, read through Plan's index. Null for an own post or a deleted item. */
+async function briefOf(tx: Tx, brandId: string, itemId: string | null): Promise<BriefView | null> {
+  if (!itemId) return null;
+  let item: Awaited<ReturnType<typeof getItem>>;
+  try { item = await getItem(tx, brandId, itemId); } catch (e) { if (e instanceof NotFoundError) return null; throw e; }
+  let campaign: BriefView['campaign'] = null;
+  let brief: BriefView['brief'] = null;
+  if (item.campaignId) {
+    try {
+      const c = await getCampaign(tx, brandId, item.campaignId);
+      campaign = { id: c.id, name: c.name, objective: c.objective ?? null };
+      const { approved, draft } = await currentBrief(tx, brandId, c.id);
+      const b = approved ?? draft;
+      if (b) brief = { version: b.version, status: approved ? 'approved' : 'draft', sections: Object.entries(b.body as Record<string, { text: string; factIds?: string[] }[]>).filter(([, st]) => st.length).map(([section, st]) => ({ section, statements: st.map((x) => ({ text: x.text, factIds: x.factIds ?? [] })) })) };
+    } catch (e) { if (!(e instanceof NotFoundError)) throw e; }
+  }
+  return { item: { idea: item.idea, cta: item.cta, day: item.day, channel: item.channel, format: item.format, pillar: item.pillar, funnel: item.funnel, intent: item.intent }, campaign, brief };
+}
+
+export async function buildView(tx: Tx, brandId: string, d: Draft, facts: ApprovedFact[], env: Env, withBrief = false): Promise<DraftView> {
   const v = await versionRow(tx, d.id, d.currentVersion);
   const all = await tx.select({ version: studioVersions.version, origin: studioVersions.origin, createdAt: studioVersions.createdAt }).from(studioVersions)
     .where(eq(studioVersions.draftId, d.id)).orderBy(desc(studioVersions.version));
@@ -84,6 +112,8 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
     author:v.author, id: d.id, planItemId: d.planItemId, kind: d.kind, status: d.status, currentVersion: d.currentVersion, readyVersion: d.readyVersion, readyAt: d.readyAt, createdAt: d.createdAt,
     channel, channels, day: item?.day ?? d.createdAt.toISOString().slice(0, 10), pillar: item?.pillar ?? null, campaignId: item?.campaignId ?? null,
     content: v.content, leftOut: v.leftOut, findings, claims: claimsOf(v.content, facts), captionLimit: Math.min(...channels.map((c) => captionLimit(c) ?? Infinity)) === Infinity ? null : Math.min(...channels.map((c) => captionLimit(c) ?? Infinity)), renders: v.renders, factIds: [...cited],
+    limits: channels.map((ch) => ({ channel: ch, captionLimit: captionLimit(ch), hashtagLimit: hashtagLimit(ch) })),
+    ...(withBrief ? { brief: await briefOf(tx, brandId, d.planItemId) } : {}),
     assetIds: [...new Set([...assetIdsOf(v.content), ...v.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))])],
     version: { version: v.version, origin: v.origin, createdAt: v.createdAt }, versions: all,
     planItem: item && { id: item.id, day: item.day, channel: item.channel, format: item.format, idea: item.idea, cta: item.cta, kind: kindFor(item.format) },
@@ -94,8 +124,8 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
   };
 }
 
-export async function getDraft(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[]): Promise<DraftView> {
-  return buildView(tx, brandId, await getDraftRow(tx, brandId, draftId), facts, await loadEnv(tx, brandId));
+export async function getDraft(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[], withBrief = false): Promise<DraftView> {
+  return buildView(tx, brandId, await getDraftRow(tx, brandId, draftId), facts, await loadEnv(tx, brandId), withBrief);
 }
 
 /** The brand's drafts, newest first, each as getDraft shows it. */
@@ -116,7 +146,7 @@ export async function invalidateReady(tx: Tx, brandId: string, d: Draft, reason:
   await audit(tx, { brandId, actor: currentActor(), action: 'approval_invalidated', objectType: 'studio_draft', objectId: d.id, objectVersion: d.readyVersion ?? d.currentVersion, result: 'ok', reason });
 }
 
-type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios'>> & { media?: StoredMedia[]; channels?: string[]; slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
+type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios' | 'variants'>> & { media?: StoredMedia[]; channels?: string[]; slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
 
 /** An owner edit: a new version with no renders. Copy, slides and scenes go through the caption's rule, so an unknown fact id is stripped and an unbacked claim is left out. */
 export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: Edit, facts: ApprovedFact[]): Promise<Draft> {
@@ -128,7 +158,7 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
   let leftOut = cur.leftOut;
   let leftNow = 0; // what this edit itself left out
   // A draft has slides or scenes, never both, so new cards replace every left-out card. Cards are in the first language, as the editor shows them.
-  const cardsLeftOut = (l: { text: string; where?: string; reason: string }[]) => [...leftOut.filter((x) => !x.where), ...l.map((x) => ({ ...x, language: env.languages[0] ?? '' }))];
+  const cardsLeftOut = (l: { text: string; where?: string; reason: string }[]) => [...leftOut.filter((x) => !x.where || x.where.startsWith('@')), ...l.map((x) => ({ ...x, language: env.languages[0] ?? '' }))];
 
   if (edit.copies) {
     const langs = edit.copies.map((c) => normLang(c.language));
@@ -187,8 +217,29 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
       if (!edit.channels.length) throw new ValidationError('Choose at least one channel');
       next.channels = [...new Set(edit.channels)];
       next.channel = next.channels[0]!;
+      if (next.variants) next.variants = next.variants.filter((v) => next.channels!.includes(v.channel));
     }
   } else if (edit.media || edit.channels) throw new ValidationError(`A ${d.kind} draft takes its media from its plan item`);
+  if (edit.variants) {
+    // The whole set of variants is sent: each is a copy written for one channel the draft goes to, under the caption's rule.
+    const allowed = d.kind === 'own' && next.channels?.length ? next.channels : [next.channel];
+    const keys = new Set<string>();
+    leftOut = leftOut.filter((x) => !x.where?.startsWith('@'));
+    const variants: NonNullable<DraftContent['variants']> = [];
+    for (const v of edit.variants) {
+      const language = normLang(v.language);
+      if (!allowed.includes(v.channel)) throw new ValidationError(`${v.channel} is not a channel of this draft (${allowed.join(', ')})`);
+      if (!env.languages.includes(language)) throw new ValidationError(`${language} is not one of the brand languages (${env.languages.join(', ')})`);
+      if (keys.has(`${v.channel}|${language}`)) throw new ValidationError(`${v.channel} has two variants in ${language}`);
+      keys.add(`${v.channel}|${language}`);
+      const r = composeCopy({ facts, sentences: v.sentences });
+      leftNow += r.leftOut.length;
+      leftOut.push(...r.leftOut.map((x) => ({ ...x, language, where: `@${v.channel}` })));
+      variants.push({ channel: v.channel, language, sentences: r.sentences, hashtags: [...new Set(v.hashtags.map((h) => h.replace(/^#+/, '').replace(/\s+/g, '')).filter(Boolean))], cta: v.cta });
+    }
+    if (variants.length) next.variants = variants;
+    else delete next.variants;
+  }
   if (edit.template) next.template = edit.template;
   if (edit.ratios) next.ratios = [...new Set(edit.ratios)];
 

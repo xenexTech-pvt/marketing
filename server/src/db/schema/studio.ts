@@ -21,6 +21,8 @@ export type StoredSlide = { headline: string; subline?: string; badge?: string; 
 export type StoredScene = { onScreenText: string; voiceover: string; shot: string; seconds: number; claim?: boolean; factIds?: string[] };
 /** One medium of an own post: a library asset (photo or video) and, for a photo, its alt text. */
 export type StoredMedia = { assetId: string; alt?: string };
+/** A copy written for one channel: it replaces the master copy of its language when the draft goes to that channel. */
+export type StoredVariant = StoredCopy & { channel: string };
 export type DraftContent = {
   copies: StoredCopy[]; slides: StoredSlide[]; scenes: StoredScene[]; template: TemplateName; ratios: Ratio[];
   /** The plan item's channel when the draft was made, used if the item is later deleted. */
@@ -29,6 +31,8 @@ export type DraftContent = {
   media?: StoredMedia[];
   /** An own post: the platforms the owner picked; `channel` is the first. */
   channels?: string[];
+  /** Per-channel variants of the master copies, at most one per channel and language. */
+  variants?: StoredVariant[];
 };
 /** `where` is the slide or scene a left-out card was ("slide 2"); a caption sentence has none. */
 export type LeftOut = { language: string; text: string; reason: string; where?: string };

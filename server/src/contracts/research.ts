@@ -110,9 +110,10 @@ export const Opportunity = z
     suggestedAction: z.string(), whyItMatters: z.string(),
     observationIds: z.array(z.string()).openapi({ description: 'The observations among its evidence; may be empty.' }),
     evidence: z.array(OpportunityEvidence), confidence: Confidence, impact: Level, effort: Level,
-    status: z.enum(['new', 'accepted', 'dismissed']), decidedAt: iso.nullable(), createdAt: iso,
+    status: z.enum(['new', 'accepted', 'dismissed']), dismissReason: z.string().nullable().openapi({ description: 'Why it was dismissed; null when it was not (or was dismissed before reasons were kept).' }), decidedAt: iso.nullable(), createdAt: iso,
   })
   .openapi('Opportunity');
+export const OpportunityDismiss = z.object({ reason: z.string().trim().min(1).max(300) }).openapi('OpportunityDismiss');
 export const OpportunitiesQuery = z.object({ status: z.enum(['new', 'accepted', 'dismissed']).optional() });
 export const OpportunityScanResult = z
   .object({ created: z.array(Opportunity), dropped: z.number().int().openapi({ description: 'Proposals the server did not keep.' }) })
@@ -225,3 +226,12 @@ export const BriefToCampaign = z
   .object({ name: z.string().trim().min(1).max(200).optional(), objective: z.enum(objectives).default('awareness') })
   .openapi('ResearchBriefToCampaign');
 export const BriefToCampaignResult = z.object({ brief: ResearchBrief, campaignId: z.string() }).openapi('ResearchBriefToCampaignResult');
+
+export const CompetitorTags = z.object({ tags: z.array(z.string().trim().min(1).max(60)).max(20) }).openapi('CompetitorTags');
+export const TagMap = z.record(z.string(), z.array(z.string())).openapi('CompetitorTagMap', { description: 'Competitor id → its tags. A competitor with none is absent.' });
+export const ChangedCompetitor = z
+  .object({ competitorId: z.string(), name: z.string().nullable(), count: z.number().int(), latestAt: iso, latestSummary: z.string(), latestType: ObservationType })
+  .openapi('ChangedCompetitor');
+export const Changed = z
+  .object({ since: iso, competitors: z.array(ChangedCompetitor) })
+  .openapi('ChangedToday', { description: 'Competitors with an observation in the last 24 hours, newest first.' });

@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode, useId, useRef, useState } from 'react';
-import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrand, useBrandId } from '@/components/app';
+import { Async, Can, LiveStatus, ReadOnlyNote, MutationError, PageHeader, StateBlock, StatusBadge, useBrand, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { type Fact, refreshAll, uploadFile, useBook, useFacts, usePalette, useSources } from './data';
 import { FromFile } from './from-file';
@@ -29,6 +29,7 @@ export function VisualScreen() {
         title="Visual identity"
         description={<>Prachaar needs three things to keep every post on brand: your logo, your colours and your fonts. <Link href={`/app/b/${brandId}/brand/sources`} className="text-action underline">Import your website</Link> to fill them in, or add each one below.</>}
       />
+      <ReadOnlyNote need="editor" />
       <div className="grid gap-8">
         <FromFile brandId={brandId}>
           Have a brand guide? Upload it (PDF) or the filled-in JSON template on Sources and import it. The fonts and hex colours it gives wait here for you to confirm.
@@ -118,20 +119,20 @@ function LogoSection({ brandId, logos, found, brandName }: { brandId: string; lo
                 <li key={s.id} className="grid gap-2 rounded-md border border-line p-3">
                   <LogoPreview src={s.downloadUrl} alt={`Logo found at ${s.uri}`} />
                   <p className="text-sm break-all text-muted">{s.uri}</p>
-                  <button type="button" className="btn btn-secondary" disabled={add.isPending} onClick={() => add.mutate(s)}>Use this logo</button>
+                  <Can need="editor"><button type="button" className="btn btn-secondary" disabled={add.isPending} onClick={() => add.mutate(s)}>Use this logo</button></Can>
                 </li>
               ))}
             </ul>
           </div>
         ) : null}
-        <form className="field" onSubmit={(e) => { e.preventDefault(); if (file) add.mutate(file); }}>
+        <Can need="editor"><form className="field" onSubmit={(e) => { e.preventDefault(); if (file) add.mutate(file); }}>
           <label htmlFor={`${id}-file`} className="label">{logos.length ? 'Add another version' : found.length ? 'Or upload your logo' : 'Upload your logo'}</label>
           <div className="flex flex-wrap gap-3">
             <input ref={input} id={`${id}-file`} type="file" accept={LOGO_TYPES} className="input min-w-0 flex-1 py-1.5" aria-describedby={`${id}-hint`} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
             <button type="submit" className="btn btn-primary" disabled={!file || add.isPending}>{add.isPending ? 'Adding…' : 'Add logo'}</button>
           </div>
           <p id={`${id}-hint`} className="hint">A PNG or SVG file, on a transparent background if you have one. Example: ilamleaf-logo.svg</p>
-        </form>
+        </form></Can>
         <MutationError error={add.error} />
       </div>
     </section>
@@ -184,24 +185,24 @@ function FontSection({ brandId, approved, files, waiting }: { brandId: string; a
               {waiting.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line px-3 py-2">
                   <span className="font-medium break-words">{String(f.value)}</span>
-                  <span className="flex gap-2">
+                  <Can need="approver"><span className="flex gap-2">
                     <button type="button" className="btn btn-secondary h-9" disabled={decide.isPending} onClick={() => decide.mutate({ fact: f.id, ok: true })}>Yes, ours</button>
                     <button type="button" className="btn btn-quiet h-9" disabled={decide.isPending} onClick={() => decide.mutate({ fact: f.id, ok: false })}>Not ours</button>
-                  </span>
+                  </span></Can>
                 </li>
               ))}
             </ul>
             <MutationError error={decide.error} />
           </div>
         ) : null}
-        <form className="field" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate(); }}>
+        <Can need="editor"><form className="field" onSubmit={(e) => { e.preventDefault(); if (name.trim()) add.mutate(); }}>
           <label htmlFor={`${id}-font`} className="label">Add a font by name</label>
           <div className="flex flex-wrap gap-3">
             <input id={`${id}-font`} className="input min-w-0 flex-1" value={name} maxLength={60} aria-describedby={`${id}-fhint`} onChange={(e) => setName(e.target.value)} />
             <button type="submit" className="btn btn-secondary" disabled={!name.trim() || add.isPending}><Plus className="size-4" aria-hidden /> Add font</button>
           </div>
           <p id={`${id}-fhint`} className="hint">One font at a time, as its name is written. Example: Mukta. Font files go in on <Link href={`/app/b/${brandId}/brand/sources`} className="text-action underline">Sources</Link>.</p>
-        </form>
+        </form></Can>
         <MutationError error={add.error} />
       </div>
     </section>
@@ -235,9 +236,9 @@ function PaletteEditor({ brandId, palette }: { brandId: string; palette: Schemas
         <Need id="v-pal" title="Colours" done={(['primary', 'text', 'background'] as const).every((r) => palette.colours.some((c) => c.role === r))}>
           Give your main colour the role Primary, and say which colour is Text and which is Background. Prachaar checks that text stays readable.
         </Need>
-        <button type="button" className="btn btn-primary" disabled={!draft || save.isPending} onClick={() => save.mutate()}>
+        <Can need="editor"><button type="button" className="btn btn-primary" disabled={!draft || save.isPending} onClick={() => save.mutate()}>
           {save.isPending ? 'Saving…' : draft ? 'Save palette' : 'Palette saved'}
-        </button>
+        </button></Can>
       </div>
       <MutationError error={save.error} />
       <LiveStatus message={save.isSuccess && !draft ? 'Palette saved.' : ''} />
@@ -274,9 +275,9 @@ function PaletteEditor({ brandId, palette }: { brandId: string; palette: Schemas
                         {ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                       </select>
                     </div>
-                    <button type="button" className="btn btn-quiet px-2.5" aria-label={`Remove ${c.hex}`} onClick={() => setDraft(colours.filter((_, j) => j !== i))}>
+                    <Can need="editor"><button type="button" className="btn btn-quiet px-2.5" aria-label={`Remove ${c.hex}`} onClick={() => setDraft(colours.filter((_, j) => j !== i))}>
                       <Trash2 className="size-4" aria-hidden />
-                    </button>
+                    </button></Can>
                   </div>
                   {suggested(c) ? <p className="hint -mt-1">Suggested role</p> : null}
                 </div>
@@ -288,7 +289,7 @@ function PaletteEditor({ brandId, palette }: { brandId: string; palette: Schemas
         <StateBlock state="empty" size="inline" title="No colours yet">Import your website and logo on Sources, or add a colour below.</StateBlock>
       )}
 
-      <form className="field" onSubmit={(e) => { e.preventDefault(); if (validHex) { setDraft([...colours, { hex: hex.trim(), role: null }]); setHex(''); } }}>
+      <Can need="editor"><form className="field" onSubmit={(e) => { e.preventDefault(); if (validHex) { setDraft([...colours, { hex: hex.trim(), role: null }]); setHex(''); } }}>
         <label htmlFor={`${id}-hex`} className="label">Add a colour</label>
         <div className="flex flex-wrap gap-2">
           <input id={`${id}-hex`} className="input num w-40 font-mono" value={hex} maxLength={7} aria-invalid={!!hex && !validHex} aria-describedby={`${id}-hhint`} onChange={(e) => setHex(e.target.value)} />
@@ -296,7 +297,7 @@ function PaletteEditor({ brandId, palette }: { brandId: string; palette: Schemas
           <button type="submit" className="btn btn-secondary" disabled={!validHex}><Plus className="size-4" aria-hidden /> Add</button>
         </div>
         <p id={`${id}-hhint`} className="hint">Its hex code from your brand guide, or pick it. Example: #0f5257</p>
-      </form>
+      </form></Can>
 
       <section aria-labelledby="v-con" className="grid gap-3 pt-2">
         <h3 id="v-con" className="text-base font-semibold">Contrast of text on background</h3>

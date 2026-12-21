@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Async, MutationError, StateBlock, Time } from '@/components/app';
+import { Async, MutationError, StateBlock, Time, Can, useCan } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { useAct, useSchedule } from './lib';
 import { WEEKDAYS } from '@/lib/time';
@@ -22,10 +22,12 @@ function Form({ brandId, s }: { brandId: string; s: { enabled: boolean; weekday:
   const [v, setV] = useState({ enabled: s.enabled, weekday: s.weekday, hour: s.hour });
   useEffect(() => setV({ enabled: s.enabled, weekday: s.weekday, hour: s.hour }), [s.enabled, s.weekday, s.hour]);
   const save = useAct(brandId, () => unwrap(api.PUT('/api/brands/{brandId}/research/schedule', { params: { path: { brandId } }, body: v })));
+  const can = useCan('editor');
   const dirty = v.enabled !== s.enabled || v.weekday !== s.weekday || v.hour !== s.hour;
   const stale = s.enabled && s.lastRunAt && Date.now() - new Date(s.lastRunAt).getTime() > 8 * DAY;
   return (
     <form className="panel grid gap-4 p-5" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <fieldset disabled={!can} className="m-0 grid min-w-0 gap-4 border-0 p-0">
       <label className="flex items-center gap-2.5 font-medium">
         <input type="checkbox" className="size-4" checked={v.enabled} onChange={(e) => setV({ ...v, enabled: e.target.checked })} />
         Run every week
@@ -47,10 +49,11 @@ function Form({ brandId, s }: { brandId: string; s: { enabled: boolean; weekday:
       <p className="text-sm text-muted">In the brand’s time zone. Last run: {s.lastRunAt ? <Time iso={s.lastRunAt} year /> : 'never'}.</p>
       {stale ? <StateBlock state="stale" size="inline" title="The last run was over a week ago">A weekly run may be waiting for approval, or it failed. Check the run above.</StateBlock> : null}
       <div className="flex items-center gap-3">
-        <button type="submit" className="btn btn-secondary" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Save schedule'}</button>
+        <Can need="editor"><button type="submit" className="btn btn-secondary" disabled={!dirty || save.isPending}>{save.isPending ? 'Saving…' : 'Save schedule'}</button></Can>
         {save.isSuccess && !dirty ? <span role="status" className="text-sm text-muted">Saved</span> : null}
       </div>
       <MutationError error={save.error} />
+    </fieldset>
     </form>
   );
 }
