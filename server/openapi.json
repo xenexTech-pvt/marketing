@@ -464,6 +464,30 @@
               }
             ]
           },
+          "failed": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "description": "What this brand's failed calls cost this month."
+              }
+            ]
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostModel"
+            },
+            "description": "One row per model, dearest first."
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostDay"
+            },
+            "description": "One row per UTC day that had a call, oldest first."
+          },
           "runs": {
             "type": "array",
             "items": {
@@ -476,6 +500,9 @@
           "total",
           "cap",
           "remaining",
+          "failed",
+          "models",
+          "daily",
           "runs"
         ]
       },
@@ -498,6 +525,76 @@
           "npr"
         ],
         "description": "This brand's AI spend this month (UTC)."
+      },
+      "CostModel": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "failedCalls": {
+            "type": "integer"
+          },
+          "inputTokens": {
+            "type": "integer"
+          },
+          "outputTokens": {
+            "type": "integer"
+          },
+          "cost": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "description": "Decimal strings, never floats."
+              }
+            ]
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "calls",
+          "failedCalls",
+          "inputTokens",
+          "outputTokens",
+          "cost"
+        ]
+      },
+      "CostDay": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "example": "2026-11-14",
+            "description": "A UTC day."
+          },
+          "calls": {
+            "type": "integer"
+          },
+          "cost": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "description": "Decimal strings, never floats."
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "calls",
+          "cost"
+        ]
       },
       "CostRun": {
         "type": "object",
@@ -597,6 +694,30 @@
           "result",
           "reason",
           "createdAt"
+        ]
+      },
+      "AuditChain": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "checked": {
+            "type": "integer",
+            "description": "Rows in the brand's own chain."
+          },
+          "brokenAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the first row that does not match, or null."
+          }
+        },
+        "required": [
+          "ok",
+          "checked",
+          "brokenAt"
         ]
       },
       "SectionDef": {
@@ -1667,8 +1788,35 @@
             ],
             "example": "white on transparent"
           },
+          "name": {
+            "type": "string",
+            "description": "The library name; the file name when none was given."
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brand_kit",
+              "product",
+              "campaigns",
+              "customer_content",
+              "licensed",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rights": {
             "$ref": "#/components/schemas/AssetRights"
+          },
+          "rightsView": {
+            "$ref": "#/components/schemas/RightsView"
           },
           "licensed": {
             "type": "boolean",
@@ -1676,6 +1824,34 @@
           },
           "source": {
             "$ref": "#/components/schemas/FactSource"
+          },
+          "proof": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "filename": {
+                "type": "string"
+              },
+              "downloadUrl": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "downloadUrl"
+            ]
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -1686,9 +1862,15 @@
           "sourceId",
           "kind",
           "variant",
+          "name",
+          "folder",
+          "tags",
           "rights",
+          "rightsView",
           "licensed",
           "source",
+          "proof",
+          "archivedAt",
           "createdAt"
         ]
       },
@@ -1749,6 +1931,53 @@
           }
         }
       },
+      "RightsView": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/RightsState"
+          },
+          "blocked": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "daysLeft": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "blocked",
+          "reason",
+          "expiresAt",
+          "daysLeft"
+        ]
+      },
+      "RightsState": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "expiring",
+          "missing",
+          "no_consent",
+          "expired"
+        ],
+        "description": "missing, no_consent and expired block every use; expiring still allows it."
+      },
       "AssetCreate": {
         "type": "object",
         "properties": {
@@ -1767,6 +1996,34 @@
           },
           "rights": {
             "$ref": "#/components/schemas/AssetRights"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brand_kit",
+              "product",
+              "campaigns",
+              "customer_content",
+              "licensed",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 20
           }
         },
         "required": [
@@ -1790,9 +2047,107 @@
           },
           "rights": {
             "$ref": "#/components/schemas/AssetRights"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "folder": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "brand_kit",
+              "product",
+              "campaigns",
+              "customer_content",
+              "licensed",
+              null
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "maxItems": 20
           }
         },
         "description": "`rights` replaces the stored rights."
+      },
+      "AssetLibrary": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            }
+          },
+          "counts": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer"
+              },
+              "archived": {
+                "type": "integer"
+              },
+              "byState": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              },
+              "byFolder": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "total",
+              "archived",
+              "byState",
+              "byFolder"
+            ],
+            "description": "Over every live asset of the brand, whatever the filters."
+          }
+        },
+        "required": [
+          "items",
+          "counts"
+        ]
+      },
+      "AssetFolder": {
+        "type": "string",
+        "enum": [
+          "brand_kit",
+          "product",
+          "campaigns",
+          "customer_content",
+          "licensed"
+        ]
+      },
+      "AssetProofAttach": {
+        "type": "object",
+        "properties": {
+          "sourceId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceId"
+        ],
+        "description": "Attaches a completed upload as the proof. On a photo of people it records the consent."
       },
       "Palette": {
         "type": "object",
@@ -6155,6 +6510,9 @@
           "rejected": {
             "type": "integer"
           },
+          "changes_requested": {
+            "type": "integer"
+          },
           "invalid": {
             "type": "integer"
           },
@@ -6169,6 +6527,7 @@
           "waiting",
           "approved",
           "rejected",
+          "changes_requested",
           "invalid",
           "expired",
           "paused"
@@ -6252,11 +6611,12 @@
           "waiting",
           "approved",
           "rejected",
+          "changes_requested",
           "invalid",
           "expired",
           "paused"
         ],
-        "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused."
+        "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused."
       },
       "ApproveQueueDraft": {
         "type": "object",
@@ -6334,6 +6694,14 @@
           "blockingCount": {
             "type": "integer"
           },
+          "expiresIfApproved": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "The expiry an approval given now would get; null while it cannot be approved. An approved item shows latest.expiresAt instead."
+          },
           "viewed": {
             "type": "boolean",
             "description": "This exact payload has been opened in the preview. A bulk approval needs it."
@@ -6373,6 +6741,7 @@
           "riskReasons",
           "payloadHash",
           "blockingCount",
+          "expiresIfApproved",
           "viewed",
           "canApprove",
           "cannotApproveReason",
@@ -6406,7 +6775,8 @@
             "type": "string",
             "enum": [
               "approved",
-              "rejected"
+              "rejected",
+              "changes_requested"
             ]
           },
           "payloadHash": {
@@ -6420,7 +6790,22 @@
               "string",
               "null"
             ],
-            "description": "The rejection reason; null for an approval."
+            "description": "The rejection reason or the change request note; null for an approval."
+          },
+          "channelId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account an approval was given for; null on a rejection or change request."
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "The exact time an approval was given for; null on a rejection or change request."
           },
           "reviewNote": {
             "type": [
@@ -6460,6 +6845,8 @@
           "payloadHash",
           "risk",
           "reason",
+          "channelId",
+          "scheduledAt",
           "reviewNote",
           "decidedBy",
           "decidedAt",
@@ -6504,6 +6891,31 @@
               "$ref": "#/components/schemas/ApproveDecision"
             },
             "description": "Every decision on this draft, newest first."
+          },
+          "voidedApproval": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "approvedVersion": {
+                "type": "integer"
+              },
+              "currentVersion": {
+                "type": "integer"
+              },
+              "approvedAt": {
+                "type": "string",
+                "example": "2026-11-27T06:00:00.000Z",
+                "description": "ISO 8601 timestamp"
+              }
+            },
+            "required": [
+              "approvedVersion",
+              "currentVersion",
+              "approvedAt"
+            ],
+            "description": "Set when the newest decision is an approval of an older version than the draft has now: that approval is void and can never publish this version. Approve the current version instead."
           }
         },
         "required": [
@@ -6512,7 +6924,8 @@
           "stateReason",
           "paused",
           "draft",
-          "history"
+          "history",
+          "voidedApproval"
         ],
         "description": "The exact version that would go out. Reading it records that this payload was viewed."
       },
@@ -6656,6 +7069,15 @@
               "string",
               "null"
             ]
+          },
+          "canRequestChanges": {
+            "type": "boolean"
+          },
+          "cannotRequestChangesReason": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -6682,7 +7104,9 @@
           "canApprove",
           "cannotApproveReason",
           "canReject",
-          "cannotRejectReason"
+          "cannotRejectReason",
+          "canRequestChanges",
+          "cannotRequestChangesReason"
         ]
       },
       "ApproveFactRef": {
@@ -6778,6 +7202,17 @@
             "pattern": "^[0-9a-f]{64}$",
             "description": "The payloadHash the queue or the preview returned, sent back unchanged."
           },
+          "channelId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The publish channel (account) the approval lets the draft go to."
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T18:30:00+05:45",
+            "description": "The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval."
+          },
           "reviewNote": {
             "type": "string",
             "maxLength": 2000,
@@ -6785,8 +7220,134 @@
           }
         },
         "required": [
-          "payloadHash"
+          "payloadHash",
+          "channelId",
+          "scheduledAt"
         ]
+      },
+      "ApproveCompare": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "previousVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null when this is the first version: nothing to compare with."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproveCompareRow"
+            },
+            "description": "Every piece of copy in either version, in reading order."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproveCompareFact"
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "description": "Rows that are not the same, plus facts added or removed."
+          }
+        },
+        "required": [
+          "version",
+          "previousVersion",
+          "rows",
+          "facts",
+          "changed"
+        ],
+        "description": "The current version's copy and cited facts next to the version before it."
+      },
+      "ApproveCompareRow": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "example": "caption (en)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "same",
+              "changed",
+              "added",
+              "removed"
+            ]
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "status",
+          "before",
+          "after"
+        ]
+      },
+      "ApproveCompareFact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null when the fact is not approved today."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "kept",
+              "added",
+              "removed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status"
+        ]
+      },
+      "ApproveRequestChanges": {
+        "type": "object",
+        "properties": {
+          "payloadHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The payloadHash the queue or the preview returned, sent back unchanged."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "payloadHash",
+          "note"
+        ],
+        "description": "Sends the draft back to Studio, still at this version, with the reviewer's note on record. Not a rejection: the draft is meant to be worked on."
       },
       "ApproveReject": {
         "type": "object",
@@ -6840,11 +7401,24 @@
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$",
                   "description": "The payloadHash the queue or the preview returned, sent back unchanged."
+                },
+                "channelId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The publish channel (account) the approval lets the draft go to."
+                },
+                "scheduledAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "example": "2026-12-17T18:30:00+05:45",
+                  "description": "The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval."
                 }
               },
               "required": [
                 "draftId",
-                "payloadHash"
+                "payloadHash",
+                "channelId",
+                "scheduledAt"
               ]
             },
             "minItems": 1,
@@ -8985,6 +9559,75 @@
             "required": true,
             "name": "brandId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Exact actor."
+            },
+            "required": false,
+            "description": "Exact actor.",
+            "name": "actor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Part of the action name, any case."
+            },
+            "required": false,
+            "description": "Part of the action name, any case.",
+            "name": "action",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "denied",
+                "failed"
+              ]
+            },
+            "required": false,
+            "name": "result",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "First UTC day, inclusive."
+            },
+            "required": false,
+            "description": "First UTC day, inclusive.",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Last UTC day, inclusive."
+            },
+            "required": false,
+            "description": "Last UTC day, inclusive.",
+            "name": "to",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000,
+              "description": "Default 200."
+            },
+            "required": false,
+            "description": "Default 200.",
+            "name": "limit",
+            "in": "query"
           }
         ],
         "responses": {
@@ -8997,6 +9640,46 @@
                   "items": {
                     "$ref": "#/components/schemas/AuditEvent"
                   }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/audit/verify": {
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditChain"
                 }
               }
             }
@@ -10364,6 +11047,262 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/library": {
+      "get": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Matches name, tags, owner, licence and file name."
+            },
+            "required": false,
+            "description": "Matches name, tags, owner, licence and file name.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/AssetFolder"
+            },
+            "required": false,
+            "name": "folder",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/RightsState"
+            },
+            "required": false,
+            "description": "missing, no_consent and expired block every use; expiring still allows it.",
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "no",
+                "only"
+              ],
+              "description": "Archived assets are left out unless this is `only`."
+            },
+            "required": false,
+            "description": "Archived assets are left out unless this is `only`.",
+            "name": "archived",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLibrary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/assets/{id}/proof": {
+      "post": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetProofAttach"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/assets/{id}/archive": {
+      "post": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/knowledge/assets/{id}/restore": {
+      "post": {
+        "tags": [
+          "assets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
                 }
               }
             }
@@ -14813,7 +15752,7 @@
               "$ref": "#/components/schemas/ApproveState"
             },
             "required": false,
-            "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.",
+            "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.",
             "name": "state",
             "in": "query"
           }
@@ -14937,6 +15876,132 @@
         "responses": {
           "200": {
             "description": "Approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused. The code `changed` means the draft changed since you opened it: reload the preview. Any other refusal has the code `conflict`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/approve/queue/{draftId}/compare": {
+      "get": {
+        "tags": [
+          "approve"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "draftId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveCompare"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/approve/queue/{draftId}/request-changes": {
+      "post": {
+        "tags": [
+          "approve"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "draftId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequestChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent back to Studio",
             "content": {
               "application/json": {
                 "schema": {

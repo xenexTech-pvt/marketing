@@ -37,7 +37,7 @@ export async function retryJob(tx: Tx, brandId: string, jobId: string, rr?: Read
   const r = rr ?? (await reads());
   const facts = await approvedFacts(tx, brandId);
   if (!(await draftOf(r, tx, brandId, job.draftId, facts))) throw new ConflictError('The draft no longer exists: cancel this job');
-  const approval = await approvalOf(r, tx, brandId, job.draftId, facts);
+  const approval = await approvalOf(r, tx, brandId, job.draftId, facts, { channelId: job.channelId, scheduledAt: job.scheduledAt });
   if (!approval) throw new ConflictError('The draft has no valid approval now: approve it again, then schedule it');
   if (approval.payloadHash !== job.payloadHash || approval.objectVersion !== job.draftVersion)
     throw new ConflictError('The draft was approved again since this job was scheduled: cancel it and schedule the new version');

@@ -7,7 +7,7 @@ import { mockAi } from './ai/index.ts';
 import { createApp } from './app.ts';
 import { withBrand } from './db/tenant.ts';
 import { MockConnector } from './domain/publish/connectors/index.ts';
-import { createChannel, dueJobs, sendJob } from './domain/publish/index.ts';
+import { createChannel, dueJobs, sendJob, updateChannel } from './domain/publish/index.ts';
 import { reads } from './domain/publish/reads.ts';
 import { studioReads } from './domain/approve/studio.ts';
 import { getRun, startGenerate, startRender } from './domain/studio/runs.ts';
@@ -68,15 +68,17 @@ async function scheduledPost(o: { logo?: boolean } = {}) {
   expect((await wait(s.brand, (await startRender(s.brand, draft!.id, fakeRenderer())).runId)).state).toBe('completed');
   await withBrand(s.brand, (tx) => markReady(tx, s.brand, draft!.id, s.facts));
 
+  const channel = await withBrand(s.brand, (tx) => createChannel(tx, s.brand, { platform: 'instagram', accountName: '@shop', connector: 'mock' }));
   const preview = (await call('GET', `${p}/approve/queue/${draft!.id}`)).body;
   expect(preview.draft).toMatchObject({ canApprove: true, risk: 'low' });
-  expect((await call('POST', `${p}/approve/queue/${draft!.id}/approve`, { payloadHash: preview.draft.payloadHash })).body.state).toBe('approved');
-
-  const channel = await withBrand(s.brand, (tx) => createChannel(tx, s.brand, { platform: 'instagram', accountName: '@shop', connector: 'mock' }));
+  const approved = await call('POST', `${p}/approve/queue/${draft!.id}/approve`, { payloadHash: preview.draft.payloadHash, channelId: channel.id, scheduledAt: AT });
+  expect(approved.body.state, JSON.stringify(approved.body)).toBe('approved');
   const job = await call('POST', `${p}/publish/jobs`, { draftId: draft!.id, channelId: channel.id, scheduledAt: AT });
   expect(job.status, JSON.stringify(job.body)).toBe(201);
-  expect(job.body.payloadHash).toBe(preview.draft.payloadHash);
-  return { s, p, draftId: draft!.id, jobId: job.body.id as string, hash: preview.draft.payloadHash as string, logoId };
+  // The job is bound to the approval's own hash, which covers the account and the time as well as the content.
+  expect(job.body.payloadHash).toBe(approved.body.history[0].payloadHash);
+  expect(job.body.payloadHash).not.toBe(preview.draft.payloadHash);
+  return { s, p, draftId: draft!.id, jobId: job.body.id as string, hash: preview.draft.payloadHash as string, channelId: channel.id as string, logoId };
 }
 
 const pkg = async (p: string, jobId: string) => (await call('GET', `${p}/publish/jobs/${jobId}`)).body.package;
@@ -152,6 +154,64 @@ describe('the seams between Studio, Approve and Publish', () => {
     const post = await scheduledPost();
     expect((await call('POST', `${post.p}/approve/pause`, { reason: 'Crisis' })).status).toBe(200);
     await stopped(post);
+  });
+
+  it('stops the post when the job is moved to another time on the same day: the approval was given for one instant', async () => {
+    const post = await scheduledPost();
+    await t.adminQuery(`update publish_jobs set scheduled_at = scheduled_at - interval '30 minutes' where id = $1`, [post.jobId]);
+    await stopped(post);
+  });
+
+  it('stops the post when the job is switched to another account', async () => {
+    const post = await scheduledPost();
+    const other = await withBrand(post.s.brand, (tx) => createChannel(tx, post.s.brand, { platform: 'instagram', accountName: '@other', connector: 'mock' }));
+    await t.adminQuery(`update publish_jobs set channel_id = $1 where id = $2`, [other.id, post.jobId]);
+    await stopped(post);
+  });
+
+  it('refuses to move a scheduled job to another time, or to schedule another account, under the same approval', async () => {
+    const post = await scheduledPost();
+    const later = AT.replace('T10:00:00', 'T11:00:00');
+    const moved = await call('POST', `${post.p}/publish/jobs/${post.jobId}/reschedule`, { scheduledAt: later });
+    expect(moved.status).toBe(409);
+    expect(moved.body.error.message).toMatch(/another account or time/);
+    const other = await withBrand(post.s.brand, (tx) => createChannel(tx, post.s.brand, { platform: 'instagram', accountName: '@other', connector: 'mock' }));
+    await call('POST', `${post.p}/publish/jobs/${post.jobId}/cancel`);
+    const again = await call('POST', `${post.p}/publish/jobs`, { draftId: post.draftId, channelId: other.id, scheduledAt: AT });
+    expect(again.status).toBe(409);
+    expect(again.body.error.message).toMatch(/another account or time/);
+  });
+
+  it('refuses an approval for another brand\'s account, another platform, or an account that is not connected', async () => {
+    const post = await scheduledPost();
+    await call('POST', `${post.p}/publish/jobs/${post.jobId}/cancel`);
+    expect((await call('POST', `${post.p}/approve/queue/${post.draftId}/reject`, { payloadHash: post.hash, reason: 'Starting again' })).status).toBe(200);
+    const stranger = await studioBrand(t, { formats: ['image'] });
+    const theirs = await withBrand(stranger.brand, (tx) => createChannel(tx, stranger.brand, { platform: 'instagram', accountName: '@theirs', connector: 'mock' }));
+    const wrong = await withBrand(post.s.brand, (tx) => createChannel(tx, post.s.brand, { platform: 'facebook', accountName: 'A Page', connector: 'mock' }));
+    const off = await withBrand(post.s.brand, async (tx) => { const c = await createChannel(tx, post.s.brand, { platform: 'instagram', accountName: '@off', connector: 'mock' }); return updateChannel(tx, post.s.brand, c.id, { status: 'disabled' }); });
+    const go = (channelId: string) => call('POST', `${post.p}/approve/queue/${post.draftId}/approve`, { payloadHash: post.hash, channelId, scheduledAt: AT });
+    expect((await go(theirs.id)).status).toBe(404);
+    expect(await go(wrong.id)).toMatchObject({ status: 409, body: { error: { message: expect.stringMatching(/facebook.*instagram/) } } });
+    expect(await go(off.id)).toMatchObject({ status: 409, body: { error: { message: expect.stringMatching(/not connected/) } } });
+    expect((await go(post.channelId)).status).toBe(200);
+  });
+
+  it('lets the owner approve again for the new time, schedule that, and send it', async () => {
+    const post = await scheduledPost();
+    const later = AT.replace('T10:00:00', 'T11:00:00');
+    await call('POST', `${post.p}/publish/jobs/${post.jobId}/cancel`);
+    // An approval stands for its one destination: to go elsewhere, withdraw it (reject) and approve again.
+    expect((await call('POST', `${post.p}/approve/queue/${post.draftId}/reject`, { payloadHash: post.hash, reason: 'Moving it an hour later' })).status).toBe(200);
+    const view = (await call('GET', `${post.p}/approve/queue/${post.draftId}`)).body;
+    const again = await call('POST', `${post.p}/approve/queue/${post.draftId}/approve`, { payloadHash: view.draft.payloadHash, channelId: post.channelId, scheduledAt: later });
+    expect(again.status, JSON.stringify(again.body)).toBe(200);
+    const job = await call('POST', `${post.p}/publish/jobs`, { draftId: post.draftId, channelId: post.channelId, scheduledAt: later });
+    expect(job.status, JSON.stringify(job.body)).toBe(201);
+    const connector = new MockConnector();
+    const sent = await sendJob(post.s.brand, job.body.id, { connector, now: () => new Date(Date.parse(later) + 60_000), sleep: async () => {} });
+    expect(sent.state).toBe('published');
+    expect(connector.calls).toHaveLength(1);
   });
 
   it('stops the post when the logo drawn into it loses its rights', async () => {

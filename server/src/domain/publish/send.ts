@@ -106,8 +106,8 @@ async function gate(tx: Tx, brandId: string, job: Job, r: Reads): Promise<Gated>
   const facts = await approvedFacts(tx, brandId);
   const before = await draftOf(r, tx, brandId, job.draftId, facts);
   if (!before) return { ok: false, reason: 'The draft no longer exists' };
-  const approval = await approvalOf(r, tx, brandId, job.draftId, facts);
-  if (!approval) return { ok: false, reason: 'The approval no longer stands: the draft changed, the approval expired or was withdrawn, or the brand is paused' };
+  const approval = await approvalOf(r, tx, brandId, job.draftId, facts, { channelId: job.channelId, scheduledAt: job.scheduledAt });
+  if (!approval) return { ok: false, reason: 'The approval no longer stands: the draft changed, the approval expired or was withdrawn, the brand is paused, or the job now goes to another account or time than was approved' };
   if (approval.payloadHash !== job.payloadHash || approval.objectVersion !== job.draftVersion || before.currentVersion !== job.draftVersion)
     return { ok: false, reason: 'The draft was changed or approved again after this job was scheduled' };
   // Read the draft again: what is sent must be what the gate saw, not an edit that landed in between.

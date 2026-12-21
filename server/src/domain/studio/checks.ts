@@ -115,11 +115,11 @@ export function checkDraft(i: {
   if (!c.copies.length) add('missing_cta', true, 'copy', 'No call to action');
 
   c.slides.forEach((s, n) => {
-    if (s.photoAssetId && !i.assetsWithRights.has(s.photoAssetId)) add('no_rights', true, `slide ${n + 1}`, 'The photo has no licence recorded, or its licence has expired');
+    if (s.photoAssetId && !i.assetsWithRights.has(s.photoAssetId)) add('no_rights', true, `slide ${n + 1}`, 'The photo cannot be used: no licence is recorded, consent is missing, the licence has expired or it was archived');
     if (s.photoAssetId && i.generatedAssets?.has(s.photoAssetId)) add('ai_picture', false, `slide ${n + 1}`, `Slide ${n + 1} has an AI-generated picture`);
   });
   for (const id of new Set(i.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))))
-    if (!i.assetsWithRights.has(id)) add('no_rights', true, 'renders', 'The logo in the renders has no licence recorded, or its licence has expired');
+    if (!i.assetsWithRights.has(id)) add('no_rights', true, 'renders', 'The logo in the renders cannot be used: no licence is recorded, the licence has expired or it was archived');
 
   for (const r of i.renders)
     if (r.overflow) add('text_overflow', true, `${r.type === 'video' ? 'video' : `card ${r.index + 1}`} ${r.ratio}`, 'The text does not fit its template at this size');

@@ -1,4 +1,4 @@
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import type { ReadinessOut } from '../../contracts/knowledge.ts';
 import { sources } from '../../db/schema/core.ts';
@@ -46,7 +46,7 @@ export async function readiness(tx: Tx, brandId: string): Promise<ReadinessOut> 
     .select({ kind: assets.kind, rights: assets.rights, variant: assets.variant, meta: sources.meta })
     .from(assets)
     .innerJoin(sources, eq(sources.id, assets.sourceId))
-    .where(eq(assets.brandId, brandId));
+    .where(and(eq(assets.brandId, brandId), isNull(assets.archivedAt)));
   const roles = new Set<string | null>(
     (await tx.select({ role: paletteColours.role }).from(paletteColours).where(eq(paletteColours.brandId, brandId))).map((r) => r.role),
   );

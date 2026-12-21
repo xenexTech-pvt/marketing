@@ -2,7 +2,7 @@
 import type { ApprovedFact } from '../../contracts/common.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { NotFoundError } from '../../http/errors.ts';
-import { getDraft, listDrafts } from '../studio/index.ts';
+import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
 
 export type ReadyDraft = {
   id: string; planItemId: string; kind: string; status: 'draft' | 'ready';
@@ -14,13 +14,20 @@ export type ReadyDraft = {
   factIds: string[]; assetIds: string[];
 };
 
+/** An earlier version of a draft: its copy and the ids of the facts it cites. */
+export type PastVersion = { version: number; content: unknown; factIds: string[] };
+
 export type StudioReads = {
   getDraft(tx: Tx, brandId: string, draftId: string, facts: ApprovedFact[]): Promise<ReadyDraft | null>;
   listDrafts(tx: Tx, brandId: string, facts: ApprovedFact[], filter?: { status?: 'draft' | 'ready' }): Promise<ReadyDraft[]>;
+  /** The newest version below `before`, or null. */
+  previousVersion(tx: Tx, brandId: string, draftId: string, before: number): Promise<PastVersion | null>;
+  /** Puts a ready draft back to draft (the one thing Approve writes to Studio). */
+  sendBack(tx: Tx, brandId: string, draftId: string, reason: string): Promise<void>;
 };
 
 /** Studio's getDraft and listDrafts. */
-export const studioReads = async (): Promise<StudioReads> => ({ getDraft, listDrafts });
+export const studioReads = async (): Promise<StudioReads> => ({ getDraft, listDrafts, previousVersion, sendBack });
 
 
 /** The brand's draft by id, or null when Studio has none (Studio's getDraft may answer null or throw NotFoundError). */

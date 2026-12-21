@@ -6,7 +6,12 @@ export function fakeReads() {
   const drafts = new Map<string, DraftForPublish & { brandId: string }>();
   const approvals = new Map<string, GateApproval | null>();
   const reads: Reads = {
-    validApproval: async (_tx, brandId, id) => (drafts.get(id)?.brandId === brandId ? approvals.get(id) ?? null : null),
+    validApproval: async (_tx, brandId, id, _facts, to) => {
+      const a = drafts.get(id)?.brandId === brandId ? approvals.get(id) ?? null : null;
+      // As the real gate: an approval that stored a destination covers only that one. A test that gives none is covered everywhere.
+      if (a && to && a.channelId && (a.channelId !== to.channelId || a.scheduledAt?.getTime() !== to.scheduledAt.getTime())) return null;
+      return a;
+    },
     getDraft: async (_tx, brandId, id) => {
       const d = drafts.get(id);
       return d?.brandId === brandId ? d : null;

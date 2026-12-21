@@ -7,7 +7,7 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
 export const approvalObjectTypes = ['studio_draft'] as const;
-export const approvalDecisions = ['approved', 'rejected'] as const;
+export const approvalDecisions = ['approved', 'rejected', 'changes_requested'] as const;
 export const approvalRisks = ['low', 'medium', 'high'] as const;
 export type ApprovalRisk = (typeof approvalRisks)[number];
 
@@ -23,7 +23,11 @@ export const approvals = pgTable(
     objectVersion: integer('object_version').notNull(),
     /** 1, 2, 3… within one object version: the highest is the decision that counts. */
     seq: integer('seq').notNull(),
+    /** An approval's hash covers its destination below; a rejection's or a change request's is the content alone. */
     payloadHash: text('payload_hash').notNull(),
+    /** The account (a publish channel) and the exact instant an approval lets the draft go out at; null on a rejection and on older approvals. */
+    channelId: uuid('channel_id'),
+    scheduledAt: timestamptz('scheduled_at'),
     decision: text('decision', { enum: approvalDecisions }).notNull(),
     reason: text('reason'),
     risk: text('risk', { enum: approvalRisks }).notNull(),

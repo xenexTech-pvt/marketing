@@ -3,7 +3,9 @@
 import { FileText, PauseCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, Time, useBrandId } from '@/components/app';
+import { Async, MutationError, PageHeader, StateBlock, Time, useBrand, useBrandId } from '@/components/app';
+import { useChannels } from '@/components/publish/lib';
+import { dayKey, wallToIso } from '@/lib/time';
 import { api, hasStatus, unwrap } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { fmtDay, Notice, RiskTag, StateTag, STATE_LABEL, STATES, useAct, useQueue, type QueueItem, type State } from './lib';
@@ -108,9 +110,20 @@ function Days({ brandId, items }: { brandId: string; items: QueueItem[] }) {
   const [picked, setPicked] = useState<string[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
   const selected = items.filter((i) => picked.includes(i.draftId));
-  const bulk = useAct(brandId, (list: QueueItem[]) =>
-    unwrap(api.POST('/api/brands/{brandId}/approve/bulk-approve', { params: { path: { brandId } }, body: { items: list.map((i) => ({ draftId: i.draftId, payloadHash: i.draft!.payloadHash! })) } })),
-  );
+  // Each item goes out on its planned day (today if that has passed) at one time of day, to one account of the shared channel.
+  const tz = useBrand(brandId).data?.timezone ?? 'UTC';
+  const platform = selected[0]?.draft?.channel ?? '';
+  const accounts = (useChannels(brandId).data ?? []).filter((c) => c.platform === platform && c.status === 'connected');
+  const [account, setAccount] = useState('');
+  const [tod, setTod] = useState('10:00');
+  const chosen = accounts.find((c) => c.id === account) ?? accounts[0];
+  const bulk = useAct(brandId, (list: QueueItem[]) => {
+    const today = dayKey(new Date(), tz);
+    return unwrap(api.POST('/api/brands/{brandId}/approve/bulk-approve', {
+      params: { path: { brandId } },
+      body: { items: list.map((i) => ({ draftId: i.draftId, payloadHash: i.draft!.payloadHash!, channelId: chosen!.id, scheduledAt: wallToIso(i.draft!.day >= today ? i.draft!.day : today, tod, tz) })) },
+    }));
+  });
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const days = new Map<string, QueueItem[]>();
   for (const i of items) days.set(i.draft?.day ?? '', [...(days.get(i.draft?.day ?? '') ?? []), i]);
@@ -138,13 +151,36 @@ function Days({ brandId, items }: { brandId: string; items: QueueItem[] }) {
       {selected.length > 0 ? (
         <div role="region" aria-label="Bulk approval" className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-inv-bg px-5 py-3 text-inv-ink shadow-pop">
           <p className="text-sm"><span className="font-semibold">{selected.length} selected</span> · {selected[0]!.draft!.channel}, {selected[0]!.draft!.risk} risk. You will approve each version as shown in the list.</p>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {accounts.length ? (
+              <>
+                <label className="text-sm" htmlFor="bulk-account">Account</label>
+                <select id="bulk-account" className="input h-9 w-auto text-ink" value={chosen?.id ?? ''} onChange={(e) => setAccount(e.target.value)}>
+                  {accounts.map((c) => <option key={c.id} value={c.id}>{c.accountName}</option>)}
+                </select>
+                <label className="text-sm" htmlFor="bulk-time">At ({tz})</label>
+                <input id="bulk-time" type="time" className="input h-9 w-auto text-ink" value={tod} onChange={(e) => setTod(e.target.value)} />
+              </>
+            ) : <span className="text-sm">No connected {platform} account: connect one in Publish first.</span>}
             <button type="button" className="btn btn-quiet text-inv-ink" onClick={() => setPicked([])}>Clear</button>
-            <button type="button" className="btn btn-primary" disabled={bulk.isPending} onClick={approveSelected}>Approve {selected.length} selected</button>
+            <button type="button" className="btn btn-primary" disabled={bulk.isPending || !chosen || !tod} onClick={approveSelected}>Approve {selected.length} selected</button>
           </div>
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** When the approval stops counting: the one it has, or the one it would get if given now. */
+function ExpiryChip({ item }: { item: QueueItem }) {
+  const live = item.state === 'approved' || item.state === 'paused';
+  const iso = live ? item.latest?.expiresAt : item.state === 'waiting' ? item.draft?.expiresIfApproved : null;
+  if (!iso) return null;
+  const hours = (Date.parse(iso) - Date.now()) / 3_600_000;
+  return (
+    <p data-testid="expires" className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${hours <= 24 ? 'bg-[color-mix(in_oklab,var(--theme-highlight)_32%,transparent)] text-ink' : 'bg-[color-mix(in_oklab,var(--theme-ink)_7%,transparent)] text-muted'}`}>
+      {live ? 'Expires' : 'Would expire'} <Time iso={iso} year />
+    </p>
   );
 }
 
@@ -178,6 +214,7 @@ function Row({ brandId, item, checked, why, onToggle }: { brandId: string; item:
             <Link href={`/app/b/${brandId}/approve/${item.draftId}`} className="font-semibold hover:underline">See its history</Link>
           )}
           {item.stateReason ? <p className="text-sm break-words text-muted">{item.stateReason}</p> : null}
+          <ExpiryChip item={item} />
           {blocked ? <p id={`why-${item.draftId}`} data-testid="bulk-why" className="text-sm break-words text-muted">Cannot join the selection: {why}</p> : null}
         </div>
         <div className="col-span-3 flex flex-wrap items-center gap-2 md:col-span-1 md:justify-end">

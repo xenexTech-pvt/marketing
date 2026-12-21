@@ -3,15 +3,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { mockAi } from '../../ai/index.ts';
 import { withBrand } from '../../db/tenant.ts';
-import { approve, reject } from '../approve/decisions.ts';
+import { approve, reject, destinations } from '../approve/decisions.ts';
 import { setPaused } from '../approve/settings.ts';
-import { content, fakeStudio, fakeTenant, hashOf } from '../approve/studio.fake.ts';
+import { content, DEST, fakeStudio, fakeTenant, hashOf, fakeDestinations } from '../approve/studio.fake.ts';
 import { createCompetitor } from '../brands/index.ts';
 import { approveFact, approvedFacts, enterFact, listFacts, proposeFacts, resolveConflict } from '../knowledge/index.ts';
 import { addItem, approveWeek, createCampaign, getWeek, setSettings } from '../plan/index.ts';
 import { approveBrief, storeBrief } from '../plan/brief.ts';
 import { briefSections } from '../plan/enums.ts';
-import { createChannel, cancelJob, confirmManual, resolveUnknown, scheduleJob } from '../publish/index.ts';
+import { createChannel, cancelJob, confirmManual, resolveUnknown, scheduleJob, setSettings as setPublishSettings } from '../publish/index.ts';
 import { fakeReads } from '../publish/fake-reads.ts';
 import { decideOpportunity, generateOpportunities } from '../research/index.ts';
 import { addDays, todayIn as dayIn } from '../plan/index.ts';
@@ -22,6 +22,7 @@ const studio = fakeStudio();
 const pub = fakeReads();
 const original = { ...readers };
 beforeAll(async () => {
+  Object.assign(destinations, fakeDestinations);
   t = await testDb();
   fakeTenant.id = t.tenantId;
 });
@@ -95,6 +96,8 @@ describe('each kind appears from seeded data and goes when it is dealt with', ()
     use();
     const brand = await t.makeBrand();
     const channel = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'facebook', accountName: '@brand' }));
+    // Three posts at one time: this test is about Home's items, not the spacing rule.
+    await withBrand(brand, (tx) => setPublishSettings(tx, brand, { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 0 }));
     const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
     const job = async (state: string) => {
       const d = pub.add(brand);
@@ -135,7 +138,7 @@ describe('each kind appears from seeded data and goes when it is dealt with', ()
     use();
     const brand = await t.makeBrand();
     const fs = await facts(brand);
-    const ok = (d: { id: string }, over = {}) => withBrand(brand, async (tx) => approve(tx, brand, { draftId: d.id, payloadHash: hashOf((await studio.reads.getDraft(tx, brand, d.id, fs))!) }, fs, studio.reads));
+    const ok = (d: { id: string }, over = {}) => withBrand(brand, async (tx) => approve(tx, brand, { draftId: d.id, payloadHash: hashOf((await studio.reads.getDraft(tx, brand, d.id, fs))!), ...DEST }, fs, studio.reads));
     const due = studio.put(brand, { day: today() });
     const later = studio.put(brand, { day: addDays(today(), 5) });
     const toLapse = studio.put(brand, { day: addDays(today(), 6) });

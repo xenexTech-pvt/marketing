@@ -18,7 +18,7 @@ const none = (reason: string): Package => ({ available: false, reason, ratio: nu
 export async function jobPackage(tx: Tx, brandId: string, job: Job, channel: Channel | null, r: Reads, facts: ApprovedFact[]): Promise<Package> {
   const draft = await draftOf(r, tx, brandId, job.draftId, facts);
   if (!draft) return none('The draft no longer exists');
-  const approval = await approvalOf(r, tx, brandId, job.draftId, facts);
+  const approval = await approvalOf(r, tx, brandId, job.draftId, facts, { channelId: job.channelId, scheduledAt: job.scheduledAt });
   if (!approval || approval.payloadHash !== job.payloadHash || approval.objectVersion !== job.draftVersion || draft.currentVersion !== job.draftVersion)
     return none('The approval no longer matches what was scheduled, so there is nothing here to post');
   const platform = channel?.platform ?? draft.channel;

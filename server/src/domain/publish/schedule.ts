@@ -131,6 +131,13 @@ async function check(tx: Tx, brandId: string, i: { draftId: string; channelId: s
   if (!draft) throw new NotFoundError('draft', i.draftId);
   const approval = await approvalOf(r, tx, brandId, i.draftId, facts);
   if (!approval || approval.objectVersion !== draft.currentVersion) throw new ConflictError('The draft has no valid approval: approve its current version first');
+  const to = { channelId: i.channelId, scheduledAt: at };
+  if (!(await approvalOf(r, tx, brandId, i.draftId, facts, to)))
+    throw new ConflictError(
+      approval.scheduledAt
+        ? `The approval was given for another account or time (${describeAt(approval.scheduledAt, brand.timezone)}): approve the draft again for this one`
+        : 'The approval was given without an account and time: approve the draft again',
+    );
   if (new Date(approval.expiresAt).getTime() < at.getTime())
     throw new ConflictError(`The approval expires at ${describeAt(new Date(approval.expiresAt), brand.timezone)}, before that time`);
   if (channel.status !== 'connected') throw new ConflictError(`The channel is ${channel.status === 'disabled' ? 'disabled' : 'waiting to be reconnected'}`);

@@ -10,15 +10,19 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 |---|---|---|---|---|
 | Brands, sources, costs, audit (base) | `brands`, `sources`, `costs`, `audit` | 5 / 4 | brand list, new brand | `base.spec.ts` |
 | Search gateway (base) | `server/src/search/` (Serper, and a mock for tests) | 1 / 1 | none | none |
-| Brand | `knowledge` | 5 / 6 | `brand/` (facts, review, sources, visual identity, brand book with readiness answered in place and drafts of the hard fields; a JSON template of every field to download, fill in and upload) | `brand.spec.ts`, `brand.stub.spec.ts` |
+| Brand | `knowledge` | 6 / 7 | `assets/` (the asset library: folders, search, filter by rights state, upload with rights and proof, archive) and `brand/` (facts, review, sources, visual identity, brand book with readiness answered in place and drafts of the hard fields; a JSON template of every field to download, fill in and upload) | `brand.spec.ts`, `brand.stub.spec.ts`, `assets.stub.spec.ts` |
 | Research | `research` (with `discovery/`) | 8 / 7 | `research/` (competitors, find competitors, opportunities, battlecards) | `research.spec.ts`, `research.stub.spec.ts`, `discover.stub.spec.ts` |
 | Plan | `plan` | 2 / 5 | `plan/` (calendar, campaigns, settings) | `plan.spec.ts`, `plan.stub.spec.ts` |
 | Studio | `studio`, `render/` | 3 / 5, plus 1 render test | `studio/` (dashboard, draft editor, slide pictures) | `studio.spec.ts`, `studio.stub.spec.ts` |
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
 | Publish | `publish` | 2 / 5 | `publish/` (week and month calendar, channels, jobs, settings with spacing and quiet days, Pause all) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
+| Cost and usage (S25) | `costs` (`brandCosts`) | in the base row | `costs/`: month spent, projected, left of the shared cap, failed calls, daily spend, by task, model and run, cap thresholds, CSV report | `costs.stub.spec.ts` |
+| Audit (S26) | `audit` (`listAudit` filters, `verifyBrandChain`) | in the base row | `audit/`: the log with filters (who, what, decision, UTC dates), a check of the brand's whole hash chain, CSV export | `audit.stub.spec.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
+
+The asset library (design screen S11) is the Assets screen at `/app/b/{brandId}/assets`, served by the `knowledge` module (`GET /knowledge/library`, `POST /knowledge/assets/{id}/proof|archive|restore`). An asset carries a name, a folder (brand kit, product, campaigns, customer content, licensed), tags, its rights record (owner, licence, territory, channels, commercial and paid use, term, end date, whether it shows people), an optional proof file and an archive flag. `domain/knowledge/rights.ts` (`rightsOf`) is the one place that turns the record into a state: ok, expiring (the licence ends within 30 days, still usable), missing (no licence), no_consent (people shown, no release) or expired (blocked from the instant the end date arrives; an end date that cannot be read counts as passed). Studio (`env.ts`, the photo picker, the `no_rights` check), Approve (`usableAssets`, so an approval turns invalid when a cited asset's licence ends or the asset is archived, and its expiry is capped at the licence end) and Readiness all read that state, so they cannot disagree. Attaching proof to a photo of people records the release. Not built: a count of the scheduled posts that use an expiring asset, a warning at publish time on the licence's channel or paid-use limits (they are recorded and shown, and nothing checks a post's channel against them), versions of an asset, documents and templates as asset kinds, and a role check on who may edit rights (there are no roles yet). A proof file is an ordinary upload, so it also appears on Sources.
 
 A brand can be filled in from a file: a PDF goes through the import run and the model, and the JSON template (`GET /knowledge/template`, built from the catalogue) goes through the same run with a parser in the model's place, at no cost. Facts from either wait for the owner's review; colours arrive without a role. A video draft is its scene cards joined with a 0.4 second crossfade and a closing card that shows the logo and the call to action.
 
@@ -65,6 +69,20 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Publish | Reddit, Pinterest | Plan does not offer them |
 | Publish | Add a slot (a draft slot made by hand), and keeping two posts closer than the spacing with a reason | The calendar shows approved drafts only; a post too close to another is refused, and the owner lowers the spacing or moves one |
 
+### Cost and Audit screens: what the designs show that is not built
+
+| Design element | State |
+|---|---|
+| Estimated against actual cost, "anomaly" notes | The estimate is only held while a call is reserved, then overwritten by the actual. Nothing stores it. The screen shows a straight-line projection of the month instead, labelled as one |
+| Cost by role, by campaign, cost per approved asset | `cost_events` has a run type and run ID, no role or campaign. "By task" groups runs by run type |
+| Editing the cap, "Request override" | The cap is `AI_MONTHLY_CAP_NPR`, one figure for the tenant. The screen shows it and says when it is reached |
+| "No access" state on both screens | Needs login and roles (section 3) |
+| Cancel on the loading state, correlation ID and last-good-data on the error state | The API sends no correlation ID and the screen keeps no earlier copy beyond what React Query holds; a failed refresh shows the stale notice |
+| Audit "policy decision" column | Shown as the event's result (Allowed, Denied, Failed) and its reason. Rules such as "bound to v3" are not recorded as a decision |
+| Public action trace, security and incidents panels, incident banner | No incident or login-failure data exists. The approval a post was sent under is on the job page in Publish |
+| Audit export for a date range from the server | The export is the events the screen holds (up to 1,000 for the filter shown). Rows beginning with `=`, `+`, `-` or `@` are written with a leading quote |
+| Chain check | Covers the brand's own chain. Tenant-level events about the brand (creation, denials) are a separate chain and are listed but not checked |
+
 ## 3. Not built at all
 
 | Item | State |
@@ -107,6 +125,13 @@ Every comment of the form `shortcut:` in the code.
 | `server/src/domain/sources/fetch.ts` (`robotsCache`) | `robots.txt` is cached per process for an hour |
 | `server/scripts/e2e-control.ts` | The fetch guard checks addresses, not ports, so every port on 127.0.0.1 opens. Only the throwaway e2e process does this |
 | `server/src/domain/research/opportunities.ts` (`scanOpportunities`) | Two scans started at once each pay for a model call. The same title is stored once, the screen disables the button while a scan runs, and the monthly cap holds. Hold one scan per brand in a run table if it happens outside tests |
+
+Approve (S14 of the design canvas, closed 2026-12-17):
+
+- An approval binds to the destination: the publish channel and the exact time are in its hash and on its row. `validApproval(…, destination)` returns nothing for another account or another instant (an approval from before this has no destination and covers none). Rescheduling a job, even within its day, or switching its account, is refused by Publish until the draft is approved for the new destination (withdraw with Reject, then approve again). A moved job that already exists is blocked at send time. The preview picks the account (connected channels of the draft's platform) and the time in the brand's zone; a bulk approval takes one account and one time of day, each item on its own planned day.
+- Request changes is its own decision (`changes_requested`), not a rejection: the draft goes back to draft in Studio at the same version, the note is on the decision and in the audit trail, and the item is waiting again once it is marked ready.
+- The preview compares the current version with the one before (`GET …/queue/{draftId}/compare`: copy row by row, facts added and removed), the queue shows an Expires chip (the approval's expiry, or what an approval given now would get), and an approval of an older version shows a "void" banner pointing at the current version.
+- Not built: a banner for an approval voided by a reschedule or account change (Approve does not read Publish jobs; Publish refuses and says why), and approving an already-approved version again for another destination without withdrawing first.
 
 Limits the live run of 2026-11-30 found, which no check enforces:
 

@@ -2,7 +2,7 @@
 import { getObject } from '../../storage/index.ts';
 import type { Tx } from '../../db/tenant.ts';
 import { getBrand } from '../brands/index.ts';
-import { getPalette, listAssets } from '../knowledge/index.ts';
+import { getPalette, listAssets, rightsOf } from '../knowledge/index.ts';
 import { getSource } from '../sources/index.ts';
 import type { BrandKit } from '../../render/index.ts';
 
@@ -23,10 +23,11 @@ export async function loadEnv(tx: Tx, brandId: string, now = new Date()): Promis
   const { colours } = await getPalette(tx, brandId);
   const role = (r: string) => colours.find((c) => c.role === r)?.hex;
   const accent = role('accent');
-  const assets = await listAssets(tx, brandId);
+  // Every asset, archived ones too: a draft may still cite one, and the checks then say why it cannot be used.
+  const assets = await listAssets(tx, brandId, { archived: 'all' });
   const live = (a: (typeof assets)[number]) => {
-    const exp = a.rights.expiresAt?.trim() ? Date.parse(a.rights.expiresAt) : Infinity; // an expiry that cannot be read (NaN) counts as passed
-    return a.licensed && a.kind !== 'font' && exp >= now.getTime();
+    const view = rightsOf(a.rights, now);
+    return !a.archivedAt && !view.blocked && a.kind !== 'font';
   };
   return {
     name: brand.name,

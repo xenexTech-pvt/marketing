@@ -7,7 +7,7 @@ import { getBrand } from '../brands/index.ts';
 import { todayIn } from '../plan/index.ts';
 import { brandCosts } from '../costs/index.ts';
 import { liveReads, summary as publishSummary } from '../publish/index.ts';
-import { getDraft, listDrafts } from '../studio/index.ts';
+import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
 import * as collect from './collect.ts';
 import { rank } from './rank.ts';
 
@@ -17,7 +17,7 @@ export { rank, type Item } from './rank.ts';
 export type Readers = { studio: Parameters<typeof queue>[3]; publish: Parameters<typeof publishSummary>[2] };
 /** Where Home gets Studio's drafts and the Approve gate from. Tests swap them for fakes, as with fetchGuard. */
 export const readers: Readers = {
-  studio: { getDraft, listDrafts },
+  studio: { getDraft, listDrafts, previousVersion, sendBack },
   publish: liveReads,
 };
 

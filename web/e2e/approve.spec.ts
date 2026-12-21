@@ -26,6 +26,9 @@ test.describe('approve, real API and mock model', () => {
     await api('post', `${b}/sources/${source.id}/complete`);
     await api('post', `${b}/knowledge/assets`, { sourceId: source.id, kind: 'logo', rights: { licence: 'Own artwork, all uses' } });
 
+    // Approving names the account the post goes to, so the brand needs one.
+    await api('post', `${b}/publish/channels`, { platform: 'instagram', accountName: '@himal' });
+
     // One week, one channel: three image posts on three days.
     await api('put', `${b}/plan/settings`, { channels: [{ channel: 'instagram', postsPerWeek: 7 }], pillars: [], weekStarts: 0 });
     const { weekStart } = (await (await request.get(`${b}/plan/overview`)).json()).weeks[0] as { weekStart: string };

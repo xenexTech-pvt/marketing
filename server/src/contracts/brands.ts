@@ -106,12 +106,31 @@ export const CostRun = z
   })
   .openapi('CostRun');
 
+export const CostModel = z
+  .object({
+    provider: z.string(),
+    model: z.string(),
+    calls: z.number().int(),
+    failedCalls: z.number().int(),
+    inputTokens: z.number().int(),
+    outputTokens: z.number().int(),
+    cost: Money,
+  })
+  .openapi('CostModel');
+
+export const CostDay = z
+  .object({ date: z.string().openapi({ example: '2026-11-14', description: 'A UTC day.' }), calls: z.number().int(), cost: Money })
+  .openapi('CostDay');
+
 export const Costs = z
   .object({
     month: z.string().openapi({ example: '2026-11' }),
     total: Money.openapi({ description: "This brand's AI spend this month (UTC)." }),
     cap: Money,
     remaining: Money.openapi({ description: "What the tenant may still spend this month, across all its brands." }),
+    failed: Money.openapi({ description: "What this brand's failed calls cost this month." }),
+    models: z.array(CostModel).openapi({ description: 'One row per model, dearest first.' }),
+    daily: z.array(CostDay).openapi({ description: 'One row per UTC day that had a call, oldest first.' }),
     runs: z.array(CostRun),
   })
   .openapi('Costs');
@@ -129,6 +148,23 @@ export const AuditEvent = z
     createdAt: z.string(),
   })
   .openapi('AuditEvent');
+
+export const AuditQuery = z.object({
+  actor: z.string().max(200).optional().openapi({ description: 'Exact actor.' }),
+  action: z.string().max(200).optional().openapi({ description: 'Part of the action name, any case.' }),
+  result: z.enum(['ok', 'denied', 'failed']).optional(),
+  from: z.string().date().optional().openapi({ description: 'First UTC day, inclusive.' }),
+  to: z.string().date().optional().openapi({ description: 'Last UTC day, inclusive.' }),
+  limit: z.coerce.number().int().min(1).max(1000).optional().openapi({ description: 'Default 200.' }),
+});
+
+export const AuditChain = z
+  .object({
+    ok: z.boolean(),
+    checked: z.number().int().openapi({ description: "Rows in the brand's own chain." }),
+    brokenAt: z.string().nullable().openapi({ description: 'The ID of the first row that does not match, or null.' }),
+  })
+  .openapi('AuditChain');
 
 export type BrandCreate = z.infer<typeof BrandCreate>;
 export type BrandUpdate = z.infer<typeof BrandUpdate>;

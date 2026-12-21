@@ -71,6 +71,13 @@
       "when": 1797471529207,
       "tag": "0009_light_dark_phoenix",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797820236681,
+      "tag": "0010_cool_shen",
+      "breakpoints": true
     }
   ]
 }

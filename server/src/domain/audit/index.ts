@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, ilike, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { auditEvents } from '../../db/schema/core.ts';
 import type { Tx } from '../../db/tenant.ts';
 
@@ -41,7 +41,19 @@ function auditHash(r: AuditRow): string {
 
 /** True when every row's hash matches its fields and links to the row before it. Rows of one chain, in seq order. */
 export function verifyAuditChain(rows: (AuditRow & { hash: string })[]): boolean {
-  return rows.every((r, i) => r.prevHash === (i === 0 ? null : rows[i - 1]!.hash) && r.hash === auditHash(r));
+  return firstBrokenRow(rows) === null;
+}
+
+/** The first row whose hash or link does not match, or null. */
+function firstBrokenRow(rows: (AuditRow & { hash: string })[]): AuditRow | null {
+  return rows.find((r, i) => r.prevHash !== (i === 0 ? null : rows[i - 1]!.hash) || r.hash !== auditHash(r)) ?? null;
+}
+
+/** Checks the whole of one brand's own chain (not only the rows a list shows). */
+export async function verifyBrandChain(tx: Tx, brandId: string) {
+  const rows = await tx.select().from(auditEvents).where(eq(auditEvents.brandId, brandId)).orderBy(asc(auditEvents.seq));
+  const broken = firstBrokenRow(rows);
+  return { ok: broken === null, checked: rows.length, brokenAt: broken?.id ?? null };
 }
 
 /**
@@ -82,8 +94,23 @@ export async function audit(tx: Tx, e: AuditInput): Promise<void> {
 }
 
 
+export type AuditFilter = { actor?: string; action?: string; result?: 'ok' | 'denied' | 'failed'; from?: string; to?: string };
+
 /** A brand's audit trail, newest first: its own events and the tenant-level events about it (creation, denials). */
-export async function listAudit(tx: Tx, brandId: string, limit = 200) {
+export async function listAudit(tx: Tx, brandId: string, limit = 200, f: AuditFilter = {}) {
+  const day = (d: string, plus: number) => new Date(Date.parse(`${d}T00:00:00Z`) + plus * 86_400_000);
+  const where: (SQL | undefined)[] = [
+    or(
+      eq(auditEvents.brandId, brandId),
+      and(isNull(auditEvents.brandId), eq(auditEvents.objectType, 'brand'), eq(auditEvents.objectId, brandId)),
+    ),
+    f.actor ? eq(auditEvents.actor, f.actor) : undefined,
+    // The action is matched as text: % and _ in it are escaped.
+    f.action ? ilike(auditEvents.action, `%${f.action.replace(/[\\%_]/g, '\\$&')}%`) : undefined,
+    f.result ? eq(auditEvents.result, f.result) : undefined,
+    f.from ? gte(auditEvents.createdAt, day(f.from, 0)) : undefined,
+    f.to ? lt(auditEvents.createdAt, day(f.to, 1)) : undefined,
+  ];
   return tx
     .select({
       id: auditEvents.id, actor: auditEvents.actor, action: auditEvents.action, objectType: auditEvents.objectType,
@@ -91,12 +118,7 @@ export async function listAudit(tx: Tx, brandId: string, limit = 200) {
       reason: auditEvents.reason, createdAt: auditEvents.createdAt,
     })
     .from(auditEvents)
-    .where(
-      or(
-        eq(auditEvents.brandId, brandId),
-        and(isNull(auditEvents.brandId), eq(auditEvents.objectType, 'brand'), eq(auditEvents.objectId, brandId)),
-      ),
-    )
+    .where(and(...where))
     .orderBy(desc(auditEvents.seq))
     .limit(limit);
 }

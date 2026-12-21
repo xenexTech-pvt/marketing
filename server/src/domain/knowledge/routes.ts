@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
-  ApproveBatch, Asset, AssetCreate, AssetUpdate, BrandBook, BrandTemplate, ConflictResolve, Draft, DraftCreate, Fact, FactCreate, FactList, FactPatch,
+  ApproveBatch, Asset, AssetCreate, AssetLibrary, AssetLibraryQuery, AssetProofAttach, AssetUpdate, BrandBook, BrandTemplate, ConflictResolve, Draft, DraftCreate, Fact, FactCreate, FactList, FactPatch,
   FactQuery, FactReject, ImportCreate, ImportRun, Palette, PaletteUpdate, Readiness, SectionDef, Subject, SubjectCreate,
   SubjectQuery,
 } from '../../contracts/knowledge.ts';
@@ -8,7 +8,7 @@ import { withBrand } from '../../db/tenant.ts';
 import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { createRouter, errorResponse, json } from '../../http/router.ts';
 import { cancelImport, confirmImport, getImport, listImports, retryImport, startImport } from '../../workflows/brand-import.ts';
-import { createAsset, listAssets, updateAsset } from './assets.ts';
+import { attachProof, createAsset, libraryAssets, listAssets, setArchived, updateAsset } from './assets.ts';
 import { brandBook } from './book.ts';
 import { CATALOGUE } from './catalogue.ts';
 import { draftField } from './drafts.ts';
@@ -272,6 +272,47 @@ export const routes = createRouter()
     async (c) => {
       const { brandId, id } = c.req.valid('param');
       return c.json(await withBrand(brandId, (tx) => updateAsset(tx, brandId, id, c.req.valid('json'))), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/library`, tags: ['assets'], request: { params: BrandParams, query: AssetLibraryQuery },
+      responses: { 200: json(AssetLibrary), 400: errorResponse, 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      const q = c.req.valid('query');
+      return c.json(await withBrand(brandId, (tx) => libraryAssets(tx, brandId, q)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/assets/{id}/proof`, tags: ['assets'], request: { params: BrandItemParams, ...body(AssetProofAttach) },
+      responses: { 200: json(Asset), 400: errorResponse, 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => attachProof(tx, brandId, id, c.req.valid('json').sourceId)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/assets/{id}/archive`, tags: ['assets'], request: { params: BrandItemParams },
+      responses: { 200: json(Asset), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => setArchived(tx, brandId, id, true)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/assets/{id}/restore`, tags: ['assets'], request: { params: BrandItemParams },
+      responses: { 200: json(Asset), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => setArchived(tx, brandId, id, false)), 200);
     },
   )
   // Palette
