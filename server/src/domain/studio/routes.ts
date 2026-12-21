@@ -12,6 +12,7 @@ import { approvedFacts } from '../knowledge/index.ts';
 import { suggestAlt, voiceCheck } from './advice.ts';
 import { editDraft, getDraft, markReady, type DraftView, type StudioRunRow } from './drafts.ts';
 import { estimateDrafts } from './generate.ts';
+import { createOwn } from './own.ts';
 import { overview } from './overview.ts';
 import { estimatePictures, listPictures, PICTURE_COUNT, pictureAsset } from './pictures.ts';
 import { latestRun, cancelRun, getRun, retryRun, startGenerate, startPictures, startRender } from './runs.ts';
@@ -33,8 +34,8 @@ const toView = async (v: DraftView, brandId: string, run: StudioRunRow | null): 
   version: { ...v.version, createdAt: v.version.createdAt.toISOString() },
   versions: v.versions.map((x) => ({ ...x, createdAt: x.createdAt.toISOString() })),
   planItem: v.planItem && { ...v.planItem, channel: v.planItem.channel as never, format: v.planItem.format as never },
-  planApproved: v.planApproved, weekStart: v.weekStart, channel: v.channel, languages: v.languages, missingLanguages: v.missingLanguages,
-  content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios },
+  planApproved: v.planApproved, weekStart: v.weekStart, channel: v.channel, channels: v.channels, languages: v.languages, missingLanguages: v.missingLanguages,
+  content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios, ...(v.kind === 'own' ? { media: v.content.media ?? [], channels: v.channels as never } : {}) },
   leftOut: v.leftOut, facts: v.facts.map(toFact), findings: v.findings, claims: v.claims, captionLimit: v.captionLimit, blockingCount: v.blockingCount,
   renders: await Promise.all(v.renders.map(async (r) => ({ ratio: r.ratio, width: r.width, height: r.height, overflow: r.overflow, index: r.index, type: r.type, url: await presignDownload(r.key) }))),
   canMarkReady: v.canMarkReady, cannotMarkReadyReason: v.cannotMarkReadyReason, latestRun: run && toRun(run),
@@ -48,7 +49,7 @@ const viewOf = async (brandId: string, f: (tx: Parameters<Parameters<typeof with
     const fs = await approvedFacts(tx, brandId);
     const id = await f(tx, fs);
     const v = await getDraft(tx, brandId, id, fs);
-    return { v, run: await latestRun(tx, brandId, undefined, [id, v.planItemId]) };
+    return { v, run: await latestRun(tx, brandId, undefined, v.planItemId ? [id, v.planItemId] : [id]) };
   });
   return toView(v, brandId, run);
 };
@@ -102,6 +103,16 @@ export const routes = createRouter()
       const { brandId } = c.req.valid('param');
       const { runId } = await startGenerate(brandId, c.req.valid('json').planItemIds, await facts(brandId));
       return c.json(await runOf(brandId, runId), 201);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/drafts/own`, tags, request: { params: BrandParams, ...body(C.OwnCreate) },
+      responses: { 201: json(C.DraftView, 'The new own post, version 1. No model was called.'), 400: E, 404: E },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await viewOf(brandId, (tx, f) => createOwn(tx, brandId, c.req.valid('json'), f)), 201);
     },
   )
   .openapi(

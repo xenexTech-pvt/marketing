@@ -8,7 +8,7 @@ const iso = z.string().openapi({ example: '2026-11-27T06:00:00.000Z', descriptio
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).openapi({ example: '2026-11-29', description: 'A calendar date, YYYY-MM-DD' });
 const StudioMoney = namedMoney('StudioMoney');
 
-export const Kind = z.enum(draftKinds).openapi('StudioKind', { description: 'post: copy only. static: one image. carousel: 2 to 10 slides. video: a script and a rendered video.' });
+export const Kind = z.enum(draftKinds).openapi('StudioKind', { description: 'post: copy only. static: one image. carousel: 2 to 10 slides. video: a script and a rendered video. own: the owner\'s own photos or one video, posted as uploaded; no plan item, no model.' });
 export const Ratio = z.enum(ratios).openapi('StudioRatio');
 export const Template = z.enum(templates).openapi('StudioTemplate');
 export const DraftStatus = z.enum(['draft', 'ready']).openapi('StudioDraftStatus');
@@ -52,10 +52,15 @@ export const Scene = z
     ...cardBacking,
   })
   .openapi('StudioScene', { description: 'Each scene becomes one card of the video. There is no voice: voiceover is script text only.' });
+export const OwnMedia = z
+  .object({ assetId: z.string(), alt: z.string().trim().max(500).optional().openapi({ description: 'Alt text of a photo; every photo needs it before the post can be marked ready. A video has none.' }) })
+  .openapi('StudioOwnMedia');
 export const Content = z
   .object({
     copies: z.array(Copy), slides: z.array(SlideText).openapi({ description: 'static and carousel drafts. Empty for others.' }),
     scenes: z.array(Scene).openapi({ description: 'video drafts. Empty for others.' }), template: Template, ratios: z.array(Ratio),
+    media: z.array(OwnMedia).optional().openapi({ description: 'own drafts: the library assets posted, in order.' }),
+    channels: z.array(z.enum(channels)).optional().openapi({ description: 'own drafts: the platforms picked.' }),
   })
   .openapi('StudioContent');
 export const ContentPatch = z
@@ -65,6 +70,8 @@ export const ContentPatch = z
       from: z.number().int().min(0).optional().openapi({ description: "The slide's index in baseVersion, so its picture options follow it when slides are removed. Leave out for a new slide. Not stored." }),
     })).max(10),
     scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
+    media: z.array(OwnMedia).max(10).optional().openapi({ description: 'own drafts only: replaces the media and their order. One video, or 1 to 10 photos.' }),
+    channels: z.array(z.enum(channels)).min(1).max(9).optional().openapi({ description: 'own drafts only: replaces the platforms.' }),
     baseVersion: z.number().int().optional().openapi({ description: 'The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one.' }),
   })
   .partial()
@@ -84,7 +91,7 @@ export const LeftOut = z
   })
   .openapi('StudioLeftOut');
 export const Check = z
-  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags', 'ai_picture', 'unbacked_claim', 'missing_alt'])
+  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags', 'ai_picture', 'unbacked_claim', 'missing_alt', 'platform_fit'])
   .openapi('StudioCheck');
 export const Finding = z
   .object({ check: Check, blocking: z.boolean(), where: z.string().openapi({ example: 'caption en' }), message: z.string() })
@@ -146,6 +153,10 @@ export const DraftCard = z
     thumbnailUrl: z.string().nullable().openapi({ description: 'First rendered image, or null before the first render.' }),
   })
   .openapi('StudioDraftCard');
+export const OwnCard = DraftCard.extend({
+  channels: z.array(z.string()), excerpt: z.string().openapi({ description: "The first language's caption, cut to a line." }),
+  mediaCount: z.number().int(), hasVideo: z.boolean(), createdAt: iso,
+}).openapi('StudioOwnCard');
 export const OverviewItem = z.object({ item: PlanItemRef, draft: orNull(DraftCard).openapi({ description: 'null until drafted.' }) }).openapi('StudioOverviewItem');
 export const OverviewQuery = z.object({
   weekStart: day.optional().openapi({ description: 'The first day of a brand week. Default: the current week. Another day answers 400.' }),
@@ -155,6 +166,7 @@ export const Overview = z
     weekStart: day,
     planApproved: z.boolean().openapi({ description: 'False when the week has no approved plan: items is then empty and the screen links to the Plan calendar.' }),
     items: z.array(OverviewItem).openapi({ description: 'The approved plan items, by day then position.' }),
+    own: z.array(OwnCard).openapi({ description: "The brand's own posts (photos or a video made outside Prachaar), newest first. They belong to no week." }),
     ready: z.object({ facts: z.boolean().openapi({ description: 'The brand has an approved fact. Drafting needs it.' }) }).openapi('StudioReady'),
     latestRun: orNull(StudioRun).openapi({ description: 'The newest generate run that touched one of these items, so a screen can resume RunProgress.' }),
     monthCost: StudioMoney.openapi({ description: "This month's (UTC) AI spend on Studio." }),
@@ -162,13 +174,29 @@ export const Overview = z
   .openapi('StudioOverview');
 
 // ---------- drafts
+export const OwnCopy = z
+  .object({
+    language: z.string().trim().min(1).max(10).openapi({ description: 'One of the brand languages.' }),
+    caption: z.string().max(6000).default(''),
+    hashtags: z.array(z.string().trim().min(1).max(60)).max(30).default([]).openapi({ description: 'Without the leading #.' }),
+    cta: z.string().trim().max(300).default(''),
+    factIds: z.array(z.string()).max(20).default([]).openapi({ description: 'Approved facts the caption relies on: a number or claim in it passes its check only if one of them says it.' }),
+  })
+  .openapi('StudioOwnCopy');
+export const OwnCreate = z
+  .object({
+    media: z.array(OwnMedia).min(1).max(10).openapi({ description: 'Library assets: 1 to 10 photos (PNG, JPEG, WebP) or exactly one video (MP4, MOV). Each must have usable rights.' }),
+    channels: z.array(z.enum(channels)).min(1).max(9),
+    copies: z.array(OwnCopy).min(1).max(10),
+  })
+  .openapi('StudioOwnCreate', { description: 'Makes a draft of kind `own` with no plan item and no model call. The media go out as uploaded.' });
 export const DraftCreate = z
   .object({ planItemIds: z.array(z.string()).min(1).max(50) })
   .openapi('StudioDraftCreate', { description: 'Items of this brand whose week is approved and that have no draft yet. Another brand, an unapproved week or an item that already has a draft is refused (404, 409).' });
 export const DraftView = z
   .object({
     draft: z.object({
-      id: z.string(), planItemId: z.string(), kind: Kind, status: DraftStatus, currentVersion: z.number().int(),
+      id: z.string(), planItemId: z.string().nullable().openapi({ description: 'null for an own post.' }), kind: Kind, status: DraftStatus, currentVersion: z.number().int(),
       readyVersion: z.number().int().nullable(), readyAt: iso.nullable(), createdAt: iso,
     }),
     version: z.object({ version: z.number().int(), origin: z.enum(['model', 'owner']), createdAt: iso }),
@@ -176,7 +204,8 @@ export const DraftView = z
     planItem: orNull(PlanItemRef).openapi({ description: 'null when the plan item was deleted; the draft stays readable.' }),
     planApproved: z.boolean().openapi({ description: 'False when the item was deleted or its week went back to draft: the draft is stale, readable, and cannot be regenerated.' }),
     weekStart: orNull(day).openapi({ description: "The first day of the plan item's week, so a screen can link back to it; null when the item was deleted." }),
-    channel: z.string(), languages: z.array(z.string()).openapi({ description: 'The brand languages.' }),
+    channel: z.string(), channels: z.array(z.string()).openapi({ description: 'The platforms the draft may go to: its plan item\'s channel, or an own post\'s picks.' }),
+    languages: z.array(z.string()).openapi({ description: 'The brand languages.' }),
     missingLanguages: z.array(z.string()).openapi({ description: 'Brand languages with no copy in this version.' }),
     content: Content,
     leftOut: z.array(LeftOut).openapi({ description: 'Claims removed for lack of an approved fact.' }),

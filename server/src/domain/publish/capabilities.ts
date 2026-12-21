@@ -30,4 +30,8 @@ export const CAPABILITIES: Record<Platform, Capabilities> = {
   website: cap(null, ALL, 1),
 };
 
+// Video and photo shapes, lengths and the 300 MB upload limit of an own post are in platforms/media.ts (Meta's docs are named there);
+// Studio and fit.ts both read them from it.
+export { MAX_PHOTOS, MAX_VIDEO_BYTES, VIDEO_LIMITS, INSTAGRAM_IMAGE_ASPECT } from '../../platforms/media.ts';
+
 export const isPlatform = (p: string): p is Platform => (platforms as readonly string[]).includes(p);

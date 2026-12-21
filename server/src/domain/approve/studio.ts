@@ -5,12 +5,14 @@ import { NotFoundError } from '../../http/errors.ts';
 import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
 
 export type ReadyDraft = {
-  id: string; planItemId: string; kind: string; status: 'draft' | 'ready';
+  id: string; planItemId: string | null; kind: string; status: 'draft' | 'ready';
   currentVersion: number; readyVersion: number | null; channel: string; day: string; // YYYY-MM-DD
+  /** The platforms the draft may go to: its channel, or an own post's picks. Absent from a reader that has only one. */
+  channels?: string[];
   pillar: string | null; campaignId: string | null; content: unknown; leftOut: unknown[];
   findings: { check: string; blocking: boolean; where: string; message: string }[];
   // index and type are optional extras Studio sends, for showing slides in order and a video as a video.
-  renders: { ratio: string; key: string; width: number; height: number; overflow: boolean; sha256: string; index?: number; type?: 'image' | 'video' }[];
+  renders: { ratio: string; key: string; width: number; height: number; overflow: boolean; sha256: string; index?: number; type?: 'image' | 'video'; seconds?: number }[];
   factIds: string[]; assetIds: string[];
 };
 

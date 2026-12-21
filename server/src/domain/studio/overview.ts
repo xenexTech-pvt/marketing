@@ -1,9 +1,10 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { ApprovedFact, Money } from '../../contracts/common.ts';
 import { studioDrafts } from '../../db/schema/studio.ts';
 import type { Tx } from '../../db/tenant.ts';
 import { presignDownload } from '../../storage/index.ts';
 import { getBrand } from '../brands/index.ts';
+import { posterKeyOf } from '../sources/index.ts';
 import { getSettings, getWeek, listItems, todayIn, weekStartOf } from '../plan/index.ts';
 import { kindFor } from './compose.ts';
 import { buildView } from './drafts.ts';
@@ -32,10 +33,22 @@ export async function overview(tx: Tx, brandId: string, weekStart: string | unde
   for (const d of rows) {
     const v = await buildView(tx, brandId, d, facts, env);
     const first = v.renders.filter((r) => r.type === 'image' && r.index === 0)[0];
-    cards.set(d.planItemId, { id: d.id, kind: d.kind, status: d.status, currentVersion: d.currentVersion, blockingCount: v.blockingCount, thumbnailKey: first?.key ?? null });
+    if (d.planItemId) cards.set(d.planItemId, { id: d.id, kind: d.kind, status: d.status, currentVersion: d.currentVersion, blockingCount: v.blockingCount, thumbnailKey: first?.key ?? null });
   }
+  const ownRows = await tx.select().from(studioDrafts).where(and(eq(studioDrafts.brandId, brandId), eq(studioDrafts.kind, 'own'))).orderBy(desc(studioDrafts.createdAt)).limit(100);
+  const own = await Promise.all(ownRows.map(async (d) => {
+    const v = await buildView(tx, brandId, d, facts, env);
+    const first = v.renders[0];
+    const text = v.content.copies[0]?.sentences.map((x) => x.text).join(' ') ?? '';
+    return {
+      id: d.id, kind: d.kind, status: d.status, currentVersion: d.currentVersion, blockingCount: v.blockingCount,
+      // A video's picture is the poster frame stored next to it.
+      thumbnailUrl: first ? await presignDownload(first.type === 'video' ? posterKeyOf(first.key) : first.key) : null,
+      channels: v.channels, excerpt: [...text].slice(0, 140).join(''), mediaCount: v.renders.length, hasVideo: v.renders.some((r) => r.type === 'video'), createdAt: d.createdAt.toISOString(),
+    };
+  }));
   return {
-    weekStart: ws, planApproved: !!approved, ready: { facts: facts.length > 0 },
+    own, weekStart: ws, planApproved: !!approved, ready: { facts: facts.length > 0 },
     items: await Promise.all(items.map(async (i) => {
       const c = cards.get(i.id);
       return {

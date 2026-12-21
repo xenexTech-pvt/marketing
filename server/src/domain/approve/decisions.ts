@@ -138,7 +138,8 @@ async function destinationOf(tx: Tx, brandId: string, ctx: RuleContext, d: Ready
   if (Number.isNaN(at.getTime())) throw new ValidationError('The scheduled time is not a date and time');
   const channel = await destinations.channelOf(tx, brandId, i.channelId);
   if (!channel) throw new NotFoundError('channel', i.channelId);
-  if (channel.platform !== null && channel.platform !== d.channel) throw new ConflictError(`That account is on ${channel.platform}; this draft is for ${d.channel}`);
+  if (channel.platform !== null && !(d.channels ?? [d.channel]).includes(channel.platform))
+    throw new ConflictError(`That account is on ${channel.platform}; this draft is for ${(d.channels ?? [d.channel]).join(' and ')}`);
   if (channel.status !== 'connected') throw new ConflictError('That account is not connected');
   if (at.getTime() > expiryFor(ctx, d).getTime()) throw new ConflictError('This approval would expire before that time: pick an earlier time, or renew the fact or rights that expire first');
   return { channelId: i.channelId.toLowerCase(), scheduledAt: at };

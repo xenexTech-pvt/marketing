@@ -64,6 +64,7 @@ export async function startRender(brandId: string, draftId: string, renderer?: R
   const runId = await begin(brandId, 'render', [draftId], FREE, async (tx) => {
     const d = await getDraftRow(tx, brandId, draftId);
     if (d.kind === 'post') throw new ConflictError('A text post has nothing to render');
+    if (d.kind === 'own') throw new ConflictError('An own post is posted as uploaded: there is nothing to render');
     const [active] = (await tx.select().from(studioRuns).where(and(eq(studioRuns.brandId, brandId), eq(studioRuns.kind, 'render'), eq(studioRuns.state, 'running')))).filter((r) => r.targets.includes(draftId));
     if (active) throw new ConflictError('This draft is already being rendered');
   });

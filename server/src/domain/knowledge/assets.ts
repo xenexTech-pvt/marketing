@@ -8,7 +8,7 @@ import { NotFoundError, ValidationError } from '../../http/errors.ts';
 import { presignDownload } from '../../storage/index.ts';
 import { foldText } from '../../text/normalise.ts';
 import { audit } from '../audit/index.ts';
-import { getSource } from '../sources/index.ts';
+import { getSource, posterKeyOf, VIDEO_TYPES } from '../sources/index.ts';
 import { rightsOf } from './rights.ts';
 
 type Kind = (typeof assetKinds)[number];
@@ -24,7 +24,7 @@ async function selectAssets(tx: Tx, brandId: string, o: { id?: string; archived?
   const rows = await tx
     .select({
       a: assets,
-      s: { id: sources.id, kind: sources.kind, uri: sources.uri, meta: sources.meta, objectKey: sources.objectKey },
+      s: { id: sources.id, mime: sources.mime, kind: sources.kind, uri: sources.uri, meta: sources.meta, objectKey: sources.objectKey },
       p: { id: proof.id, meta: proof.meta, objectKey: proof.objectKey },
     })
     .from(assets)
@@ -41,6 +41,7 @@ async function selectAssets(tx: Tx, brandId: string, o: { id?: string; archived?
         rights: a.rights, rightsView: rightsOf(a.rights, o.now), licensed: licensed(a.rights),
         source: { id: s.id, kind: s.kind, uri: s.uri, meta: s.meta, downloadUrl: await presignDownload(s.objectKey) },
         proof: p?.id ? { id: p.id, filename: fileName(p.meta) ?? 'Proof file', downloadUrl: await presignDownload(p.objectKey) } : null,
+        posterUrl: VIDEO_TYPES.includes(s.mime) && (s.meta.video as { poster?: boolean } | undefined)?.poster ? await presignDownload(posterKeyOf(s.objectKey)) : null,
         archivedAt: a.archivedAt?.toISOString() ?? null,
         createdAt: a.createdAt.toISOString(), objectKey: s.objectKey,
       })),
@@ -106,12 +107,20 @@ function cleanTags(tags: string[]): string[] {
   return tags.map((t) => t.trim()).filter((t) => t && !seen.has(foldText(t)) && seen.add(foldText(t)));
 }
 
+/** A video file is a `video` asset and nothing else is: the kind says what the library and an own post may do with it. */
+function checkKind(kind: Kind, mime: string): void {
+  const isVideo = VIDEO_TYPES.includes(mime);
+  if (kind === 'video' && !isVideo) throw new ValidationError('Only an MP4 or MOV upload can be a video asset');
+  if (kind !== 'video' && isVideo) throw new ValidationError('A video file must be a video asset');
+}
+
 /** Registers a completed upload of this brand as an asset, with its rights. */
 export async function createAsset(
   tx: Tx, brandId: string, i: { sourceId: string; kind: Kind; variant?: string | null; rights?: AssetRights } & Details,
 ): Promise<AssetOut> {
   const source = await getSource(tx, brandId, i.sourceId);
   if (source.kind !== 'upload' || source.meta.status !== 'ready') throw new ValidationError('Only a completed upload can be an asset');
+  checkKind(i.kind, source.mime);
   const [row] = await tx
     .insert(assets)
     .values({
@@ -127,6 +136,7 @@ export async function updateAsset(
   tx: Tx, brandId: string, id: string, patch: { kind?: Kind; variant?: string | null; rights?: AssetRights } & Details,
 ): Promise<AssetOut> {
   const where = and(eq(assets.id, id), eq(assets.brandId, brandId));
+  if (patch.kind) checkKind(patch.kind, (await getSource(tx, brandId, (await getAsset(tx, brandId, id)).sourceId)).mime);
   const { tags, name, ...rest } = patch;
   const set = Object.fromEntries(
     Object.entries({ ...rest, ...(tags ? { tags: cleanTags(tags) } : {}), ...(name !== undefined ? { name: name?.trim() || null } : {}) }).filter(([, v]) => v !== undefined),

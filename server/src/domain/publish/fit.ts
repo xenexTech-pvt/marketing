@@ -1,4 +1,5 @@
 // What a draft posts on a platform, and whether it fits. Pure.
+import { mediaProblem } from '../../platforms/media.ts';
 import { CAPABILITIES, isPlatform } from './capabilities.ts';
 import type { DraftForPublish, Render } from './reads.ts';
 
@@ -31,6 +32,12 @@ const VIDEO_ONLY: Record<string, string[]> = { instagram: ['9:16'] };
 
 /** The renders posted on the platform: those in the first accepted shape the draft has; for a video, the video alone. */
 export function mediaFor(d: DraftForPublish, platform: string): { ratio: string | null; items: Render[] } {
+  if (d.kind === 'own') {
+    // Posted as uploaded, in the owner's order: no shape is chosen for the platform, and a video goes alone.
+    const all = [...d.renders].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+    const items = all.some(isVideo) ? all.filter(isVideo).slice(0, 1) : all;
+    return { ratio: items[0]?.ratio ?? null, items };
+  }
   const ratios = isPlatform(platform) ? CAPABILITIES[platform].ratios : [];
   const videoOnly = VIDEO_ONLY[platform] ?? [];
   const order = [...videoOnly, ...ratios.filter((r) => !videoOnly.includes(r))];
@@ -49,6 +56,14 @@ export function fits(i: { draft: DraftForPublish; captionLength: number; platfor
   if (cap.textLimit !== null && i.captionLength > cap.textLimit)
     return { ok: false, reason: `The post is ${i.captionLength} characters; ${platform} takes at most ${cap.textLimit}` };
   if (draft.renders.length === 0 && MEDIA_ONLY.includes(platform)) return { ok: false, reason: `${platform} needs an image or a video and this post is text only; choose another channel` };
+  if (draft.kind === 'own') {
+    // The real size and length of each file decide, not the four named shapes: the same rule Studio checked when the post was saved.
+    const problem = mediaProblem(platform, mediaFor(draft, platform).items.map((r) => ({
+      kind: isVideo(r) ? 'video' : 'image', width: r.width, height: r.height, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}),
+    })));
+    if (problem) return { ok: false, reason: problem };
+    return draft.renders.length ? { ok: true } : { ok: false, reason: 'The post has no photo or video' };
+  }
   if (draft.renders.length === 0) return draft.kind === 'post' ? { ok: true } : { ok: false, reason: 'The draft has no rendered image' };
   const m = mediaFor(draft, platform);
   if (!m.ratio) {

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { and, asc, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import type { ApprovedFact } from '../../contracts/common.ts';
 import {
-  studioDrafts, studioPictures, studioRuns, studioVersions, type DraftContent, type DraftKind, type LeftOut, type RenderRecord, type StoredSlide,
+  studioDrafts, studioPictures, studioRuns, studioVersions, type DraftContent, type DraftKind, type LeftOut, type RenderRecord, type StoredMedia, type StoredSlide,
 } from '../../db/schema/studio.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
@@ -10,14 +10,17 @@ import { audit } from '../audit/index.ts';
 import { getItem, getPlan } from '../plan/index.ts';
 import { captionLimit, checkDraft, citedIds, claimsOf, prohibitedOf, type Claim, type Finding } from './checks.ts';
 import { composeCopy, composeScenes, composeSlides, kindFor } from './compose.ts';
+import { ownRenders } from './own.ts';
 import { loadEnv, normLang, type Env } from './env.ts';
 
 export type Draft = typeof studioDrafts.$inferSelect;
 export type StudioRunRow = typeof studioRuns.$inferSelect;
 
 export type DraftView = {
-  id: string; planItemId: string; kind: DraftKind; status: 'draft' | 'ready'; currentVersion: number; readyVersion: number | null; readyAt: Date | null; createdAt: Date;
+  id: string; planItemId: string | null; kind: DraftKind; status: 'draft' | 'ready'; currentVersion: number; readyVersion: number | null; readyAt: Date | null; createdAt: Date;
   channel: string;
+  /** The platforms the draft may go to: the plan item's channel, or an own post's picks. */
+  channels: string[];
   /** The plan item's date, YYYY-MM-DD (the draft's creation date if the item was deleted). */
   day: string; pillar: string | null; campaignId: string | null;
   content: DraftContent; leftOut: LeftOut[]; findings: Finding[];
@@ -54,7 +57,7 @@ export const versionRow = async (tx: Tx, draftId: string, version: number) => {
   return v!;
 };
 
-const assetIdsOf = (c: DraftContent) => [...new Set(c.slides.flatMap((s) => (s.photoAssetId ? [s.photoAssetId] : [])))];
+const assetIdsOf = (c: DraftContent) => [...new Set([...c.slides.flatMap((s) => (s.photoAssetId ? [s.photoAssetId] : [])), ...(c.media ?? []).map((m) => m.assetId)])];
 
 export async function buildView(tx: Tx, brandId: string, d: Draft, facts: ApprovedFact[], env: Env): Promise<DraftView> {
   const v = await versionRow(tx, d.id, d.currentVersion);
@@ -62,13 +65,14 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
     .where(eq(studioVersions.draftId, d.id)).orderBy(desc(studioVersions.version));
   let item: Awaited<ReturnType<typeof getItem>> | null = null;
   try {
-    item = await getItem(tx, brandId, d.planItemId);
+    item = d.planItemId ? await getItem(tx, brandId, d.planItemId) : null;
   } catch (e) {
     if (!(e instanceof NotFoundError)) throw e; // the item was deleted: the draft stays readable
   }
   const plan = item ? await getPlan(tx, brandId, item.weekPlanId) : null;
   const planApproved = plan?.status === 'approved';
   const channel = item?.channel ?? v.content.channel;
+  const channels = d.kind === 'own' ? (v.content.channels?.length ? v.content.channels : [channel]) : [channel];
   const findings = checkDraft({
     kind: d.kind, channel, content: v.content, renders: v.renders, version: v.version, facts, prohibited: prohibitedOf(facts),
     assetsWithRights: new Set(env.usable.keys()), kit: env.kit, generatedAssets: env.generated,
@@ -77,8 +81,8 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
   const cited = new Set(citedIds(v.content));
   return {
     id: d.id, planItemId: d.planItemId, kind: d.kind, status: d.status, currentVersion: d.currentVersion, readyVersion: d.readyVersion, readyAt: d.readyAt, createdAt: d.createdAt,
-    channel, day: item?.day ?? d.createdAt.toISOString().slice(0, 10), pillar: item?.pillar ?? null, campaignId: item?.campaignId ?? null,
-    content: v.content, leftOut: v.leftOut, findings, claims: claimsOf(v.content, facts), captionLimit: captionLimit(channel), renders: v.renders, factIds: [...cited],
+    channel, channels, day: item?.day ?? d.createdAt.toISOString().slice(0, 10), pillar: item?.pillar ?? null, campaignId: item?.campaignId ?? null,
+    content: v.content, leftOut: v.leftOut, findings, claims: claimsOf(v.content, facts), captionLimit: Math.min(...channels.map((c) => captionLimit(c) ?? Infinity)) === Infinity ? null : Math.min(...channels.map((c) => captionLimit(c) ?? Infinity)), renders: v.renders, factIds: [...cited],
     assetIds: [...new Set([...assetIdsOf(v.content), ...v.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))])],
     version: { version: v.version, origin: v.origin, createdAt: v.createdAt }, versions: all,
     planItem: item && { id: item.id, day: item.day, channel: item.channel, format: item.format, idea: item.idea, cta: item.cta, kind: kindFor(item.format) },
@@ -111,7 +115,7 @@ export async function invalidateReady(tx: Tx, brandId: string, d: Draft, reason:
   await audit(tx, { brandId, actor: 'operator', action: 'approval_invalidated', objectType: 'studio_draft', objectId: d.id, objectVersion: d.readyVersion ?? d.currentVersion, result: 'ok', reason });
 }
 
-type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios'>> & { slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
+type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios'>> & { media?: StoredMedia[]; channels?: string[]; slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
 
 /** An owner edit: a new version with no renders. Copy, slides and scenes go through the caption's rule, so an unknown fact id is stripped and an unbacked claim is left out. */
 export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: Edit, facts: ApprovedFact[]): Promise<Draft> {
@@ -168,13 +172,29 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
     leftNow += r.leftOut.length;
     leftOut = cardsLeftOut(r.leftOut);
   }
+  let renders: RenderRecord[] = [];
+  if (d.kind === 'own') {
+    // An own post keeps its files: they are the uploaded media, not drawn by a render, so an edit of the copy changes none of them.
+    renders = cur.renders;
+    if (edit.slides?.length || edit.scenes?.length) throw new ValidationError('An own post has photos or a video, not slides or scenes');
+    if (edit.media) {
+      if (!edit.media.length) throw new ValidationError('Choose 1 to 10 photos or one video');
+      renders = await ownRenders(tx, brandId, env, edit.media);
+      next.media = edit.media.map((m) => ({ assetId: m.assetId, ...(m.alt?.trim() ? { alt: m.alt.trim() } : {}) }));
+    }
+    if (edit.channels) {
+      if (!edit.channels.length) throw new ValidationError('Choose at least one channel');
+      next.channels = [...new Set(edit.channels)];
+      next.channel = next.channels[0]!;
+    }
+  } else if (edit.media || edit.channels) throw new ValidationError(`A ${d.kind} draft takes its media from its plan item`);
   if (edit.template) next.template = edit.template;
   if (edit.ratios) next.ratios = [...new Set(edit.ratios)];
 
   // Compared as values, not as JSON text: Postgres returns jsonb keys in its own order, so the text of an unchanged draft differs.
   const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
   // Sending back the kept text leaves nothing out, which would empty the stored list: such a save changes nothing.
-  if (isDeepStrictEqual(plain(next), plain(cur.content)) && (!leftNow || isDeepStrictEqual(plain(leftOut), plain(cur.leftOut)))) return d;
+  if (isDeepStrictEqual(plain(next), plain(cur.content)) && isDeepStrictEqual(plain(renders), plain(d.kind === 'own' ? cur.renders : [])) && (!leftNow || isDeepStrictEqual(plain(leftOut), plain(cur.leftOut)))) return d;
   const shifts = moved ? [...moved].filter(([i, j]) => i !== j) : [];
   if (shifts.length) {
     // A picture run reads its slide by index when each call starts; moving slides under it would make pictures for another one.
@@ -186,7 +206,7 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
       .where(and(eq(studioPictures.brandId, brandId), eq(studioPictures.draftId, d.id), isNotNull(studioPictures.slide)));
   }
   const version = d.currentVersion + 1;
-  await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, origin: 'owner', content: next, leftOut, renders: [] });
+  await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, origin: 'owner', content: next, leftOut, renders });
   await tx.update(studioDrafts).set({ currentVersion: version }).where(eq(studioDrafts.id, d.id));
   await invalidateReady(tx, brandId, d, 'draft edited');
   await audit(tx, { brandId, actor: 'operator', action: 'studio.draft.edit', objectType: 'studio_draft', objectId: d.id, objectVersion: version, result: 'ok' });

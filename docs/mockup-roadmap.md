@@ -12,7 +12,7 @@ The owner opted out of login for now. Not planned until they say so: S01 Sign-in
 
 Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. Results and Learn (per-post numbers, roll-ups, accepted learnings; Plan and Studio do not read them yet) are built on `wave2-results`. S07 Research workspace, S23/S24 AI setup, the Inbox (S15), S08 Strategy with the S09 campaign workspace and the Studio claim, alt-text and voice checks are merged too. Still to do in Phase 1: Meta live.
 
-## Next first (owner, 2026-12-21): your own post, before AI generation
+## Implemented locally — posts from uploaded media
 
 The owner wants to post media made outside Prachaar (designs and videos made locally) through the platform, so the path from upload to a live post on Facebook and Instagram is proven before AI content relies on it.
 

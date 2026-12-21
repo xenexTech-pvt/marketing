@@ -1,19 +1,21 @@
 import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { sources } from '../../db/schema/core.ts';
 import { isUuid, tenantOf, type Tx } from '../../db/tenant.ts';
-import { NotFoundError, ValidationError } from '../../http/errors.ts';
+import { HttpError, NotFoundError, ValidationError } from '../../http/errors.ts';
+import { posterFrame, probeVideo, RenderUnavailable, type VideoInfo } from '../../render/index.ts';
 import { deleteObject, getObject, objectKey, objectSize, presignUpload, putObject } from '../../storage/index.ts';
 import { audit } from '../audit/index.ts';
 import { extractText } from './extract-text.ts';
 import { fetchFile, fetchPage } from './fetch.ts';
-import { bytesMatch, MAX_UPLOAD_BYTES, sniff, UPLOAD_TYPES } from './uploads.ts';
+import { bytesMatch, maxBytesOf, MAX_UPLOAD_BYTES, sniff, UPLOAD_TYPES, VIDEO_TYPES } from './uploads.ts';
 
 export { FetchError, fetchFailure, fetchPage, fetchText } from './fetch.ts';
 export { pickPages } from './pick-pages.ts';
 export { htmlText } from './html-text.ts';
 export { verifyQuote, normalizeQuote } from './verify-quote.ts';
-export { MAX_UPLOAD_BYTES, UPLOAD_TYPES } from './uploads.ts';
+export { MAX_UPLOAD_BYTES, UPLOAD_TYPES, VIDEO_TYPES } from './uploads.ts';
 export { JSON_MIME, jsonLine, readJson } from './extract-text.ts';
 
 export type Source = {
@@ -48,6 +50,16 @@ const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 // The browser PUTs here. Its presigned URL stays valid after completion and the browser picks the
 // Content-Type, so only completeUpload writes the source's own key, with the checked bytes and type.
 const pendingKey = (key: string) => `${key}.pending`;
+/** Where a video's poster frame (a JPEG) is stored: next to the video. */
+export const posterKeyOf = (key: string) => `${key}.poster.jpg`;
+
+/** What Meta cannot take, refused at upload: not H.264, audio that is not AAC (no audio is fine), or a length no platform takes. */
+function refuseVideo(i: VideoInfo): void {
+  if (i.codec !== 'h264') throw new ValidationError(`The video is ${i.codec}; Facebook and Instagram take H.264. Export it again as H.264 (AAC audio or none)`);
+  if (i.audioCodec && i.audioCodec !== 'aac') throw new ValidationError(`The audio is ${i.audioCodec}; Facebook and Instagram take AAC audio or none`);
+  if (i.seconds < 1) throw new ValidationError('The video is shorter than 1 second');
+  if (i.seconds > 15 * 60) throw new ValidationError('The video is longer than 15 minutes; Instagram takes at most 15');
+}
 
 async function newId(tx: Tx): Promise<string> {
   return (await tx.execute<{ id: string }>(sql`select uuidv7() as id`)).rows[0]!.id;
@@ -147,8 +159,8 @@ export async function createUpload(
 ): Promise<{ source: Source; uploadUrl: string }> {
   const ext = UPLOAD_TYPES[f.mime];
   if (!ext) throw new ValidationError(`Files of type ${f.mime} cannot be uploaded`);
-  if (!Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > MAX_UPLOAD_BYTES)
-    throw new ValidationError('A file must be between 1 byte and 25 MB');
+  if (!Number.isInteger(f.bytes) || f.bytes < 1 || f.bytes > maxBytesOf(f.mime))
+    throw new ValidationError(VIDEO_TYPES.includes(f.mime) ? 'A video must be between 1 byte and 300 MB' : 'A file must be between 1 byte and 25 MB');
   const id = await newId(tx);
   const key = objectKey(await tenantOf(tx), brandId, 'upload', id, ext);
   const [row] = await tx
@@ -177,9 +189,11 @@ export async function completeUpload(tx: Tx, brandId: string, sourceId: string):
   } catch {
     throw new ValidationError('The file has not been uploaded yet');
   }
-  if (size > MAX_UPLOAD_BYTES) {
+  const video = VIDEO_TYPES.includes(source.mime);
+  const limit = maxBytesOf(source.mime);
+  if (size > limit) {
     await deleteObject(pending);
-    throw new ValidationError('The file is larger than 25 MB');
+    throw new ValidationError(`The file is larger than ${video ? '300' : '25'} MB`);
   }
   let bytes: Uint8Array;
   try {
@@ -187,22 +201,49 @@ export async function completeUpload(tx: Tx, brandId: string, sourceId: string):
   } catch {
     throw new ValidationError('The file has not been uploaded yet');
   }
-  let extracted: Awaited<ReturnType<typeof extractText>>;
+  let extracted: Awaited<ReturnType<typeof extractText>> = { text: null };
+  let found: Record<string, unknown> = {};
+  let poster: Uint8Array | null = null;
   try {
-    if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new ValidationError('The file is larger than 25 MB');
+    if (bytes.byteLength > limit) throw new ValidationError(`The file is larger than ${video ? '300' : '25'} MB`);
     if (!bytesMatch(source.mime, bytes)) throw new ValidationError(`The file's contents are not ${source.mime}`);
-    extracted = await extractText(bytes, source.mime);
+    if (video) {
+      // shortcut: the whole video is read into memory (at most 300 MB) to hash and probe it; stream it if uploads grow or run in parallel.
+      let info: VideoInfo;
+      try {
+        info = await probeVideo(bytes);
+      } catch (e) {
+        if (e instanceof RenderUnavailable) throw new HttpError(503, 'unavailable', 'Video upload is not available: ffprobe is not installed on the server');
+        throw new ValidationError('The file could not be read as a video');
+      }
+      refuseVideo(info);
+      poster = await posterFrame(bytes, info.seconds).catch((e) => {
+        if (e instanceof RenderUnavailable) throw new HttpError(503, 'unavailable', 'Video upload is not available: ffmpeg is not installed on the server');
+        throw new ValidationError('A picture could not be taken from the video');
+      });
+      found = { video: { seconds: Math.round(info.seconds * 100) / 100, width: info.width, height: info.height, codec: info.codec, audioCodec: info.audioCodec, poster: true } };
+    } else {
+      extracted = await extractText(bytes, source.mime);
+      if (['image/png', 'image/jpeg', 'image/webp'].includes(source.mime)) {
+        const m = await sharp(bytes).metadata().catch(() => null);
+        if (m?.width && m.height) found = { image: { width: m.width, height: m.height } };
+      }
+    }
   } catch (e) {
+    // Without ffprobe the file is kept pending, so uploading again is not needed once it is installed.
+    if (e instanceof HttpError && e.status === 503) throw e;
     await deleteObject(pending);
     if (e instanceof ValidationError) throw e;
     throw new ValidationError(`The file could not be read as ${source.mime}`);
   }
   await putObject(source.objectKey, bytes, source.mime);
+  if (poster) await putObject(posterKeyOf(source.objectKey), poster, 'image/jpeg');
   await deleteObject(pending);
   const meta = {
     ...source.meta,
     bytes: bytes.byteLength,
     status: 'ready',
+    ...found,
     ...(extracted.pages ? { pages: extracted.pages } : {}),
   };
   const [row] = await tx

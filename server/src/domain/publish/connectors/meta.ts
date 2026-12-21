@@ -56,7 +56,8 @@ export class MetaConnector implements Connector {
     const message = postText(req);
     if (req.media.length > 1 && req.media.some((m) => m.kind === 'video')) throw new ConnectorError('unsupported', 'Facebook takes a video only on its own, not with other images or videos');
     // Signed before any call, so a failure here is known to have posted nothing.
-    const urls = await Promise.all(req.media.map((m) => presignDownload(m.key))).catch((e) => {
+    // Facebook's photo upload does not take WebP (an own post may be one): it goes as the same JPEG Instagram gets.
+    const urls = await Promise.all(req.media.map(async (m) => presignDownload(m.kind === 'image' && /\.webp$/i.test(m.key) ? await jpegFor(m.key) : m.key))).catch((e) => {
       throw storageFailed(e, 'Could not sign the media links for Meta');
     });
     const post = (path: string, params: Record<string, string>, final = false) => graph(`${page}/${path}`, { token, method: 'POST', params, final });

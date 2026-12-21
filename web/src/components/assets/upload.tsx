@@ -8,9 +8,9 @@ import { api, unwrap } from '@/lib/api/client';
 import { FOLDERS, refreshAssets, type Asset, type Folder, type Rights } from './data';
 import { cleanRights, RightsFields } from './rights-fields';
 
-const IMAGE_TYPES = 'image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg';
+const IMAGE_TYPES = 'video/mp4,video/quicktime,.mov,.mp4,image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg';
 const PROOF_TYPES = 'application/pdf,image/png,image/jpeg,image/webp,.pdf,.png,.jpg,.jpeg,.webp';
-const KINDS = [['photo', 'Photo or product image'], ['logo', 'Logo'], ['other', 'Other image']] as const;
+const KINDS = [['video','Video'], ['photo', 'Photo or product image'], ['logo', 'Logo'], ['other', 'Other image']] as const;
 
 /** Uploads a photo or product image with its rights record, and optionally the file that proves them. */
 export function UploadPanel({ brandId, onDone, onCancel }: { brandId: string; onDone: (a: Asset) => void; onCancel: () => void }) {
@@ -63,8 +63,8 @@ export function UploadPanel({ brandId, onDone, onCancel }: { brandId: string; on
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="field">
           <label htmlFor={`${id}-file`} className="label">Image file</label>
-          <input ref={file} id={`${id}-file`} type="file" accept={IMAGE_TYPES} required className="input py-1.5" aria-describedby={`${id}-file-hint`} onChange={(e) => { const f = e.target.files?.[0] ?? null; setChosen(f); if (f && !name) setName(f.name.replace(/\.[^.]+$/, '')); }} />
-          <p id={`${id}-file-hint`} className="hint">PNG, JPEG, WebP or SVG, up to 25 MB. Example: tin-front.jpg</p>
+          <input ref={file} id={`${id}-file`} type="file" accept={IMAGE_TYPES} required className="input py-1.5" aria-describedby={`${id}-file-hint`} onChange={(e) => { const f = e.target.files?.[0] ?? null; setChosen(f); if(f) setKind(/\.(mov|mp4)$/i.test(f.name)?'video':kind==='video'?'photo':kind); if (f && !name) setName(f.name.replace(/\.[^.]+$/, '')); }} />
+          <p id={`${id}-file-hint`} className="hint">PNG, JPEG, WebP or SVG, up to 25 MB. H.264 MP4 or MOV up to 300 MB.</p>
         </div>
         <div className="field">
           <label htmlFor={`${id}-name`} className="label">Name</label>
