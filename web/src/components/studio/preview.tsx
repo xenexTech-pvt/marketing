@@ -9,7 +9,9 @@ type Render = DraftView['renders'][number];
 
 /** The rendered files of the current version, by size. Every file keeps its own aspect ratio. */
 export function Preview({ view }: { view: DraftView }) {
-  const ratios = [...new Set(view.renders.map((r) => r.ratio))];
+  // An own post is shown as uploaded, in order: its files keep their own shapes, so there is no size to pick.
+  const own = view.draft.kind === 'own';
+  const ratios = own ? (view.renders.length ? ['as uploaded' as Render['ratio']] : []) : [...new Set(view.renders.map((r) => r.ratio))];
   const [picked, setPicked] = useState<string | null>(null);
   const ratio = picked && ratios.includes(picked as Render['ratio']) ? picked : ratios[0];
   const kind = view.draft.kind;
@@ -24,14 +26,14 @@ export function Preview({ view }: { view: DraftView }) {
       </StateBlock>
     );
   }
-  const shown = view.renders.filter((r) => r.ratio === ratio).sort((a, b) => a.index - b.index);
+  const shown = view.renders.filter((r) => own || r.ratio === ratio).sort((a, b) => a.index - b.index);
   const videos = shown.filter((r) => r.type === 'video');
   const images = shown.filter((r) => r.type === 'image');
   const total = images.length;
 
   return (
     <section aria-label="Rendered previews" className="grid gap-3">
-      <div role="group" aria-label="Size" className="flex flex-wrap gap-1.5">
+      {own ? null : <div role="group" aria-label="Size" className="flex flex-wrap gap-1.5">
         {ratios.map((r) => {
           const one = view.renders.find((x) => x.ratio === r)!;
           return (
@@ -40,7 +42,7 @@ export function Preview({ view }: { view: DraftView }) {
             </button>
           );
         })}
-      </div>
+      </div>}
       {videos.map((v) => (
         <figure key={`v${v.index}`} className="grid gap-1.5">
           {/* A video has no captions track: the scene text is the script, beside it. */}
@@ -56,10 +58,10 @@ export function Preview({ view }: { view: DraftView }) {
                 src={r.url}
                 width={r.width}
                 height={r.height}
-                alt={`${view.draft.kind === 'video' ? 'Scene' : 'Slide'} ${r.index + 1} of ${total} at ${r.ratio}`}
+                alt={own ? (view.content.media?.[r.index]?.alt || `Photo ${r.index + 1} of ${total}`) : `${view.draft.kind === 'video' ? 'Scene' : 'Slide'} ${r.index + 1} of ${total} at ${r.ratio}`}
                 style={fit(r)} className="rounded-md border border-line bg-surface"
               />
-              <Caption r={r} label={total > 1 ? `${view.draft.kind === 'video' ? 'Scene' : 'Slide'} ${r.index + 1} of ${total}` : 'Image'} />
+              <Caption r={r} label={total > 1 ? `${view.draft.kind === 'video' ? 'Scene' : own ? 'Photo' : 'Slide'} ${r.index + 1} of ${total}` : 'Image'} />
             </figure>
           </li>
         ))}

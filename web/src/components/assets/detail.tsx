@@ -6,7 +6,7 @@ import { MutationError } from '@/components/app';
 import { uploadFile } from '@/components/brand/data';
 import { api, unwrap } from '@/lib/api/client';
 import { formatDateOnly } from '@/lib/time';
-import { FOLDERS, folderName, isImage, refreshAssets, type Asset, type Folder, type Rights } from './data';
+import { clock, FOLDERS, folderName, isImage, videoSeconds, refreshAssets, type Asset, type Folder, type Rights } from './data';
 import { RightsBadge, rightsNote } from './rights';
 import { cleanRights, RightsFields } from './rights-fields';
 
@@ -42,6 +42,13 @@ export function AssetDetail({ brandId, asset, onClose }: { brandId: string; asse
         <button type="button" className="btn btn-quiet h-8" onClick={onClose}>Close<span className="sr-only"> details of {asset.name}</span></button>
       </div>
       {isImage(asset) ? <img src={asset.source.downloadUrl} alt="" className="max-h-56 w-full rounded-md bg-surface object-contain" /> : null}
+      {asset.kind === 'video' ? (
+        <div className="grid gap-1.5">
+          {/* the poster frame stands in until the owner plays it; the file is the one that will be posted */}
+          <video src={asset.source.downloadUrl} poster={asset.posterUrl ?? undefined} controls preload="none" aria-label={`${asset.name}, video`} className="max-h-56 w-full rounded-md bg-surface" />
+          <p className="num text-sm text-muted">{[videoSeconds(asset) ? clock(videoSeconds(asset)!) : null, (() => { const v = (asset.source.meta as { video?: { width?: number; height?: number } }).video; return v?.width ? `${v.width} × ${v.height}` : null; })()].filter(Boolean).join(' · ')}</p>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <RightsBadge asset={asset} />
         {asset.archivedAt ? <span className="text-sm text-muted">Archived {formatDateOnly(asset.archivedAt)}</span> : null}

@@ -143,7 +143,7 @@ test('an owner uploads a photo with its rights and it appears, selected, with it
   await open(page);
   await page.getByRole('button', { name: 'Upload asset' }).click();
   const form = page.getByRole('form', { name: 'Upload an asset' });
-  await form.getByLabel('Image file').setInputFiles({ name: 'gift-box.png', mimeType: 'image/png', buffer: PNG });
+  await form.getByLabel('Image or video file').setInputFiles({ name: 'gift-box.png', mimeType: 'image/png', buffer: PNG });
   await expect(form.getByLabel('Name')).toHaveValue('gift-box');
   await form.getByLabel('Name').fill('Gift box render');
   await form.getByLabel('Folder').selectOption('product');

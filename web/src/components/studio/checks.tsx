@@ -30,7 +30,8 @@ export function ChecksPanel({ brandId, v }: { brandId: string; v: DraftView }) {
   const id = v.draft.id;
   const words = v.claims.filter((c) => c.kind !== 'number' && c.kind !== 'price');
   const unbacked = v.claims.filter((c) => !c.backed);
-  const alt = v.content.slides.filter((s) => s.photoAssetId);
+  const ownPhotos = (v.content.media ?? []).filter((m, n) => v.renders.find((r) => r.index === n)?.type !== 'video');
+  const alt = [...v.content.slides.filter((s) => s.photoAssetId), ...ownPhotos];
   const altMissing = alt.filter((s) => !s.alt?.trim()).length;
   const voice = useMutation({ mutationFn: () => unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/voice-check', { params: { path: { brandId, id } } })) });
   const result = voice.data ?? null; // the panel is keyed by version, so a new version starts without the old notes

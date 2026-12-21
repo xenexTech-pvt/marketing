@@ -11,6 +11,9 @@ import { Media } from './media';
 import { label, languageName } from '@/lib/labels';
 import { formatDateOnly } from '@/lib/time';
 
+/** `label` is the name of a local in Decision; this one stays reachable there. */
+const channelName = label;
+
 type Draft = NonNullable<Preview['draft']>;
 
 export function PreviewScreen() {
@@ -93,9 +96,11 @@ function Body({
         title={`Approve version ${d.version}`}
         description={
           <>
-            Goes out on <strong className="font-semibold text-ink">{label(d.channel)}</strong> on{' '}
-            <strong className="font-semibold text-ink">{fmtDay(d.day)}</strong>. {label(d.kind)}
-            {d.pillar ? `, ${label(d.pillar)}` : ''}.
+            {d.kind === 'own' ? (
+              <>Your own post, for <strong className="font-semibold text-ink">{d.channels.map((c) => label(c)).join(', ')}</strong>. Pick the account and the time below.</>
+            ) : (
+              <>Goes out on <strong className="font-semibold text-ink">{label(d.channel)}</strong> on <strong className="font-semibold text-ink">{fmtDay(d.day)}</strong>. {label(d.kind)}{d.pillar ? `, ${label(d.pillar)}` : ''}.</>
+            )}
             {p.stateReason ? <span className="mt-1 block text-sm break-words">{p.stateReason}</span> : null}
           </>
         }
@@ -482,7 +487,7 @@ function Decision({
           </ul>
         ) : null}
       </div>
-      <DestinationFields brandId={brandId} platform={d.channel} u={where} />
+      <DestinationFields brandId={brandId} platform={d.kind === 'own' ? d.channels.map((c) => channelName(c)).join(' or ') : d.channel} u={where} />
       {d.noteRequired ? (
         <div className="field">
           <label className="label" htmlFor="note">

@@ -14060,6 +14060,15 @@ export interface components {
              * @example 2026-12-01T04:15:00.000Z
              */
             approvalExpiresAt: string | null;
+            /** @description The account and time the approval was given for; scheduling must use exactly these. null when it was given without them. */
+            approvedFor: {
+                channelId: string;
+                /**
+                 * @description ISO 8601 timestamp, UTC
+                 * @example 2026-12-01T04:15:00.000Z
+                 */
+                scheduledAt: string;
+            } | null;
             /** @description Every channel of the brand. */
             channels: components["schemas"]["PublishSchedulableChannel"][];
         };
