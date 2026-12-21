@@ -41,6 +41,8 @@ server/
 | Sources (base) | `sources` | `sources` (`core.ts`) | `/brands/{brandId}/sources` | none |
 | Costs (base) | `costs` | `cost_events` (`core.ts`) | `/brands/{brandId}/costs` | none |
 | Audit (base) | `audit` | `audit_events` (`core.ts`) | `/brands/{brandId}/audit` (filters: actor, action, result, from, to, limit), `/brands/{brandId}/audit/verify` | none |
+| Workflows | `runs` | none: reads each module's run table and `publish_jobs` | `/brands/{brandId}/runs`, `/runs/{id}`, `/runs/{id}/cancel`, `/runs/{id}/retry` | none |
+| AI roles | `roles` | `ai_role_settings` (`roles.ts`) | `/brands/{brandId}/roles` (GET, PUT `{role, enabled}`) | none |
 | Brand | `knowledge` | `subjects`, `facts`, `assets`, `palette_colours`, `import_runs` (`knowledge.ts`) | `/brands/{brandId}/knowledge` | `brand-import.ts` |
 | Research | `research` | `watch_targets`, `watch_schedules`, `watch_runs`, `competitor_profiles`, `observations`, `opportunities`, `battlecards`, `discovery_runs`, `discovery_candidates` (`research.ts`) | `/brands/{brandId}/research` | `research-watch.ts` (hourly schedule), `research-discovery.ts` |
 | Plan | `plan` | `plan_settings`, `campaigns`, `campaign_briefs`, `week_plans`, `plan_items`, `plan_runs` (`plan.ts`) | `/brands/{brandId}/plan` | `plan-draft.ts` |
@@ -86,7 +88,7 @@ web/
    │  └─ time.ts  money.ts  labels.ts  utils.ts  url.ts (httpUrl: the only way text becomes a link)
    ├─ components/
    │  ├─ app/                 shell and shared product components (section 4)
-   │  ├─ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ costs/ audit/    one folder per module (assets/ is the library screen of the Brand module)
+   │  ├─ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
    │  └─ brand.tsx, Aurora.tsx, …   landing-page components
    └─ app/
       ├─ (marketing)/         the landing page

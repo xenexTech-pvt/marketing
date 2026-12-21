@@ -86,6 +86,7 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
   'POST /api/brands/:brandId/publish/pause': { paused: true },
   'POST /api/brands/:brandId/publish/meta/connect': {},
+  'PUT /api/brands/:brandId/roles': { role: 'copywriter', enabled: true },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 
@@ -100,7 +101,7 @@ const QUERY: Record<string, Record<string, string>> = {
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
   items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin', pictures: 'picture',
-  'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
+  runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
 };
 
 type Ids = Record<string, string>;

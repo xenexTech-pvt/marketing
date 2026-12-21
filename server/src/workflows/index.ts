@@ -10,6 +10,7 @@ import { discoveryRuns, watchRuns } from '../db/schema/research.ts';
 import { studioRuns } from '../db/schema/studio.ts';
 import { withBrand, type Tx } from '../db/tenant.ts';
 import { audit } from '../domain/audit/index.ts';
+import { RoleOffError } from '../domain/roles/guard.ts';
 import { ConflictError, HttpError } from '../http/errors.ts';
 import { logger } from '../log.ts';
 
@@ -29,9 +30,9 @@ export function runError(e: unknown): string {
 
 /**
  * True when retrying cannot help: an answer the model will not change (a refusal, off-schema output) or a bad request.
- * An outage, the monthly cap (402) and anything unknown can be retried.
+ * An outage, the monthly cap (402), a switched-off AI role and anything unknown can be retried.
  */
-export const isFinal = (e: unknown): boolean => (e instanceof AiError && !e.retryable) || (e instanceof HttpError && e.status !== 402);
+export const isFinal = (e: unknown): boolean => (e instanceof AiError && !e.retryable) || (e instanceof HttpError && e.status !== 402 && !(e instanceof RoleOffError));
 
 /** The one queue. Enqueue with DBOS.startWorkflow(fn, { queueName: QUEUE }). */
 export const QUEUE = 'default';

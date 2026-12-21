@@ -1,4 +1,4 @@
-import { CalendarDays, Coins, House, Images, Megaphone, Palette, Radar, ScrollText, Send, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { CalendarDays, Coins, House, Images, Megaphone, Palette, Radar, Bot, ScrollText, Send, ShieldCheck, Workflow, type LucideIcon } from 'lucide-react';
 
 /** Product navigation, in order. Brand-scoped items need an active brand; without one they are disabled. */
 export type NavItem = { id: string; label: string; icon: LucideIcon; href: (brandId?: string) => string | null };
@@ -13,5 +13,7 @@ export const NAV: NavItem[] = [
   { id: 'approve', label: 'Approve', icon: ShieldCheck, href: (b) => (b ? `/app/b/${b}/approve` : null) },
   { id: 'publish', label: 'Publish', icon: Send, href: (b) => (b ? `/app/b/${b}/publish` : null) },
   { id: 'costs', label: 'Cost', icon: Coins, href: (b) => (b ? `/app/b/${b}/costs` : null) },
+  { id: 'workflows', label: 'Workflows', icon: Workflow, href: (b) => (b ? `/app/b/${b}/workflows` : null) },
+  { id: 'roles', label: 'AI roles', icon: Bot, href: (b) => (b ? `/app/b/${b}/roles` : null) },
   { id: 'audit', label: 'Audit', icon: ScrollText, href: (b) => (b ? `/app/b/${b}/audit` : null) },
 ];

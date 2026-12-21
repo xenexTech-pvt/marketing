@@ -5,6 +5,7 @@ import { config } from '../config.ts';
 import type { Money } from '../contracts/common.ts';
 import { tenantOf, withBrand } from '../db/tenant.ts';
 import { estimateCost, recordCost, remainingMonthlyCap } from '../domain/costs/index.ts';
+import { assertRoleOn } from '../domain/roles/guard.ts';
 import { BudgetError, HttpError } from '../http/errors.ts';
 import { AiError } from './errors.ts';
 import type { Ratio } from '../render/index.ts';
@@ -61,6 +62,7 @@ export async function generateImages(o: {
     const cost = { id: o.attempt ? attemptId(`${o.attempt}:${call}`) : randomUUID(), brandId: o.brandId, runType: o.runType, runId: o.runId, model: entry.costKey };
     // As ai.extract and search: the check and a reserving cost row commit together under the tenant's lock.
     await withBrand(o.brandId, async (tx) => {
+      await assertRoleOn(tx, o.brandId, o.runType);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-cap:${await tenantOf(tx)}`}, 0))`);
       if (o.attempt && (await tx.execute(sql`select 1 from cost_events where id = ${cost.id}`)).rows.length)
         throw new AiError('The last picture call was interrupted, so whether it was charged is unknown. Retry the run to ask for the pictures still missing.', true);

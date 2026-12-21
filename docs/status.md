@@ -19,6 +19,8 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
 | Cost and usage (S25) | `costs` (`brandCosts`) | in the base row | `costs/`: month spent, projected, left of the shared cap, failed calls, daily spend, by task, model and run, cap thresholds, CSV report | `costs.stub.spec.ts` |
 | Audit (S26) | `audit` (`listAudit` filters, `verifyBrandChain`) | in the base row | `audit/`: the log with filters (who, what, decision, UTC dates), a check of the brand's whole hash chain, CSV export | `audit.stub.spec.ts` |
+| Workflows (S21) | `runs` (`listRuns`, `getRunDetail`, `cancel`, `retry`) | none (reads each module's run table and `publish_jobs`) | `workflows/`: one list of the brand's runs (import, plan, studio, research, publish sends) with state, step, started, finished, cost from the ledger, retries and failure reason; detail with the DBOS steps; Cancel and Retry call each module's own function; a publish send is never cancelled or retried here, and an unknown outcome says so | `workflows.stub.spec.ts`, `runs.int.test.ts` |
+| AI roles (S22) | `roles` (`assertRoleOn`, `listRoles`, `setRole`) | `ai_role_settings` | `roles/`: six roles (researcher, strategist, copywriter, designer, community manager, analyst) with purpose, allowed actions (a description; models get no tools), model in use, calls and spend this month, and an on/off switch per brand. `ai.extract`, `ai.generateImages` and `search` call `assertRoleOn` for the call's run type (`roles/catalog.ts` ties run types to roles) before reserving any cost; a switched-off role fails the run retryably | `workflows.stub.spec.ts`, `roles.int.test.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
 
@@ -82,6 +84,16 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Public action trace, security and incidents panels, incident banner | No incident or login-failure data exists. The approval a post was sent under is on the job page in Publish |
 | Audit export for a date range from the server | The export is the events the screen holds (up to 1,000 for the filter shown). Rows beginning with `=`, `+`, `-` or `@` are written with a leading quote |
 | Chain check | Covers the brand's own chain. Tenant-level events about the brand (creation, denials) are a separate chain and are listed but not checked |
+
+### Workflows and AI roles: what the designs show that is not built
+
+| Design | Here |
+|---|---|
+| Recurring jobs with cadence, next run, Pause, Run now, Skip, Emergency pause all, dead-letter queue, New workflow | Not built. The list is the runs the product has started, not a catalogue of schedules. The only schedule is the publish check every minute, which is not listed. Pause for publishing is on the Calendar |
+| Retry of a publish send, Mark published or not published beside the run | Never from here: the screen explains the unknown outcome and the Calendar resolves it |
+| Role versions, prompts as data, eval scores and thresholds, roll back, tool allow-list, model policy tiers, per-role budgets | Not built. A role's prompts stay in code; the screen shows purpose, allowed actions, model, spend and the switch |
+| Motion designer, Claims and rights reviewer and the other roles of the 50 | Only the six roles of the product's call sites. Community manager is listed as not used yet (no inbox) |
+| Denied (no access) state | On hold with login |
 
 ## 3. Not built at all
 
