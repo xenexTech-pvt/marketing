@@ -6,6 +6,9 @@ import { mockAi } from '../../ai/index.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { addItem } from './weeks.ts';
 import { createCampaign } from './campaigns.ts';
+import { draftBrief, estimateBrief, storeBrief, currentBrief } from './brief.ts';
+import { generateBrief } from './draft.ts';
+import { approveStrategy, saveStrategy, spendBlocker } from './strategy.ts';
 import { editBrief, type BriefBody } from './brief.ts';
 import { setSettings } from './settings.ts';
 import { briefSections } from './enums.ts';
@@ -148,5 +151,63 @@ describe('plan API', () => {
     await call('POST', `${p}/campaigns`, { name: 'From it', objective: 'awareness', opportunityId: acc.id });
     expect((await call('GET', `${p}/overview`)).body.opportunities).toEqual([]);
     expect(o.activeCampaigns.map((c: any) => c.id)).toEqual([id]);
+  });
+});
+
+// Moved here from the campaigns, settings, strategy and workspace tests: brand isolation, cited-only claims, the
+// opportunity ownership check and both spend caps.
+describe('plan rules kept from the module tests', () => {
+  it("hides brand B's settings and campaigns inside withBrand(A)", async () => {
+    const a = await t.makeBrand();
+    const b = await t.makeBrand();
+    await withBrand(b, (tx) => setSettings(tx, b, { channels: [{ channel: 'facebook', postsPerWeek: 3 }], pillars: [], weekStarts: 0 }));
+    await t.adminQuery(`insert into campaigns (tenant_id, brand_id, name, objective) values ($1, $2, 'B only', 'awareness')`, [t.tenantId, b]);
+    const seen = await withBrand(a, async (tx) => (await tx.execute(`select * from campaigns` as never)).rows);
+    expect(seen).toEqual([]);
+  });
+
+  it("refuses a campaign from another brand's opportunity", async () => {
+    const a = await t.makeBrand();
+    const b = await t.makeBrand();
+    const [o] = await t.adminQuery<{ id: string }>(
+      `insert into opportunities (tenant_id, brand_id, title, hypothesis, suggested_action, why_it_matters, observation_ids, confidence, status)
+       values ($1, $2, 'T', 'H', 'A', 'W', '{}', 'low', 'accepted') returning id`,
+      [t.tenantId, b],
+    );
+    await expect(withBrand(a, (tx) => createCampaign(tx, a, { name: 'x', objective: 'awareness', opportunityId: o!.id }))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('drafts a brief keeping only claims that cite an approved fact, and refuses to draft with none', async () => {
+    const brand = await t.makeBrand();
+    const c = await withBrand(brand, (tx) => createCampaign(tx, brand, { name: 'Dashain', objective: 'conversion', startsOn: '2026-10-01', endsOn: '2026-10-20' }));
+    await expect(draftBrief(brand, c.id, c.id, [])).rejects.toThrow(/approve brand facts/i);
+    expect(mockAi.calls).toEqual([]);
+    mockAi.queue({ audience: [{ text: 'Gift buyers', factIds: [F1] }], offer_message: [{ text: 'Free shipping', factIds: ['nope'] }], creative: [{ text: 'Video' }] });
+    await estimateBrief(brand, c.id, facts);
+    await storeBrief(brand, c.id, (await draftBrief(brand, c.id, c.id, facts)).draft, facts);
+    const { draft } = await withBrand(brand, (tx) => currentBrief(tx, brand, c.id));
+    expect((draft!.body as BriefBody).audience).toEqual([{ text: 'Gift buyers', factIds: [F1] }]);
+    expect(draft!.leftOut).toEqual([{ section: 'offer_message', text: 'Free shipping', reason: 'no approved fact' }]);
+  });
+
+  it('refuses a task past the campaign cap with no model call, and past the strategy AI cap', async () => {
+    const b = await t.makeBrand();
+    const c = await withBrand(b, (tx) => createCampaign(tx, b, { name: 'Winter', objective: 'conversion', budgetNpr: '0.01' }));
+    await expect(generateBrief(b, c.id, facts)).rejects.toMatchObject({ status: 402, message: expect.stringContaining('over its NPR 0.01 cap') });
+    expect(mockAi.calls).toEqual([]);
+
+    const strategy = {
+      goal: 'Winter revenue', goalOwner: 'R', startsOn: '2026-12-15', endsOn: '2026-12-31',
+      kpis: [
+        { id: 'g', parentId: null, name: 'Revenue', target: 'NPR 600,000', baseline: null, note: '', role: 'goal' as const },
+        { id: 'l', parentId: 'g', name: 'Qualified leads', target: '120', baseline: '31', note: '', role: 'primary' as const },
+      ],
+      category: 'Tea', promise: 'Warm', differentiators: ['Single origin'], prohibitedClaims: ['Organic'], offer: 'Gift box', offerTerms: 'By 31 Dec', marginFloorPct: '35',
+      totalBudgetNpr: '40000', paidMediaNpr: '0', aiCapNpr: '10',
+    };
+    const saved = await withBrand(b, (tx) => saveStrategy(tx, b, strategy));
+    await withBrand(b, (tx) => approveStrategy(tx, b, saved.version));
+    await withBrand(b, (tx) => spendBlocker(tx, b, '9.00'));
+    await expect(withBrand(b, (tx) => spendBlocker(tx, b, '11.00'))).rejects.toMatchObject({ status: 402, message: expect.stringContaining('AI cap') });
   });
 });
