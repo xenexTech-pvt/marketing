@@ -8,6 +8,8 @@ import { tenantOf, withBrand, withTenant, type Tx } from '../../db/tenant.ts';
 import { logger } from '../../log.ts';
 import { brandPrefix, underPrefix } from '../../storage/index.ts';
 import { getBrand, listBrands } from '../brands/index.ts';
+import { controlsOf } from '../controls/index.ts';
+import { decide } from '../controls/schedules.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { openChannelSecret } from './channel-secrets.ts';
 import { findChannel } from './channels.ts';
@@ -30,13 +32,16 @@ const due = sql`coalesce(${publishJobs.nextAttemptAt}, ${publishJobs.scheduledAt
 export type DueJob = { brandId: string; jobId: string; idempotencyKey: string; attempts: number; dueAt: string };
 
 /** Scheduled jobs whose time (or retry time) has come, across the tenant's active brands. One brand failing never stops the others. */
-export async function dueJobs(now: Date): Promise<DueJob[]> {
+export async function dueJobs(now: Date, only?: { brandId: string }): Promise<DueJob[]> {
   const out: DueJob[] = [];
-  for (const b of (await withTenant(listBrands)).filter((b) => b.status === 'active')) {
+  // Emergency pause: nothing starts for the tenant, "Run now" included.
+  if (await withTenant(async (tx) => (await controlsOf(tx)).paused)) return out;
+  for (const b of (await withTenant(listBrands)).filter((b) => b.status === 'active' && (!only || b.id === only.brandId))) {
     try {
       const rows = await withBrand(b.id, async (tx) =>
         // Pause all: a paused brand's jobs wait, and go out when it resumes unless they are then over 24 hours late (state.ts blocks those).
-        (await getSettings(tx, b.id)).paused ? [] : tx.select({ id: publishJobs.id, idempotencyKey: publishJobs.idempotencyKey, attempts: publishJobs.attempts, dueAt: due.mapWith(publishJobs.scheduledAt) })
+        // The Workflows screen can pause this job for a brand too; "Run now" (`only`) ignores that switch, not the two above.
+        (await getSettings(tx, b.id)).paused || (!only && (await decide(tx, b.id, 'publish-tick')) !== 'run') ? [] : tx.select({ id: publishJobs.id, idempotencyKey: publishJobs.idempotencyKey, attempts: publishJobs.attempts, dueAt: due.mapWith(publishJobs.scheduledAt) })
           .from(publishJobs)
           .where(and(eq(publishJobs.brandId, b.id), eq(publishJobs.state, 'scheduled'), lte(due, now)))
           .orderBy(asc(due))
@@ -145,6 +150,12 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
   let claimedHere = false;
   const claimed = await step('claim', () =>
     withBrand(brandId, async (tx) => {
+      if ((await controlsOf(tx)).paused) {
+        // A start queued before the pause: send nothing, and move the job's due time so its next dispatch is a new workflow after the resume.
+        await tx.update(publishJobs).set({ nextAttemptAt: now() }).where(and(eq(publishJobs.id, jobId), eq(publishJobs.brandId, brandId), eq(publishJobs.state, 'scheduled')));
+        claimedHere = false;
+        return null;
+      }
       const c = await claim(tx, brandId, jobId, token, now());
       claimedHere = c !== null;
       return c;

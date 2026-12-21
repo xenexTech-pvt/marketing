@@ -13651,6 +13651,13 @@
           },
           "usingDefault": {
             "type": "boolean"
+          },
+          "fallback": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the brand's pick is not used now (its provider key is missing on the server, so the server's model runs instead); null when nothing was substituted."
           }
         },
         "required": [
@@ -13659,7 +13666,8 @@
           "description",
           "choice",
           "effective",
-          "usingDefault"
+          "usingDefault",
+          "fallback"
         ]
       },
       "ModelTask": {
@@ -13786,15 +13794,29 @@
           },
           "remaining": {
             "$ref": "#/components/schemas/SettingsMoney"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "server"
+            ],
+            "description": "owner: set by an Owner here. server: AI_MONTHLY_CAP_NPR."
+          },
+          "serverDefault": {
+            "type": "string",
+            "description": "AI_MONTHLY_CAP_NPR in NPR: what the cap returns to when the Owner clears theirs."
           }
         },
         "required": [
           "month",
           "cap",
           "spent",
-          "remaining"
+          "remaining",
+          "source",
+          "serverDefault"
         ],
-        "description": "The tenant's monthly AI cap with this brand's spend this month; edit it on the Cost screen."
+        "description": "The tenant's monthly AI cap with this brand's spend this month. An Owner edits it here."
       },
       "SetModelChoice": {
         "type": "object",
@@ -13881,6 +13903,24 @@
               "string",
               "null"
             ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "When the last Meta token check said the login ends; null when Meta reports no end or it has not been checked."
+          },
+          "scopes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The permissions the last Meta token check found; null until checked."
           }
         },
         "required": [
@@ -13893,7 +13933,9 @@
           "lastCheckMessage",
           "canTest",
           "needsOauth",
-          "channelId"
+          "channelId",
+          "expiresAt",
+          "scopes"
         ]
       },
       "IntegrationStatus": {
@@ -13924,13 +13966,32 @@
             "type": "string",
             "example": "2026-11-27T06:00:00.000Z",
             "description": "ISO 8601 timestamp"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "scopes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "key",
           "ok",
           "message",
-          "checkedAt"
+          "checkedAt",
+          "expiresAt",
+          "scopes"
         ]
       },
       "TestIntegration": {
@@ -13944,6 +14005,89 @@
         },
         "required": [
           "key"
+        ]
+      },
+      "SetCap": {
+        "type": "object",
+        "properties": {
+          "capNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "description": "The monthly cap in NPR, or null to return to the server default."
+          }
+        },
+        "required": [
+          "capNpr"
+        ]
+      },
+      "SecretsView": {
+        "type": "object",
+        "properties": {
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SecretInfo"
+            }
+          }
+        },
+        "required": [
+          "secrets"
+        ]
+      },
+      "SecretInfo": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "type": "string"
+          },
+          "usedBy": {
+            "type": "string"
+          },
+          "set": {
+            "type": "boolean",
+            "description": "Whether the server has a value. The value is never returned."
+          },
+          "lastRotatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "lastRotatedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "group",
+          "usedBy",
+          "set",
+          "lastRotatedAt",
+          "lastRotatedBy"
+        ]
+      },
+      "SecretRotated": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "AiRoles": {
@@ -14007,6 +14151,13 @@
           },
           "spend": {
             "$ref": "#/components/schemas/AiRoleSpend"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/AiRoleBudget"
+          },
+          "promptVersion": {
+            "type": "integer",
+            "description": "The active prompt version; 0 is the built-in text."
           }
         },
         "required": [
@@ -14019,7 +14170,9 @@
           "inUse",
           "enabled",
           "calls",
-          "spend"
+          "spend",
+          "budget",
+          "promptVersion"
         ]
       },
       "AiRoleKey": {
@@ -14049,6 +14202,28 @@
         ],
         "description": "Decimal strings: usd to 4 places, npr to 2."
       },
+      "AiRoleBudget": {
+        "type": "object",
+        "properties": {
+          "capNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "500",
+            "description": "The Owner's monthly cap for this role across the tenant; null: only the tenant's cap applies."
+          },
+          "spentNpr": {
+            "type": "string",
+            "description": "This month's NPR spent by this role across the tenant."
+          }
+        },
+        "required": [
+          "capNpr",
+          "spentNpr"
+        ]
+      },
       "AiRoleSwitch": {
         "type": "object",
         "properties": {
@@ -14062,6 +14237,168 @@
         "required": [
           "role",
           "enabled"
+        ]
+      },
+      "RolePrompts": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "type": "string",
+            "description": "The data-not-instructions rules the product appends to every prompt; an edit cannot remove them."
+          },
+          "maxLength": {
+            "type": "integer"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "$ref": "#/components/schemas/AiRoleKey"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PromptVersion"
+                  }
+                }
+              },
+              "required": [
+                "role",
+                "name",
+                "versions"
+              ]
+            }
+          }
+        },
+        "required": [
+          "rules",
+          "maxLength",
+          "roles"
+        ]
+      },
+      "PromptVersion": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "0 is the built-in text."
+          },
+          "system": {
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "system",
+          "active",
+          "note",
+          "createdBy",
+          "createdAt"
+        ]
+      },
+      "RolePromptVersions": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/AiRoleKey"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptVersion"
+            }
+          }
+        },
+        "required": [
+          "role",
+          "versions"
+        ]
+      },
+      "PromptSave": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/AiRoleKey"
+          },
+          "system": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "role",
+          "system"
+        ]
+      },
+      "PromptRollback": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/AiRoleKey"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "role",
+          "version"
+        ]
+      },
+      "AiRoleBudgetSet": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/AiRoleKey"
+          },
+          "capNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+            "example": "500",
+            "description": "An amount in NPR with up to two decimals."
+          }
+        },
+        "required": [
+          "role",
+          "capNpr"
         ]
       },
       "WorkflowRun": {
@@ -14297,6 +14634,210 @@
           "error",
           "startedAt",
           "finishedAt"
+        ]
+      },
+      "Schedules": {
+        "type": "object",
+        "properties": {
+          "emergency": {
+            "$ref": "#/components/schemas/EmergencyState"
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Schedule"
+            }
+          }
+        },
+        "required": [
+          "emergency",
+          "schedules"
+        ]
+      },
+      "EmergencyState": {
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "paused",
+          "since",
+          "by"
+        ]
+      },
+      "Schedule": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ScheduleState"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "skipNext": {
+            "type": "boolean"
+          },
+          "canSkip": {
+            "type": "boolean"
+          },
+          "paysForModels": {
+            "type": "boolean",
+            "description": "True when a run makes model or search calls (and so stops under Emergency pause)."
+          },
+          "lastRunAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastOk": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "lastMessage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextRunAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The next clock run for the whole job (UTC); null while paused for this brand or under Emergency pause."
+          }
+        },
+        "required": [
+          "job",
+          "name",
+          "cadence",
+          "what",
+          "state",
+          "paused",
+          "skipNext",
+          "canSkip",
+          "paysForModels",
+          "lastRunAt",
+          "lastOk",
+          "lastMessage",
+          "nextRunAt"
+        ]
+      },
+      "ScheduleState": {
+        "type": "string",
+        "enum": [
+          "active",
+          "paused",
+          "skip_next",
+          "emergency"
+        ],
+        "description": "active: runs on its cadence. paused: this brand is left out of the job. skip_next: the next run leaves this brand out once. emergency: the tenant-wide Emergency pause is stopping it."
+      },
+      "ScheduleSet": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string"
+          },
+          "paused": {
+            "type": "boolean"
+          },
+          "skipNext": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "job"
+        ]
+      },
+      "RunNowResult": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "schedules": {
+            "$ref": "#/components/schemas/Schedules"
+          }
+        },
+        "required": [
+          "ok",
+          "message",
+          "schedules"
+        ]
+      },
+      "ScheduleRunNow": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "job"
+        ]
+      },
+      "EmergencySet": {
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
         ]
       },
       "SignInOptions": {
@@ -27944,6 +28485,159 @@
         }
       }
     },
+    "/api/brands/{brandId}/settings/cap": {
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "description": "Owner only. Sets the tenant's monthly AI cap (NPR), or clears it back to AI_MONTHLY_CAP_NPR. Audited.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCap"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The view after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/settings/secrets": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "description": "Names, where each is used, whether it is set and when it was last rotated. Never a value.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/settings/secrets/rotated": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "description": "Owner only. Records that a secret was rotated on the server.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecretRotated"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brandId}/roles": {
       "get": {
         "tags": [
@@ -28004,6 +28698,216 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AiRoleSwitch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRoles"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/roles/prompts": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePrompts"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/roles/prompt": {
+      "put": {
+        "tags": [
+          "roles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePromptVersions"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/roles/prompt/rollback": {
+      "post": {
+        "tags": [
+          "roles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptRollback"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RolePromptVersions"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/roles/budget": {
+      "put": {
+        "tags": [
+          "roles"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiRoleBudgetSet"
               }
             }
           }
@@ -28248,6 +29152,279 @@
             }
           },
           "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/workflows/dead-letter": {
+      "get": {
+        "tags": [
+          "workflows"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkflowRun"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/workflows/schedules": {
+      "get": {
+        "tags": [
+          "workflows"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedules"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "workflows"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedules"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/workflows/schedules/run": {
+      "post": {
+        "tags": [
+          "workflows"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleRunNow"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunNowResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/workflows/emergency": {
+      "put": {
+        "tags": [
+          "workflows"
+        ],
+        "description": "Owner only. Stops every model call, search, picture and send for the whole tenant until resumed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencySet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedules"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error: `{ error: { code, message } }`",
             "content": {
               "application/json": {

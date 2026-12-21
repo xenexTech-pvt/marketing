@@ -13,3 +13,7 @@ export const useModels = (b: string) =>
   useQuery({ queryKey: [...root(b), 'models'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/settings/models', p(b))) });
 export const useIntegrations = (b: string) =>
   useQuery({ queryKey: [...root(b), 'integrations'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/settings/integrations', p(b))) });
+
+export type SecretInfo = Schemas['SecretInfo'];
+export const useSecrets = (b: string) =>
+  useQuery({ queryKey: [...root(b), 'secrets'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/settings/secrets', p(b))) });

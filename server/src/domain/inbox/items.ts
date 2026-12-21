@@ -14,6 +14,7 @@ import { effectiveState, type ItemRow } from './reply-state.ts';
 import { sourceFor, type Capability, type Target } from './source.ts';
 import { humanOnlyOf, slaDue } from './triage.ts';
 import { currentActor } from '../../auth/context.ts';
+import { runGated } from '../controls/schedules.ts';
 
 export type Item = typeof inboxItems.$inferSelect;
 
@@ -165,11 +166,7 @@ export async function syncInbox(brandId: string): Promise<SyncResult> {
 /** The scheduled check: reads every active brand's channels. It pays nothing, so nothing is classified until the owner syncs. One brand failing never stops the others. */
 export async function pullAll(): Promise<void> {
   for (const b of (await withTenant(listBrands)).filter((b) => b.status === 'active'))
-    try {
-      await pullItems(b.id);
-    } catch (err) {
-      logger.error({ err, brandId: b.id }, 'inbox: pulling failed for one brand');
-    }
+    await runGated(b.id, 'inbox-pull', () => pullItems(b.id));
 }
 
 // ---------- the owner's actions on an item

@@ -3,6 +3,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Async, MoneyText, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { DeadLetters } from './dead-letter';
+import { ScheduleBoard } from './schedules';
 import { badgeOf, KIND_LABEL, runAction, useRunDetail, useRuns, type WorkflowRun } from './lib';
 
 export function WorkflowsView() {
@@ -13,9 +15,13 @@ export function WorkflowsView() {
     <>
       <PageHeader
         title="Workflows"
-        description="Every run this brand's work has started: imports, plan and studio drafts, research and publish sends. Retry resumes from the step that failed, so a paid call that finished is not paid for again."
+        description="The recurring jobs, with a pause for each, and every run this brand's work has started: imports, plan and studio drafts, research and publish sends. Retry resumes from the step that failed, so a paid call that finished is not paid for again."
         actions={<button type="button" className="btn btn-secondary" onClick={() => void q.refetch()} disabled={q.isFetching}>{q.isFetching ? 'Refreshing…' : 'Refresh'}</button>}
       />
+      <div className="mb-6 grid gap-6">
+        <ScheduleBoard />
+        <DeadLetters />
+      </div>
       <Async q={q} what="workflow runs" rows={5}>
         {(runs) =>
           runs.length === 0 ? (

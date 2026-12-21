@@ -25,8 +25,8 @@ type Row = {
 const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
 
 /** Every run of the brand, newest first; with `only`, that one run. */
-async function rowsOf(tx: Tx, brandId: string, limit: number, only?: string): Promise<Row[]> {
-  const pick = only ? sql`where id = ${only}::uuid` : sql``;
+async function rowsOf(tx: Tx, brandId: string, limit: number, only?: string, dead = false): Promise<Row[]> {
+  const pick = only ? sql`where id = ${only}::uuid` : dead ? sql`where state in ('failed_final', 'failed_retryable', 'failed')` : sql``;
   const { rows } = await tx.execute<Row>(sql`
     with runs as (
       select id, 'import' as kind, 'Brand import' as label, stage::text as step, state::text, error, started_at, finished_at, created_at, workflow_id, null::int as attempts
@@ -81,6 +81,11 @@ async function one(tx: Tx, brandId: string, id: string): Promise<Row> {
   const [row] = isUuid(id) ? await rowsOf(tx, brandId, 1, id) : [];
   if (!row) throw new NotFoundError('workflow_run', id);
   return row;
+}
+
+/** Runs that failed and are not running again: a final failure, a retryable one nobody retried, or a publish send that failed. Retry is offered only where the module says it is safe (`canRetry`). */
+export async function deadLetters(brandId: string, limit: number): Promise<z.infer<typeof C.WorkflowRun>[]> {
+  return withBrand(brandId, async (tx) => (await rowsOf(tx, brandId, limit, undefined, true)).map(view));
 }
 
 export async function getRunDetail(brandId: string, id: string): Promise<z.infer<typeof C.WorkflowDetail>> {

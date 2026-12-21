@@ -12,3 +12,4 @@ export * from './roles.ts';
 export * from './auth.ts';
 export * from './people.ts';
 export * from './paid.ts';
+export * from './platform.ts';

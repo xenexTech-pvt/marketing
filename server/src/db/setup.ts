@@ -34,6 +34,16 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function tenant_month_cost_npr() from public;
 grant execute on function tenant_month_cost_npr() to ${APP_ROLE};
+
+create or replace function tenant_month_cost_npr_by(prefixes text[]) returns numeric
+language sql stable security definer set search_path = public as $$
+  select coalesce(sum(cost_npr), 0) from cost_events
+  where tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+    and created_at >= date_trunc('month', now(), 'UTC')
+    and exists (select 1 from unnest(prefixes) p where run_type = p or left(run_type, length(p) + 1) = p || '_')
+$$;
+revoke all on function tenant_month_cost_npr_by(text[]) from public;
+grant execute on function tenant_month_cost_npr_by(text[]) to ${APP_ROLE};
 `;
 
 /** Everything Drizzle cannot express. Runs after every schema change. */

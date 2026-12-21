@@ -4,7 +4,7 @@ import { config } from '../config.ts';
 import type { Money } from '../contracts/common.ts';
 import { tenantOf, withBrand } from '../db/tenant.ts';
 import { estimateCost, recordCost, remainingMonthlyCap } from '../domain/costs/index.ts';
-import { assertRoleOn } from '../domain/roles/guard.ts';
+import { assertAiAllowed } from '../domain/roles/guard.ts';
 import { BudgetError, HttpError } from '../http/errors.ts';
 import { mockSearch } from './mock.ts';
 import { serperSearch } from './serper.ts';
@@ -48,7 +48,7 @@ export async function search(o: {
   const cost = { id: randomUUID(), brandId: o.brandId, runType: o.runType, runId: o.runId, model };
   // As ai.extract: the check and a reserving cost row commit together under the tenant's lock.
   await withBrand(o.brandId, async (tx) => {
-    await assertRoleOn(tx, o.brandId, o.runType);
+    await assertAiAllowed(tx, o.brandId, o.runType, estimate.npr);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-cap:${await tenantOf(tx)}`}, 0))`);
     const remaining = await remainingMonthlyCap(tx);
     if (Number(estimate.npr) > Number(remaining.npr))

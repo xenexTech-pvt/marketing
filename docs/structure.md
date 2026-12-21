@@ -42,7 +42,8 @@ server/
 | Costs (base) | `costs` | `cost_events` (`core.ts`) | `/brands/{brandId}/costs` | none |
 | Audit (base) | `audit` | `audit_events` (`core.ts`) | `/brands/{brandId}/audit` (filters: actor, action, result, from, to, limit), `/brands/{brandId}/audit/verify` | none |
 | Workflows | `runs` | none: reads each module's run table and `publish_jobs` | `/brands/{brandId}/runs`, `/runs/{id}`, `/runs/{id}/cancel`, `/runs/{id}/retry` | none |
-| AI roles | `roles` | `ai_role_settings` (`roles.ts`) | `/brands/{brandId}/roles` (GET, PUT `{role, enabled}`) | none |
+| AI roles | `roles` | `ai_role_settings` (`roles.ts`), `ai_role_prompts`, `ai_role_budgets` (`platform.ts`) | `/brands/{brandId}/roles` (GET, PUT `{role, enabled}`), `/roles/prompts`, `/roles/prompt`, `/roles/prompt/rollback`, `/roles/budget` | none |
+| Platform controls | `controls` (emergency pause, tenant cap, job switches; read by `ai`, `search`, `roles`, `publish`) | `tenant_controls`, `schedule_controls`, `secret_rotations` (`platform.ts`) | routes live in Workflows (`/workflows/schedules`, `/schedules/run`, `/emergency`, `/dead-letter`) and Settings (`/settings/cap`, `/settings/secrets`) | none |
 | Brand | `knowledge` | `subjects`, `facts`, `assets`, `palette_colours`, `import_runs` (`knowledge.ts`) | `/brands/{brandId}/knowledge` | `brand-import.ts` |
 | Research | `research` | `watch_targets`, `watch_schedules`, `watch_runs`, `competitor_profiles`, `observations`, `opportunities`, `battlecards`, `discovery_runs`, `discovery_candidates` (`research.ts`) | `/brands/{brandId}/research` | `research-watch.ts` (hourly schedule), `research-discovery.ts` |
 | Plan | `plan` | `plan_settings`, `campaigns`, `campaign_briefs`, `week_plans`, `plan_items`, `plan_runs`, `strategies` (`plan.ts`) | `/brands/{brandId}/plan` | `plan-draft.ts` |
