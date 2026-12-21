@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { withBrand } from '../../db/tenant.ts';
-import { recordCost, remainingMonthlyCap } from './index.ts';
+import { brandCosts, recordCost, remainingMonthlyCap } from './index.ts';
 
 let t: TestDb;
 let brandA: string;
@@ -31,5 +31,30 @@ describe('remainingMonthlyCap', () => {
     );
     const remaining = await withBrand(brandA, (tx) => remainingMonthlyCap(tx));
     expect(remaining).toEqual({ npr: '4069.52', usd: '26.2414' });
+  });
+});
+
+describe('brandCosts', () => {
+  it('breaks the month down by model and by day and totals what the failed calls cost', async () => {
+    const brand = await t.makeBrand();
+    const cost = (runId: string, model: string, ok: boolean) =>
+      withBrand(brand, (tx) =>
+        recordCost(tx, { brandId: brand, runType: 'plan', runId, model, inputTokens: 1_000_000, outputTokens: 100_000, ok }),
+      );
+    await cost('r1', 'anthropic:claude-opus-5-5', true);
+    await cost('r2', 'anthropic:claude-opus-5-5', false);
+    const c = await withBrand(brand, (tx) => brandCosts(tx, brand));
+    expect(c.models).toEqual([
+      expect.objectContaining({ provider: 'anthropic', calls: 2, failedCalls: 1, cost: { usd: '12.0000', npr: '1860.96' } }),
+    ]);
+    expect(c.daily).toEqual([{ date: new Date().toISOString().slice(0, 10), calls: 2, cost: { usd: '12.0000', npr: '1860.96' } }]);
+    expect(c.failed).toEqual({ usd: '6.0000', npr: '930.48' });
+    expect(c.total.npr).toBe('1860.96');
+  });
+
+  it('answers zeros and empty lists for a brand that spent nothing', async () => {
+    const brand = await t.makeBrand();
+    const c = await withBrand(brand, (tx) => brandCosts(tx, brand));
+    expect(c).toMatchObject({ total: { npr: '0.00' }, failed: { npr: '0.00' }, models: [], daily: [], runs: [] });
   });
 });

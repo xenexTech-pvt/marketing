@@ -656,7 +656,19 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Exact actor. */
+                    actor?: string;
+                    /** @description Part of the action name, any case. */
+                    action?: string;
+                    result?: "ok" | "denied" | "failed";
+                    /** @description First UTC day, inclusive. */
+                    from?: string;
+                    /** @description Last UTC day, inclusive. */
+                    to?: string;
+                    /** @description Default 200. */
+                    limit?: number;
+                };
                 header?: never;
                 path: {
                     brandId: string;
@@ -672,6 +684,52 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["AuditEvent"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuditChain"];
                     };
                 };
                 /** @description Error: `{ error: { code, message } }` */
@@ -7801,6 +7859,11 @@ export interface components {
             total: components["schemas"]["Money"];
             cap: components["schemas"]["Money"] & unknown;
             remaining: components["schemas"]["Money"] & unknown;
+            failed: components["schemas"]["Money"] & unknown;
+            /** @description One row per model, dearest first. */
+            models: components["schemas"]["CostModel"][];
+            /** @description One row per UTC day that had a call, oldest first. */
+            daily: components["schemas"]["CostDay"][];
             runs: components["schemas"]["CostRun"][];
         };
         /** @description This brand's AI spend this month (UTC). */
@@ -7809,6 +7872,24 @@ export interface components {
             usd: string;
             /** @example 930.48 */
             npr: string;
+        };
+        CostModel: {
+            provider: string;
+            model: string;
+            calls: number;
+            failedCalls: number;
+            inputTokens: number;
+            outputTokens: number;
+            cost: components["schemas"]["Money"] & unknown;
+        };
+        CostDay: {
+            /**
+             * @description A UTC day.
+             * @example 2026-11-14
+             */
+            date: string;
+            calls: number;
+            cost: components["schemas"]["Money"] & unknown;
         };
         CostRun: {
             runType: string;
@@ -7831,6 +7912,13 @@ export interface components {
             result: "ok" | "denied" | "failed";
             reason: string | null;
             createdAt: string;
+        };
+        AuditChain: {
+            ok: boolean;
+            /** @description Rows in the brand's own chain. */
+            checked: number;
+            /** @description The ID of the first row that does not match, or null. */
+            brokenAt: string | null;
         };
         SectionDef: {
             key: components["schemas"]["SectionKey"];
