@@ -44,7 +44,7 @@ const view = (o: Record<string, any> = {}) => ({
     slides: [], scenes: [], template: 'headline', ratios: ['1:1'],
   },
   leftOut: [{ language: 'en', text: 'The lowest price in Kathmandu', reason: 'no approved fact' }],
-  facts: [fact],
+  facts: [fact], claims: [], captionLimit: 2200,
   findings: [
     { check: 'many_hashtags', blocking: false, where: 'hashtags en', message: 'There are 12 hashtags; 10 or fewer read better.' },
     { check: 'unverified_number', blocking: true, where: 'caption en', message: '15 is not in any cited fact.' },
@@ -64,7 +64,7 @@ const visualView = (o: Record<string, any> = {}) => {
 };
 const sized = () => [0, 1, 2].flatMap((i) => [render('1:1', 1080, 1080, i), render('9:16', 1080, 1920, i)]);
 
-type World = { calls: string[]; bodies: any[]; overview: any; draft: any; runs: any[]; assets: any[]; pictures: any[]; offer: any; short?: boolean };
+type World = { calls: string[]; bodies: any[]; overview: any; draft: any; runs: any[]; assets: any[]; pictures: any[]; offer: any; short?: boolean; voice?: any; altFail?: boolean };
 
 async function stub(page: Page, init: Partial<World> & { failOverview?: boolean; failDraft?: boolean } = {}) {
   const w: World = { calls: [], bodies: [], overview: overview(), draft: view(), runs: [], assets: [], pictures: [], offer: { available: true, perPicture: money('4.65') }, ...init };
@@ -114,6 +114,8 @@ async function stub(page: Page, init: Partial<World> & { failOverview?: boolean;
       w.draft = { ...w.draft, draft: { ...w.draft.draft, status: 'ready', readyVersion: w.draft.version.version, readyAt: NOW } };
       return send(w.draft);
     }
+    if (path === '/studio/drafts/d-1/alt/suggest') return w.altFail ? fail(402, 'budget', 'This call may cost NPR 1.00; NPR 0.50 of this month’s AI budget is left') : send({ alt: 'A woven shawl on a loom in soft light.', cost: money('0.4') });
+    if (path === '/studio/drafts/d-1/voice-check') return send(w.voice ?? { notes: [], skipped: null, cost: money('0.6') });
     if (path === '/studio/drafts/d-1/pictures/estimate') return send({ estimate: money('13.95'), remaining: money('960'), count: body.count ?? 3 });
     if (path === '/studio/drafts/d-1/pictures' && m === 'POST') {
       w.runs = [run({ id: 'run-p', kind: 'picture', targets: ['d-1'], estimate: money('13.95'), counts: { slide: body.slide, asked: body.count ?? 3, pictures: 0 } })];
@@ -619,4 +621,81 @@ test('a run that brought fewer pictures than asked offers to make the rest, at t
   await rest.click();
   expect(w.calls).toContain('POST /studio/runs/run-p/retry');
   await expect(page.getByRole('img', { name: /^Option \d for slide 1$/ })).toHaveCount(3);
+});
+
+const claim = (o: object = {}) => ({ where: 'caption en', kind: 'superlative', text: 'best', sentence: 'The best shawl in town.', backed: false, factId: null, ...o });
+
+test('the checks panel lists each claim as backed or not, and the voice check shows advice only', async ({ page }) => {
+  const w = await stub(page, {
+    draft: view({
+      claims: [claim(), claim({ kind: 'price', text: '4500', sentence: 'Priced at NPR 4,500.', backed: true, factId: 'f-1' })],
+      findings: [{ check: 'unbacked_claim', blocking: true, where: 'caption en', message: '"best" is a superlative claim and no approved fact this draft cites says it.' }],
+    }),
+    voice: { notes: [{ where: 'caption en', note: 'Reads cold; add a greeting.' }], skipped: null, cost: money('0.6') },
+  });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  const panel = page.getByRole('region', { name: 'Claims, alt text and voice' });
+  await expect(panel.getByText('Blocked: unverified claim')).toBeVisible();
+  const list = panel.getByRole('list', { name: 'Claims in the text' });
+  await expect(list.getByRole('listitem').filter({ hasText: 'best' })).toContainText('not in any fact this draft cites');
+  await expect(list.getByRole('listitem').filter({ hasText: '4500' })).toContainText('backed by an approved fact');
+  await expect(page.getByText('Claim with no approved fact').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mark ready' })).toBeDisabled();
+  await panel.getByRole('button', { name: 'Check the voice' }).click();
+  await expect(panel.getByRole('list', { name: 'Voice notes' })).toContainText('Reads cold; add a greeting.');
+  await expect(panel.getByText('Advice only').first()).toBeVisible();
+  expect(w.calls).toContain('POST /studio/drafts/d-1/voice-check');
+});
+
+test('a voice check with no rules says why nothing was asked', async ({ page }) => {
+  await stub(page, { voice: { notes: [], skipped: 'The brand has no approved voice rules to check against. Add them in the brand book.', cost: null } });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await page.getByRole('button', { name: 'Check the voice' }).click();
+  await expect(page.getByText('The brand has no approved voice rules')).toBeVisible();
+});
+
+test('a photo slide needs alt text: the model suggests it, the owner keeps it and saves', async ({ page }) => {
+  const draft = visualView();
+  const w = await stub(page, {
+    draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', photoAssetId: 'a-ok' }, { headline: 'B' }, { headline: 'C' }] },
+      findings: [{ check: 'missing_alt', blocking: true, where: 'slide 1', message: 'Slide 1 has a photograph and no alt text' }] },
+    assets: [asset('a-ok', 'shawl.jpg')],
+  });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByRole('region', { name: 'Claims, alt text and voice' }).getByText('Alt text missing on 1')).toBeVisible();
+  await expect(page.getByLabel('Alt text, slide 1')).toHaveValue('');
+  await expect(page.getByLabel('Alt text, slide 2')).toHaveCount(0); // a card with no photograph is read out as its own text
+  await page.getByRole('button', { name: /Suggest alt text/ }).click();
+  await expect(page.getByLabel('Alt text, slide 1')).toHaveValue('A woven shawl on a loom in soft light.');
+  expect(w.bodies.find((b) => b.path.endsWith('/alt/suggest'))!.body).toEqual({ slide: 0 });
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Version 2, written by you')).toBeVisible();
+  expect(lastPatch(w).slides[0].alt).toBe('A woven shawl on a loom in soft light.');
+});
+
+test('the suggestion waits for a saved photo, and a budget refusal shows its message', async ({ page }) => {
+  const draft = visualView();
+  await stub(page, { draft: { ...draft, content: { ...draft.content, slides: [{ headline: 'A', photoAssetId: 'a-ok' }, { headline: 'B' }, { headline: 'C' }] } }, assets: [asset('a-ok', 'shawl.jpg')], altFail: true });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await page.getByRole('button', { name: /Suggest alt text/ }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'AI budget is left' })).toBeVisible();
+  await page.getByLabel('Headline, slide 1').fill('Changed');
+  await expect(page.getByRole('button', { name: /Suggest alt text/ })).toBeDisabled();
+  await expect(page.getByText('Save the photo first')).toBeVisible();
+});
+
+test('a caption shows its length against the channel limit, and says when it is over', async ({ page }) => {
+  await stub(page, { draft: view({ captionLimit: 40 }) });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  await expect(page.getByText(/^\d+ of 40 characters on Instagram/).first()).toBeVisible();
+  await expect(page.getByText(/too many, which blocks Ready/).first()).toBeVisible();
+});
+
+test('the version list shows every version, the current one and the ready one', async ({ page }) => {
+  await stub(page, { draft: view({ draft: { ...view().draft, status: 'ready', readyVersion: 2, currentVersion: 3 }, version: { version: 3, origin: 'owner', createdAt: NOW }, versions: [{ version: 3, origin: 'owner', createdAt: NOW }, { version: 2, origin: 'model', createdAt: NOW }, { version: 1, origin: 'model', createdAt: NOW }] }) });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  const list = page.getByRole('region', { name: 'Versions' });
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await expect(list.getByRole('listitem').first()).toContainText('current');
+  await expect(list.getByRole('listitem').nth(1)).toContainText('ready');
 });

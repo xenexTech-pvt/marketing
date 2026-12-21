@@ -5943,6 +5943,20 @@
             },
             "description": "Blocking first. Computed on every read against today's facts and rights."
           },
+          "claims": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudioClaim"
+            },
+            "description": "Every claim found in the caption, call to action, slide and scene text, each backed or not."
+          },
+          "captionLimit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The channel's caption limit in characters; null when it has none."
+          },
           "blockingCount": {
             "type": "integer"
           },
@@ -5988,6 +6002,8 @@
           "leftOut",
           "facts",
           "findings",
+          "claims",
+          "captionLimit",
           "blockingCount",
           "renders",
           "canMarkReady",
@@ -6120,6 +6136,11 @@
           "photoAssetId": {
             "type": "string",
             "description": "An asset of this brand with a licence recorded; any other id is refused with 404."
+          },
+          "alt": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Alt text of the photograph. A slide with a photograph and no alt text blocks Ready. A card with no photograph is read out as its own text."
           },
           "picture": {
             "type": "string",
@@ -6279,7 +6300,56 @@
           "not_rendered",
           "low_contrast",
           "many_hashtags",
-          "ai_picture"
+          "ai_picture",
+          "unbacked_claim",
+          "missing_alt"
+        ]
+      },
+      "StudioClaim": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "example": "caption en"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "number",
+              "price",
+              "superlative",
+              "guarantee",
+              "health",
+              "finance",
+              "credential"
+            ]
+          },
+          "text": {
+            "type": "string",
+            "description": "The words (or the number) that make it a claim."
+          },
+          "sentence": {
+            "type": "string",
+            "description": "The sentence they are in."
+          },
+          "backed": {
+            "type": "boolean",
+            "description": "A cited fact that is approved today holds the same word or number. An unbacked word claim blocks Ready."
+          },
+          "factId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "kind",
+          "text",
+          "sentence",
+          "backed",
+          "factId"
         ]
       },
       "StudioRender": {
@@ -6461,6 +6531,81 @@
         "required": [
           "pictures"
         ]
+      },
+      "StudioAltSuggestion": {
+        "type": "object",
+        "properties": {
+          "alt": {
+            "type": "string"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/StudioMoney"
+          }
+        },
+        "required": [
+          "alt",
+          "cost"
+        ],
+        "description": "A suggestion written from the slide text, the asset name and tags and the picture brief (the model is not shown the photograph). Nothing is saved: put it on the slide with PATCH."
+      },
+      "StudioAltRequest": {
+        "type": "object",
+        "properties": {
+          "slide": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The slide, from 0. It must have a photograph."
+          }
+        },
+        "required": [
+          "slide"
+        ]
+      },
+      "StudioVoiceCheck": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "where": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "where",
+                "note"
+              ]
+            }
+          },
+          "skipped": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why no model call was made (no approved voice rules, or no text yet); null when it ran."
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudioMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "notes",
+          "skipped",
+          "cost"
+        ],
+        "description": "Advice on how the draft departs from the brand voice. It never blocks Ready."
       },
       "ApproveSummary": {
         "type": "object",
@@ -15680,6 +15825,142 @@
             }
           },
           "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/studio/drafts/{id}/alt/suggest": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioAltRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioAltSuggestion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/studio/drafts/{id}/voice-check": {
+      "post": {
+        "tags": [
+          "studio"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudioVoiceCheck"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error: `{ error: { code, message } }`",
             "content": {
               "application/json": {

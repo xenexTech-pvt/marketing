@@ -8,7 +8,7 @@ import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { getItem, getPlan } from '../plan/index.ts';
-import { checkDraft, citedIds, prohibitedOf, type Finding } from './checks.ts';
+import { captionLimit, checkDraft, citedIds, claimsOf, prohibitedOf, type Claim, type Finding } from './checks.ts';
 import { composeCopy, composeScenes, composeSlides, kindFor } from './compose.ts';
 import { loadEnv, normLang, type Env } from './env.ts';
 
@@ -21,6 +21,10 @@ export type DraftView = {
   /** The plan item's date, YYYY-MM-DD (the draft's creation date if the item was deleted). */
   day: string; pillar: string | null; campaignId: string | null;
   content: DraftContent; leftOut: LeftOut[]; findings: Finding[];
+  /** Every claim in the free text, backed by a cited approved fact or not. */
+  claims: Claim[];
+  /** The channel's caption limit in characters, or null. */
+  captionLimit: number | null;
   /** Every render of the current version; sha256 is the hex SHA-256 of the stored file, taken when it was stored. */
   renders: RenderRecord[];
   /** Every fact id the current version cites, approved today or not. */
@@ -45,7 +49,7 @@ export async function getDraftRow(tx: Tx, brandId: string, draftId: string, lock
   return row;
 }
 
-const versionRow = async (tx: Tx, draftId: string, version: number) => {
+export const versionRow = async (tx: Tx, draftId: string, version: number) => {
   const [v] = await tx.select().from(studioVersions).where(and(eq(studioVersions.draftId, draftId), eq(studioVersions.version, version)));
   return v!;
 };
@@ -74,7 +78,7 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
   return {
     id: d.id, planItemId: d.planItemId, kind: d.kind, status: d.status, currentVersion: d.currentVersion, readyVersion: d.readyVersion, readyAt: d.readyAt, createdAt: d.createdAt,
     channel, day: item?.day ?? d.createdAt.toISOString().slice(0, 10), pillar: item?.pillar ?? null, campaignId: item?.campaignId ?? null,
-    content: v.content, leftOut: v.leftOut, findings, renders: v.renders, factIds: [...cited],
+    content: v.content, leftOut: v.leftOut, findings, claims: claimsOf(v.content, facts), captionLimit: captionLimit(channel), renders: v.renders, factIds: [...cited],
     assetIds: [...new Set([...assetIdsOf(v.content), ...v.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))])],
     version: { version: v.version, origin: v.origin, createdAt: v.createdAt }, versions: all,
     planItem: item && { id: item.id, day: item.day, channel: item.channel, format: item.format, idea: item.idea, cta: item.cta, kind: kindFor(item.format) },

@@ -40,6 +40,7 @@ export const SlideText = z
     subline: z.string().trim().max(600).optional(),
     badge: z.string().trim().max(100).optional(),
     photoAssetId: z.string().optional().openapi({ description: 'An asset of this brand with a licence recorded; any other id is refused with 404.' }),
+    alt: z.string().trim().max(500).optional().openapi({ description: 'Alt text of the photograph. A slide with a photograph and no alt text blocks Ready. A card with no photograph is read out as its own text.' }),
     picture: z.string().trim().max(300).optional().openapi({ description: "The brief an image model is given for this slide's picture. Never published." }),
     ...cardBacking,
   })
@@ -83,11 +84,21 @@ export const LeftOut = z
   })
   .openapi('StudioLeftOut');
 export const Check = z
-  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags', 'ai_picture'])
+  .enum(['unverified_number', 'prohibited_word', 'too_long', 'missing_cta', 'expired_fact', 'no_rights', 'text_overflow', 'not_rendered', 'low_contrast', 'many_hashtags', 'ai_picture', 'unbacked_claim', 'missing_alt'])
   .openapi('StudioCheck');
 export const Finding = z
   .object({ check: Check, blocking: z.boolean(), where: z.string().openapi({ example: 'caption en' }), message: z.string() })
   .openapi('StudioFinding');
+export const Claim = z
+  .object({
+    where: z.string().openapi({ example: 'caption en' }),
+    kind: z.enum(['number', 'price', 'superlative', 'guarantee', 'health', 'finance', 'credential']),
+    text: z.string().openapi({ description: 'The words (or the number) that make it a claim.' }),
+    sentence: z.string().openapi({ description: 'The sentence they are in.' }),
+    backed: z.boolean().openapi({ description: 'A cited fact that is approved today holds the same word or number. An unbacked word claim blocks Ready.' }),
+    factId: z.string().nullable(),
+  })
+  .openapi('StudioClaim');
 export const Render = z
   .object({
     ratio: Ratio, width: z.number().int(), height: z.number().int(), overflow: z.boolean(),
@@ -170,6 +181,8 @@ export const DraftView = z
     content: Content,
     leftOut: z.array(LeftOut).openapi({ description: 'Claims removed for lack of an approved fact.' }),
     facts: z.array(FactRef), findings: z.array(Finding).openapi({ description: 'Blocking first. Computed on every read against today\'s facts and rights.' }),
+    claims: z.array(Claim).openapi({ description: 'Every claim found in the caption, call to action, slide and scene text, each backed or not.' }),
+    captionLimit: z.number().int().nullable().openapi({ description: "The channel's caption limit in characters; null when it has none." }),
     blockingCount: z.number().int(), renders: z.array(Render).openapi({ description: 'Of the current version only.' }),
     canMarkReady: z.boolean(), cannotMarkReadyReason: z.string().nullable(),
     latestRun: orNull(StudioRun).openapi({ description: 'The newest run of this draft (its generate run or a render run).' }),
@@ -204,3 +217,16 @@ export const PictureList = z
     })).openapi({ description: 'Newest first.' }),
   })
   .openapi('StudioPictureList');
+
+// ---------- advice (model checks that never block)
+export const AltSuggestRequest = z.object({ slide: z.number().int().min(0).openapi({ description: 'The slide, from 0. It must have a photograph.' }) }).openapi('StudioAltRequest');
+export const AltSuggestion = z
+  .object({ alt: z.string(), cost: StudioMoney })
+  .openapi('StudioAltSuggestion', { description: 'A suggestion written from the slide text, the asset name and tags and the picture brief (the model is not shown the photograph). Nothing is saved: put it on the slide with PATCH.' });
+export const VoiceCheck = z
+  .object({
+    notes: z.array(z.object({ where: z.string(), note: z.string() })),
+    skipped: z.string().nullable().openapi({ description: 'Why no model call was made (no approved voice rules, or no text yet); null when it ran.' }),
+    cost: orNull(StudioMoney),
+  })
+  .openapi('StudioVoiceCheck', { description: 'Advice on how the draft departs from the brand voice. It never blocks Ready.' });

@@ -6206,6 +6206,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/studio/drafts/{id}/alt/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StudioAltRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioAltSuggestion"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/studio/drafts/{id}/voice-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioVoiceCheck"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/approve/summary": {
         parameters: {
             query?: never;
@@ -9629,6 +9754,10 @@ export interface components {
             facts: components["schemas"]["StudioFactRef"][];
             /** @description Blocking first. Computed on every read against today's facts and rights. */
             findings: components["schemas"]["StudioFinding"][];
+            /** @description Every claim found in the caption, call to action, slide and scene text, each backed or not. */
+            claims: components["schemas"]["StudioClaim"][];
+            /** @description The channel's caption limit in characters; null when it has none. */
+            captionLimit: number | null;
             blockingCount: number;
             /** @description Of the current version only. */
             renders: components["schemas"]["StudioRender"][];
@@ -9672,6 +9801,8 @@ export interface components {
             badge?: string;
             /** @description An asset of this brand with a licence recorded; any other id is refused with 404. */
             photoAssetId?: string;
+            /** @description Alt text of the photograph. A slide with a photograph and no alt text blocks Ready. A card with no photograph is read out as its own text. */
+            alt?: string;
             /** @description The brief an image model is given for this slide's picture. Never published. */
             picture?: string;
             /** @description As on a sentence: a card marked claim is kept only while it cites at least one approved fact. */
@@ -9713,7 +9844,20 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        StudioCheck: "unverified_number" | "prohibited_word" | "too_long" | "missing_cta" | "expired_fact" | "no_rights" | "text_overflow" | "not_rendered" | "low_contrast" | "many_hashtags" | "ai_picture";
+        StudioCheck: "unverified_number" | "prohibited_word" | "too_long" | "missing_cta" | "expired_fact" | "no_rights" | "text_overflow" | "not_rendered" | "low_contrast" | "many_hashtags" | "ai_picture" | "unbacked_claim" | "missing_alt";
+        StudioClaim: {
+            /** @example caption en */
+            where: string;
+            /** @enum {string} */
+            kind: "number" | "price" | "superlative" | "guarantee" | "health" | "finance" | "credential";
+            /** @description The words (or the number) that make it a claim. */
+            text: string;
+            /** @description The sentence they are in. */
+            sentence: string;
+            /** @description A cited fact that is approved today holds the same word or number. An unbacked word claim blocks Ready. */
+            backed: boolean;
+            factId: string | null;
+        };
         StudioRender: {
             ratio: components["schemas"]["StudioRatio"];
             width: number;
@@ -9766,6 +9910,25 @@ export interface components {
                  */
                 createdAt: string;
             }[];
+        };
+        /** @description A suggestion written from the slide text, the asset name and tags and the picture brief (the model is not shown the photograph). Nothing is saved: put it on the slide with PATCH. */
+        StudioAltSuggestion: {
+            alt: string;
+            cost: components["schemas"]["StudioMoney"];
+        };
+        StudioAltRequest: {
+            /** @description The slide, from 0. It must have a photograph. */
+            slide: number;
+        };
+        /** @description Advice on how the draft departs from the brand voice. It never blocks Ready. */
+        StudioVoiceCheck: {
+            notes: {
+                where: string;
+                note: string;
+            }[];
+            /** @description Why no model call was made (no approved voice rules, or no text yet); null when it ran. */
+            skipped: string | null;
+            cost: components["schemas"]["StudioMoney"] | null;
         };
         ApproveSummary: {
             counts: components["schemas"]["ApproveCounts"];

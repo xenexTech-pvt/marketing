@@ -9,6 +9,7 @@ import { errorResponse as E, createRouter, json } from '../../http/router.ts';
 import { brandPrefix, presignDownload, underPrefix } from '../../storage/index.ts';
 import { remainingMonthlyCap } from '../costs/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
+import { suggestAlt, voiceCheck } from './advice.ts';
 import { editDraft, getDraft, markReady, type DraftView, type StudioRunRow } from './drafts.ts';
 import { estimateDrafts } from './generate.ts';
 import { overview } from './overview.ts';
@@ -34,7 +35,7 @@ const toView = async (v: DraftView, brandId: string, run: StudioRunRow | null): 
   planItem: v.planItem && { ...v.planItem, channel: v.planItem.channel as never, format: v.planItem.format as never },
   planApproved: v.planApproved, weekStart: v.weekStart, channel: v.channel, languages: v.languages, missingLanguages: v.missingLanguages,
   content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios },
-  leftOut: v.leftOut, facts: v.facts.map(toFact), findings: v.findings, blockingCount: v.blockingCount,
+  leftOut: v.leftOut, facts: v.facts.map(toFact), findings: v.findings, claims: v.claims, captionLimit: v.captionLimit, blockingCount: v.blockingCount,
   renders: await Promise.all(v.renders.map(async (r) => ({ ratio: r.ratio, width: r.width, height: r.height, overflow: r.overflow, index: r.index, type: r.type, url: await presignDownload(r.key) }))),
   canMarkReady: v.canMarkReady, cannotMarkReadyReason: v.cannotMarkReadyReason, latestRun: run && toRun(run),
 });
@@ -199,5 +200,23 @@ export const routes = createRouter()
       const { brandId, id } = c.req.valid('param');
       await retryRun(brandId, id, await facts(brandId));
       return c.json(await runOf(brandId, id), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/drafts/{id}/alt/suggest`, tags, request: { params: BrandItemParams, ...body(C.AltSuggestRequest) },
+      responses: { 200: json(C.AltSuggestion), 400: E, 402: E, 404: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { alt, cost } = await suggestAlt(brandId, id, c.req.valid('json').slide);
+      return c.json({ alt, cost: { npr: cost.npr, usd: cost.usd } } as z.infer<typeof C.AltSuggestion>, 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'post', path: `${P}/drafts/{id}/voice-check`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.VoiceCheck), 402: E, 404: E } }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json((await voiceCheck(brandId, id, await facts(brandId))) as z.infer<typeof C.VoiceCheck>, 200);
     },
   );
