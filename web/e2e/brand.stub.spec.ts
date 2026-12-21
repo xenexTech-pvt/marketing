@@ -102,6 +102,11 @@ function readiness(st: State) {
   return {
     score: 42, band: 'blocked',
     gates: [{ label: 'The price of Pashmina Shawl is in conflict', fixPath: `/app/b/${B}/brand/review?section=products` }],
+    stages: [
+      { key: 'drafting', label: 'Drafting posts', blocked: false, reasons: [] },
+      { key: 'approving', label: 'Approving posts', blocked: true, reasons: [{ label: 'The price of Pashmina Shawl is in conflict', fixPath: `/app/b/${B}/brand/review?section=products` }] },
+      { key: 'publishing', label: 'Publishing posts', blocked: true, reasons: [] },
+    ],
     dimensions: [
       { key: 'product_truth', label: 'Product truth', weight: 15, earned: 5, criteria: [c('At least one product', true), c('Every product has an approved price', false)] },
       { key: 'positioning_audience', label: 'Positioning and audience', weight: 15, earned: 15, criteria: [c('An approved value proposition', true), asked('Approved differentiators', 'positioning', 'differentiators')] },
@@ -377,7 +382,7 @@ test.describe('brand book', () => {
   test('shows the score, its dimensions with the three later notes, and a gate that links to its fix', async ({ page }) => {
     await open(page, '');
     await expect(page.getByLabel('Score 42 out of 100')).toBeVisible();
-    await expect(page.getByText('Blocked', { exact: true })).toBeVisible();
+    await expect(page.locator('.text-lg', { hasText: 'Blocked' })).toBeVisible();
     const dims = page.getByRole('list', { name: 'Dimensions' });
     await expect(dims.getByRole('heading')).toHaveCount(9);
     for (const note of ['Set up with Publish', 'Set up with Results', 'Set up with Leads']) await expect(dims.getByText(note)).toBeVisible();

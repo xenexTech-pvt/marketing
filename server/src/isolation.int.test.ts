@@ -60,6 +60,8 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/knowledge/facts/:id/expire': { reason: 'Gone' },
   'POST /api/brands/:brandId/knowledge/facts/:id/reverify': { verifier: 'Owner', confirmed: true, expiresAt: '2099-01-01T00:00:00.000Z' },
   'POST /api/brands/:brandId/knowledge/conflicts/resolve': { keepFactId: '$fact' },
+  'POST /api/brands/:brandId/knowledge/products': { name: 'Scarf set', language: 'en' },
+  'PUT /api/brands/:brandId/knowledge/products/:id/price': { value: 1500, unit: 'NPR', language: 'en' },
   'POST /api/brands/:brandId/knowledge/subjects': { type: 'product', name: 'Scarf' },
   'POST /api/brands/:brandId/knowledge/drafts': { section: 'positioning', field: 'value_proposition' },
   'POST /api/brands/:brandId/knowledge/assets': { sourceId: '$source', kind: 'photo', rights: { licence: 'Own work' } },
@@ -135,7 +137,7 @@ const QUERY: Record<string, Record<string, string>> = {
 
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
-  competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
+  competitors: 'competitor', sources: 'source', facts: 'fact', products: 'product', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
   items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };

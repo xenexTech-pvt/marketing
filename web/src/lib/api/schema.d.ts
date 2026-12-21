@@ -2077,6 +2077,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/knowledge/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every product with the one price a draft may quote, or why it has none. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductRow"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ProductCreate"];
+                };
+            };
+            responses: {
+                /** @description Created, or the existing product of that name */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductRow"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/products/{id}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Approver or Owner. The price is an approved fact, so drafts may quote it until `expiresAt`; 409 while the price conflicts. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PriceSet"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProductRow"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SegmentList"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/knowledge/assets": {
         parameters: {
             query?: never;
@@ -11899,6 +12123,82 @@ export interface components {
             type: "product" | "segment";
             name: string;
         };
+        ProductRow: {
+            id: string;
+            name: string;
+            sku: string | null;
+            description: string | null;
+            /**
+             * @description `unknown`: no price fact at all; the screen shows [ask owner]. `verified`: an approved, unexpired price.
+             * @enum {string}
+             */
+            state: "verified" | "unverified" | "conflict" | "expired" | "unknown";
+            /** @description The approved price, else the one waiting for approval or past its end; null when there is none. */
+            price: components["schemas"]["PriceOffer"] | null;
+            /** @description The conflicting prices, while `state` is conflict. */
+            rivals: components["schemas"]["PriceOffer"][];
+            /** @description Approved claims about the product. */
+            claims: number;
+        };
+        PriceOffer: {
+            factId: string;
+            value: components["schemas"]["FactValue"];
+            unit: string | null;
+            status: components["schemas"]["FactStatus"];
+            /** @enum {string} */
+            origin: "stated" | "inferred" | "owner";
+            verifiedBy: string | null;
+            verifiedAt: string | null;
+            /** @description The end of the price's validity; null when it has none. */
+            expiresAt: string | null;
+            source: {
+                id: string;
+                /** @enum {string} */
+                kind: "page" | "upload";
+                uri: string;
+                title: string | null;
+            } | null;
+            quote: string | null;
+            /** @description True only for an approved, unexpired price: the only kind a draft may quote. */
+            citable: boolean;
+        };
+        /** @description A product and the owner's own name, SKU and description. A price is never part of this: set it with PUT products/{id}/price. */
+        ProductCreate: {
+            name: string;
+            sku?: string;
+            description?: string;
+            language: string;
+        };
+        /** @description Approver only. The price becomes an approved fact (origin owner) that drafts may cite. */
+        PriceSet: {
+            value: string | number;
+            unit: string;
+            /**
+             * Format: date-time
+             * @description When the price stops being valid; null for no end.
+             * @example 2026-12-31T18:15:00Z
+             */
+            expiresAt?: string | null;
+            language: string;
+        };
+        /** @description Approved segments only: a segment without an approved fact is not listed. */
+        SegmentList: {
+            items: components["schemas"]["Segment"][];
+            /** @description Segment facts still waiting for approval; they are not in `items`. */
+            waiting: number;
+        };
+        Segment: {
+            id: string;
+            name: string;
+            description: string | null;
+            pains: string[];
+            channels: string[];
+            problem: string | null;
+            desiredOutcome: string | null;
+            language: string | null;
+            /** @description The approved facts this segment is made of. */
+            factIds: string[];
+        };
         Asset: {
             id: string;
             sourceId: string;
@@ -12057,6 +12357,18 @@ export interface components {
                 label: string;
                 /** @description App path that fixes it, e.g. /app/b/{brandId}/brand/review?section=products */
                 fixPath: string;
+            }[];
+            /** @description What each stage still needs from the brand, each reason linking to where it is fixed. Computed from the same data as the score. */
+            stages: {
+                /** @enum {string} */
+                key: "drafting" | "approving" | "publishing";
+                label: string;
+                blocked: boolean;
+                reasons: {
+                    label: string;
+                    /** @description App path that fixes it, e.g. /app/b/{brandId}/brand/review?section=products */
+                    fixPath: string;
+                }[];
             }[];
             dimensions: {
                 key: string;

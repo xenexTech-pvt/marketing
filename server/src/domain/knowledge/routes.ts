@@ -1,10 +1,11 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
   ApproveBatch, Asset, AssetCreate, AssetLibrary, AssetLibraryQuery, AssetProofAttach, AssetUpdate, BrandBook, BrandTemplate, ConflictResolve, Draft, DraftCreate, Fact, FactCreate, FactList, FactPatch,
-  FactChange, FactCounts, FactExpire, FactReverify, FactQuery, FactReject, ImportCreate, ImportRun, Palette, PaletteUpdate, Readiness, SectionDef, Subject, SubjectCreate,
+  FactChange, FactCounts, PriceSet, ProductCreate, ProductRow, SegmentList, FactExpire, FactReverify, FactQuery, FactReject, ImportCreate, ImportRun, Palette, PaletteUpdate, Readiness, SectionDef, Subject, SubjectCreate,
   SubjectQuery,
 } from '../../contracts/knowledge.ts';
 import { withBrand } from '../../db/tenant.ts';
+import { NotFoundError } from '../../http/errors.ts';
 import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { createRouter, errorResponse, json } from '../../http/router.ts';
 import { cancelImport, confirmImport, getImport, listImports, retryImport, startImport } from '../../workflows/brand-import.ts';
@@ -17,6 +18,7 @@ import {
   resolveConflict,
 } from './facts/index.ts';
 import { getPalette, setPalette } from './palette/index.ts';
+import { createProduct, audienceSegments, productTable, setPrice } from './products.ts';
 import { readiness } from './readiness.ts';
 import { TEMPLATE } from './template.ts';
 
@@ -286,6 +288,52 @@ export const routes = createRouter()
       const { brandId } = c.req.valid('param');
       const { type, name } = c.req.valid('json');
       return c.json(await withBrand(brandId, (tx) => findOrCreateSubject(tx, brandId, type, name)), 201);
+    },
+  )
+  // Products and segments
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/products`, tags: ['products'], request: { params: BrandParams },
+      description: 'Every product with the one price a draft may quote, or why it has none.',
+      responses: { 200: json(z.array(ProductRow)), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => productTable(tx, brandId)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/products`, tags: ['products'], request: { params: BrandParams, ...body(ProductCreate) },
+      responses: { 201: json(ProductRow, 'Created, or the existing product of that name'), 400: errorResponse, 404: errorResponse, 409: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => createProduct(tx, brandId, c.req.valid('json'))), 201);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'put', path: `${P}/products/{id}/price`, tags: ['products'], request: { params: BrandItemParams, ...body(PriceSet) },
+      description: 'Approver or Owner. The price is an approved fact, so drafts may quote it until `expiresAt`; 409 while the price conflicts.',
+      responses: { 200: json(ProductRow), 400: errorResponse, 403: errorResponse, 404: errorResponse, 409: errorResponse },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(await withBrand(brandId, async (tx) => {
+        if (!(await listSubjects(tx, brandId, 'product')).some((s) => s.id === id)) throw new NotFoundError('product', id);
+        return setPrice(tx, brandId, id, c.req.valid('json'));
+      }), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/segments`, tags: ['segments'], request: { params: BrandParams },
+      responses: { 200: json(SegmentList), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => audienceSegments(tx, brandId)), 200);
     },
   )
   // Assets

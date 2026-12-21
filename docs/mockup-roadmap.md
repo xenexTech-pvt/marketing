@@ -51,7 +51,7 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 | S05 Knowledge | Built 2026-12-21: fact table, filters, used in, re-verify, mark expired, change history. Left: voice rules tab inside this screen, stable fact numbers |
 | S09 Campaign | Assets, Timeline, Audience, Approvals and Results tabs, task graph, cost panel with cap enforcement, pause and resume |
 | S10 Studio | Master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate, brief panel |
-| S02, S04 | Readiness score with gates, onboarding wizard, product and price table, audience segments, standard error and empty states |
+| S02, S04 | Built 2026-12-21: wizard, readiness stages (drafting, approving, publishing) with fix links, product and price table with approved-price rule, audience segments. Left: per-brand readiness and role on the brand list, open-unknowns list, segment evidence and funnel stage |
 | S06 | Competitor tagging, Changed today, dismiss reason |
 
 ## Phase 3: platform

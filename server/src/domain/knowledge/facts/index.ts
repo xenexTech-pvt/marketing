@@ -4,14 +4,14 @@ import type { FactOut, FactSourceOut } from '../../../contracts/knowledge.ts';
 import { auditEvents, sources } from '../../../db/schema/core.ts';
 import { facts, subjects } from '../../../db/schema/knowledge.ts';
 import { isUuid, type Tx } from '../../../db/tenant.ts';
-import { ConflictError, NotFoundError, ValidationError } from '../../../http/errors.ts';
+import { ConflictError, HttpError, NotFoundError, ValidationError } from '../../../http/errors.ts';
 import { presignDownload } from '../../../storage/index.ts';
 import { audit } from '../../audit/index.ts';
 import { verifyQuote } from '../../sources/index.ts';
 import { fieldDef, sectionDef, type FieldDef, type SectionKey } from '../catalogue.ts';
 import { EXPIRING_DAYS } from '../rights.ts';
 import { sameValue, validValue } from './values.ts';
-import { currentActor } from '../../../auth/context.ts';
+import { atLeast, currentActor, principal, roleOn } from '../../../auth/context.ts';
 
 export type Fact = FactOut;
 export type FactStatus = Fact['status'];
@@ -359,6 +359,15 @@ export async function proposeFacts(
 }
 
 /**
+ * A price is a promise to customers, and entering it as the owner approves it at once, so only an Approver or Owner may.
+ * Runs with no signed-in person (workflows, tests) are not asked.
+ */
+export function assertMayPrice(brandId: string): void {
+  const p = principal();
+  if (p && !atLeast(roleOn(p, brandId), 'approver')) throw new HttpError(403, 'forbidden', 'Setting a price needs the Approver or Owner role');
+}
+
+/**
  * The owner's own value: approved, origin owner. On a single-valued field that already holds a
  * live fact, it becomes that fact's next version; while that field is conflicting it answers 409.
  */
@@ -366,6 +375,7 @@ export async function enterFact(
   tx: Tx, brandId: string,
   i: { section: string; subjectId?: string | null; field: string; value: unknown; unit?: string | null; language: string; expiresAt?: string | null },
 ): Promise<Fact> {
+  if (i.section === 'products' && i.field === 'price') assertMayPrice(brandId);
   const { key, def } = await ownerKey(tx, brandId, i);
   const values = ownerValue(i.value, i.unit ?? null, i.language, toDate(i.expiresAt));
   await lockKey(tx, key);
@@ -405,6 +415,7 @@ export async function editFact(
   tx: Tx, brandId: string, factId: string, patch: { value: unknown; unit?: string | null; expiresAt?: string | null },
 ): Promise<Fact> {
   const f = await getCurrent(tx, brandId, factId);
+  if (f.section === 'products' && f.field === 'price') assertMayPrice(brandId);
   if (f.status === 'conflicting') throw new ConflictError('This fact conflicts with another value: resolve the conflict');
   const def = defOf(f);
   if (!validValue(def, patch.value)) throw new ValidationError(`That is not a valid ${def.type} for ${def.label}`);
