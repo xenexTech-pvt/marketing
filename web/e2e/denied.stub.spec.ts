@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: 'applicati
 const item = (id: string, o: object = {}) => ({ id, day: WEEK, channel: 'instagram', format: 'text', idea: `Idea ${id}`, cta: null, kind: 'post', ...o });
 
 const studio = {
-  weekStart: WEEK, planApproved: true, ready: { facts: true }, latestRun: null, monthCost: money('0.00'),
+  weekStart: WEEK, planApproved: true, ready: { facts: true }, latestRun: null, monthCost: money('0.00'), own: [],
   items: [
     { item: item('pi-1'), draft: { id: 'd-1', kind: 'post', status: 'draft', currentVersion: 1, blockingCount: 0, thumbnailUrl: null } },
     { item: item('pi-2', { idea: 'Not drafted yet' }), draft: null },

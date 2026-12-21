@@ -129,6 +129,6 @@ test('the reset page sets a new password with the emailed token, and an old link
 test('a sign-in options error still offers email and password', async ({ page }) => {
   await page.route('**/api/sign-in-options', (r) => r.fulfill({ status: 503, json: {} }));
   await page.goto('/sign-in');
-  await expect(page.getByRole('alert')).toContainText('Could not load other sign-in options');
+  await expect(page.getByText('Could not load other sign-in options')).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
 });

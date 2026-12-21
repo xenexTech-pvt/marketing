@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './signed';
 
 // Your own post (photos or one video made outside Prachaar) against a stubbed API, from upload to a scheduled job.
 // Bodies follow server/openapi.json; the stub applies the rules the server does (alt text, platform fit) so the screens can be judged.
@@ -462,10 +462,10 @@ test.describe('approving and posting', () => {
     await expect(media.getByRole('img').nth(1)).toHaveAttribute('alt', 'A grey shawl');
     await expect(media).not.toContainText('Size ');
     await page.getByLabel('Account').selectOption({ label: 'Instagram · @himal' });
-    await page.getByRole('button', { name: 'Post now' }).click();
+    await page.getByRole('button', { name: 'Post now', exact: true }).click();
     await expect(page.getByLabel('Day')).toHaveValue('2026-12-21');
     await expect(page.getByLabel(/^Time/)).toHaveValue('11:50'); // 06:05 UTC in Kathmandu
-    await page.getByRole('button', { name: 'Approve version 1' }).click();
+    await page.getByRole('button', { name: 'Approve and schedule' }).click();
     await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
     expect(bodyOf(w, 'POST /approve/queue/own-1/approve')).toEqual({ payloadHash: 'h-1', channelId: 'ch-ig', scheduledAt: '2026-12-21T11:50:00+05:45' });
 

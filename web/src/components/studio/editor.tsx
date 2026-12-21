@@ -20,7 +20,6 @@ const SLIDES = { min: 2, max: 10 };
 const SCENES = { min: 1, max: 10 };
 const SENTENCES = { min: 1, max: 30 };
 type Form = {
-  media?: Schemas['StudioContentPatch']['media'];
   copies: { language: string; sentences: Sentence[]; hashtags: string; cta: string }[];
   /** from: the slide's index in the version the form started from (none for a new slide), so its pictures follow it. */
   slides: NonNullable<Schemas['StudioContentPatch']['slides']>;
@@ -33,7 +32,6 @@ type Form = {
 };
 
 const toForm = (v: DraftView): Form => ({
-  media:v.content.media,
   copies: [
     ...v.content.copies.map((c) => ({ language: c.language, sentences: c.sentences, hashtags: (c.hashtags ?? []).join(' '), cta: c.cta ?? '' })),
     ...v.missingLanguages.map((language) => ({ language, sentences: [{ text: '', claim: false, factIds: [] }], hashtags: '', cta: '' })),
