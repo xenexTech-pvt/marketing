@@ -7,18 +7,7 @@ import { CircleAlert, FileText, ImageOff, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import {
-  Async,
-  CostConfirm,
-  MoneyText,
-  MutationError,
-  PageHeader,
-  RunProgress,
-  StateBlock,
-  StatusBadge,
-  useBrandId,
-  WeekNav,
-} from '@/components/app';
+import { Async, Can, CostConfirm, MoneyText, MutationError, PageHeader, ReadOnlyNote, RunProgress, StateBlock, StatusBadge, useBrandId, WeekNav } from '@/components/app';
 import { api, unwrap, type Money } from '@/lib/api/client';
 import { cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useOverview, LANGUAGE_LABEL, type Overview, type OverviewItem } from './lib';
 import { ChannelPick, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from './own';
@@ -70,6 +59,7 @@ function Week({ brandId, o, onWeek }: { brandId: string; o: Overview; onWeek: (w
 
   return (
     <div className="grid gap-6">
+      <ReadOnlyNote need="editor" />
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-line py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <WeekNav prev={{ onClick: () => onWeek(prev) }} next={{ onClick: () => onWeek(next) }} today={{ onClick: () => onWeek() }} />
@@ -101,21 +91,17 @@ function Week({ brandId, o, onWeek }: { brandId: string; o: Overview; onWeek: (w
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-semibold">
-              {o.items.length} planned {o.items.length === 1 ? 'post' : 'posts'}
-              <span className="ml-2 text-base font-normal text-muted">
-                {undrafted.length === 0 ? 'all drafted' : `${undrafted.length} to draft`}
-              </span>
-            </h2>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={undrafted.length === 0 || !o.ready.facts || estimate.isPending || !!confirm}
-              onClick={() => estimate.mutate(undrafted.map((i) => i.item.id))}
-            >
-              <Sparkles className="size-4" aria-hidden />
-              Draft all{undrafted.length ? ` (${undrafted.length})` : ''}
-            </button>
+            <h2 className="text-xl font-semibold">{o.items.length} planned {o.items.length === 1 ? 'post' : 'posts'}<span className="ml-2 text-base font-normal text-muted">{undrafted.length === 0 ? 'all drafted' : `${undrafted.length} to draft`}</span></h2>
+            <Can need="editor">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={undrafted.length === 0 || !o.ready.facts || estimate.isPending || !!confirm}
+                onClick={() => estimate.mutate(undrafted.map((i) => i.item.id))}
+              >
+                <Sparkles className="size-4" aria-hidden />Draft all{undrafted.length ? ` (${undrafted.length})` : ''}
+              </button>
+            </Can>
           </div>
           {!o.ready.facts ? (
             <StateBlock
@@ -267,10 +253,11 @@ function ItemCard({ brandId, i, canDraft, onDraft }: { brandId: string; i: Overv
               Open draft<span className="sr-only">: {item.idea}</span>
             </Link>
           ) : (
-            <button type="button" className="btn btn-secondary" disabled={!canDraft} onClick={onDraft}>
-              <Sparkles className="size-4" aria-hidden />
-              Draft<span className="sr-only">: {item.idea}</span>
-            </button>
+            <Can need="editor">
+              <button type="button" className="btn btn-secondary" disabled={!canDraft} onClick={onDraft}>
+                <Sparkles className="size-4" aria-hidden />Draft<span className="sr-only">: {item.idea}</span>
+              </button>
+            </Can>
           )}
         </div>
       </div>

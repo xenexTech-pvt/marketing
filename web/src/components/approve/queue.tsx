@@ -3,7 +3,7 @@
 import { FileText, PauseCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
-import { Async, MutationError, PageHeader, StateBlock, Time, useBrand, useBrandId } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, ReadOnlyNote, StateBlock, Time, useBrand, useBrandId, useCan } from '@/components/app';
 import { useChannels } from '@/components/publish/lib';
 import { dayKey, wallToIso } from '@/lib/time';
 import { api, hasStatus, unwrap } from '@/lib/api/client';
@@ -20,7 +20,8 @@ export function Queue() {
       <Async q={q} what="approval queue">
         {({ summary, items }) => (
           <div className="grid gap-8">
-            <PausePanel brandId={brandId} paused={summary.paused} reason={summary.pausedReason} at={summary.pausedAt} />
+            <ReadOnlyNote need="approver" />
+            <Can need="approver"><PausePanel brandId={brandId} paused={summary.paused} reason={summary.pausedReason} at={summary.pausedAt} /></Can>
             <div role="group" aria-label="Filter by state" className="flex flex-wrap gap-2">
               <button type="button" aria-pressed={!filter} className={`btn ${!filter ? 'btn-primary' : 'btn-secondary'}`} onClick={() => setFilter(undefined)}>All</button>
               {STATES.map((s) => (
@@ -188,10 +189,11 @@ function Row({ brandId, item, checked, why, onToggle }: { brandId: string; item:
   const d = item.draft;
   const waiting = item.state === 'waiting';
   const blocked = !checked && !!why;
+  const canSelect = useCan('approver', brandId);
   return (
     <li>
       <article aria-label={d ? `${label(d.channel)} ${label(d.kind)}, ${d.day}` : 'Draft no longer in Studio'} data-state-of={item.state} className="grid grid-cols-[auto_5rem_minmax(0,1fr)] items-start gap-x-4 gap-y-2 px-4 py-4 md:grid-cols-[auto_5rem_minmax(0,1fr)_auto]">
-        {waiting && d ? (
+        {waiting && d && canSelect ? (
           // aria-disabled, not disabled: it stays reachable by keyboard and its reason is read out.
           <input
             type="checkbox" className="mt-1 size-4" checked={checked} aria-disabled={blocked}

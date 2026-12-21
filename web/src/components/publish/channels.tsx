@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { Async, LiveStatus, MutationError, PageHeader, StateBlock, StatusBadge, useBrandId, WriteScope } from '@/components/app';
 import { ApiError, api, hasStatus, unwrap, type Schemas } from '@/lib/api/client';
 import { PLATFORMS, useAct, useCapabilities, useChannels, useMetaLogin, type Platform } from './lib';
 import { label } from '@/lib/labels';
@@ -31,7 +31,7 @@ export function Channels() {
           <h2 id="ch-h" className="text-xl font-semibold">Your channels</h2>
           <Async q={channels} what="channels">
             {(list) => list.length ? (
-              <ul className="grid gap-3">{list.map((c) => <Row key={c.id} brandId={brandId} c={c} />)}</ul>
+              <WriteScope need="owner"><ul className="grid gap-3">{list.map((c) => <Row key={c.id} brandId={brandId} c={c} />)}</ul></WriteScope>
             ) : (
               <StateBlock state="empty" title="No channels yet">Add the first account you post to, such as your Facebook page.</StateBlock>
             )}
@@ -39,8 +39,10 @@ export function Channels() {
           {failure ? <StateBlock state="error" title="Facebook and Instagram were not connected">{failure}</StateBlock> : null}
           {login ? <MetaPicker brandId={brandId} id={login} onAdded={() => setAdded(true)} /> : null}
           <LiveStatus message={added ? 'Channels added.' : ''} />
-          <MetaConnect brandId={brandId} />
-          <AddForm brandId={brandId} />
+          <WriteScope need="owner" quiet>
+            <MetaConnect brandId={brandId} />
+            <AddForm brandId={brandId} />
+          </WriteScope>
         </section>
         <section aria-labelledby="cap-h" className="grid gap-3">
           <h2 id="cap-h" className="text-xl font-semibold">What each platform takes</h2>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
+import { Async, Can, PageHeader, StateBlock, useBrandId } from '@/components/app';
 import { JobRow } from './job-row';
 import { PausedBanner, PauseButton } from './pause';
 import { STATE, useSummary, type Job, type JobState } from './lib';
@@ -16,7 +16,7 @@ export function Dashboard() {
       <PageHeader
         title="Publish"
         description="Posts go out at the time you choose. Today every channel is posted by hand: you get the finished copy and image, post it, and paste the link back."
-        actions={<><PauseButton brandId={brandId} /><Link href={`/app/b/${brandId}/publish/calendar`} className="btn btn-primary">Schedule a draft</Link></>}
+        actions={<><PauseButton brandId={brandId} /><Can need="approver"><Link href={`/app/b/${brandId}/publish/calendar`} className="btn btn-primary">Schedule a draft</Link></Can></>}
       />
       <PausedBanner brandId={brandId} />
       <Async q={q} what="publishing overview">

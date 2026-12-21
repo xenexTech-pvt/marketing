@@ -131,6 +131,10 @@ Not built for S08 and S09: "Ask CMO role for a draft" (a model-written strategy;
 | DeepSeek and OpenAI image providers | `ai/index.ts` (DeepSeek, through `@ai-sdk/deepseek`) and `ai/openai-images.ts` are written but have never been called with a real key; the image call is tested against a stubbed `fetch` only. Prices in `ai/registry.ts` (USD 0.14 / 0.28 per million for `deepseek-chat`, USD 0.042 a medium `gpt-image-1` picture) were read from search results on 2026-12-17 and sources disagreed on DeepSeek's peak-hour rates. OpenAI picks only three sizes, so 4:5 and 9:16 ask for 1024x1536 and the renderer crops. The output rights of both providers' terms have not been read, so a picked picture's licence line does not claim commercial use. Nepali quality from `deepseek-chat` is untested |
 | A Serper key and a live search | `search/serper.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `SEARCH_PROVIDER=mock`. No query has been sent to Serper, and the two prices in `ai/registry.ts` (`serper:web`, `serper:places`, each USD 1 per 1,000 queries) are placeholders until they are set from the account's rates |
 
+## Roles in the screens
+
+A 403 from the API carries `need` and `role`; `AccessDenied` (web/src/components/app/access.tsx) shows them wherever `Async`, `MutationError` or the brand scope meets one. `useRole`/`useCan`/`Can`/`WriteScope` read the person's role per brand from `/api/me` and hide or disable writes (Editor: Studio; Approver: Approve and Publish; Owner: settings, channels). A 401 anywhere goes to `/sign-in?next=<path>`. Rate limits key on `X-Real-IP` only (nginx sets it); `X-Forwarded-For` is ignored.
+
 ## Sign-in rollout
 
 The public landing page stays at /. The app signs in at /sign-in. Owners manage invitations under People & roles. Account handles password changes, TOTP, backup codes and sessions. Brand roles are Viewer, Editor and Approver. An Owner may approve their own Studio version only after enabling it in that brand’s Approval settings.

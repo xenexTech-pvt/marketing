@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
 import { api, hasStatus, unwrap } from '@/lib/api/client';
+import { AccessDenied } from './access';
 import { StateBlock } from './state-block';
 
 /** The brand in the URL (/app/b/[brandId]/…), or undefined outside a brand. */
@@ -49,6 +50,7 @@ function BrandStatus({ onMissing }: { onMissing: (missing: boolean) => void }) {
   const missing = hasStatus(brand.error, 404);
   useEffect(() => onMissing(missing), [missing, onMissing]);
 
+  if (brand.isError && hasStatus(brand.error, 403)) return <div className="pb-6"><AccessDenied need={brand.error.need} role={brand.error.role} /></div>;
   if (brand.isError) {
     return (
       <div className="pb-6">

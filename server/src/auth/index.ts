@@ -111,7 +111,9 @@ function build() {
     advanced: {
       useSecureCookies: prod,
       defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', secure: prod },
-      ipAddress: { ipAddressHeaders: ['x-forwarded-for', 'x-real-ip'] },
+      // Only x-real-ip: nginx sets it to $remote_addr. The first x-forwarded-for value is whatever the client sent, so trusting it would let
+      // a spoofed header dodge the sign-in rate limits.
+      ipAddress: { ipAddressHeaders: ['x-real-ip'] },
     },
     databaseHooks: {
       user: {
