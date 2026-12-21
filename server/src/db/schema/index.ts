@@ -5,3 +5,7 @@ export * from './plan.ts';
 export * from './studio.ts';
 export * from './approve.ts';
 export * from './publish.ts';
+export * from './settings.ts';
+export * from './results.ts';
+export * from './inbox.ts';
+export * from './roles.ts';

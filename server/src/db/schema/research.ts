@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid, boolean } from 'drizzle-orm/pg-core';
+import { index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid, boolean } from 'drizzle-orm/pg-core';
 import type { Place, SearchHit, SearchKind } from '../../search/index.ts';
 import { brandColumns, brandPolicies, runColumns } from './core.ts';
 
@@ -207,4 +207,34 @@ export const discoveryCandidates = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('discovery_candidates_key').on(t.brandId, t.matchKey), ...brandPolicies('discovery_candidates')],
+);
+
+export type BriefFinding = {
+  id: string; title: string; detail: string; confidence: 'low' | 'medium' | 'high'; hypothesis: boolean; stale: boolean; sourceIds: string[];
+};
+export type BriefSource = {
+  id: string; name: string; type: string; capturedAt: string | null; trust: 'low' | 'medium' | 'high'; stale: boolean; url: string | null;
+};
+export type BriefCounts = { evidence: number; findings: number; dropped: number };
+
+/** A research question answered from the evidence the brand holds. Priced first and confirmed like the other runs. */
+export const researchBriefs = pgTable(
+  'research_briefs',
+  {
+    id: id(),
+    ...brandColumns,
+    question: text('question').notNull(),
+    scope: text('scope').notNull().default(''),
+    budgetCapNpr: numeric('budget_cap_npr', { precision: 12, scale: 2 }).notNull(),
+    freshnessMonths: integer('freshness_months').notNull().default(6),
+    findings: jsonb('findings').$type<BriefFinding[]>().notNull().default([]),
+    sources: jsonb('sources').$type<BriefSource[]>().notNull().default([]),
+    assumptions: jsonb('assumptions').$type<string[]>().notNull().default([]),
+    limits: jsonb('limits').$type<string[]>().notNull().default([]),
+    counts: jsonb('counts').$type<Partial<BriefCounts>>().notNull().default({}),
+    campaignId: uuid('campaign_id'),
+    ...runColumns,
+    createdAt: createdAt(),
+  },
+  (t) => [index('research_briefs_brand').on(t.brandId, t.createdAt), ...brandPolicies('research_briefs')],
 );

@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
   ApproveBatch, Asset, AssetCreate, AssetLibrary, AssetLibraryQuery, AssetProofAttach, AssetUpdate, BrandBook, BrandTemplate, ConflictResolve, Draft, DraftCreate, Fact, FactCreate, FactList, FactPatch,
-  FactQuery, FactReject, ImportCreate, ImportRun, Palette, PaletteUpdate, Readiness, SectionDef, Subject, SubjectCreate,
+  FactChange, FactCounts, FactExpire, FactReverify, FactQuery, FactReject, ImportCreate, ImportRun, Palette, PaletteUpdate, Readiness, SectionDef, Subject, SubjectCreate,
   SubjectQuery,
 } from '../../contracts/knowledge.ts';
 import { withBrand } from '../../db/tenant.ts';
@@ -13,7 +13,7 @@ import { brandBook } from './book.ts';
 import { CATALOGUE } from './catalogue.ts';
 import { draftField } from './drafts.ts';
 import {
-  approveBatch, approveFact, editFact, enterFact, factHistory, findOrCreateSubject, listFacts, listSubjects, rejectFact,
+  approveBatch, approveFact, editFact, enterFact, expireFact, factChanges, factCounts, factHistory, reverifyFact, findOrCreateSubject, listFacts, listSubjects, rejectFact,
   resolveConflict,
 } from './facts/index.ts';
 import { getPalette, setPalette } from './palette/index.ts';
@@ -143,7 +143,7 @@ export const routes = createRouter()
     async (c) => {
       const { brandId } = c.req.valid('param');
       const query = c.req.valid('query');
-      return c.json(await withBrand(brandId, (tx) => listFacts(tx, brandId, query)), 200);
+      return c.json(await withBrand(brandId, (tx) => listFacts(tx, brandId, { ...query, expiring: query.expiring === 'true' })), 200);
     },
   )
   .openapi(
@@ -198,6 +198,51 @@ export const routes = createRouter()
       const { brandId, id } = c.req.valid('param');
       const reason = (c.req.valid('json') as { reason?: string } | undefined)?.reason;
       return c.json(await withBrand(brandId, (tx) => rejectFact(tx, brandId, id, reason)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/facts/counts`, tags: ['facts'], request: { params: BrandParams },
+      responses: { 200: json(FactCounts), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => factCounts(tx, brandId)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/facts/changes`, tags: ['facts'], request: { params: BrandParams },
+      description: 'The last 100 changes to any fact, newest first, from the audit log.',
+      responses: { 200: json(z.array(FactChange)), 404: errorResponse },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => factChanges(tx, brandId)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/facts/{id}/expire`, tags: ['facts'], request: { params: BrandItemParams, ...body(FactExpire, false) },
+      description: 'Ends an approved fact now. Drafts that cite it lose their approval.',
+      responses: { 200: json(Fact, 'The new version, expired'), 400: errorResponse, 404: errorResponse, 409: errorResponse },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const reason = (c.req.valid('json') as { reason?: string } | undefined)?.reason;
+      return c.json(await withBrand(brandId, (tx) => expireFact(tx, brandId, id, reason)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/facts/{id}/reverify`, tags: ['facts'], request: { params: BrandItemParams, ...body(FactReverify) },
+      description: 'The verifier confirms the source is still true and the fact gets a new end date. Works on an expired fact too.',
+      responses: { 200: json(Fact, 'The new version'), 400: errorResponse, 404: errorResponse, 409: errorResponse },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { verifier, expiresAt } = c.req.valid('json');
+      return c.json(await withBrand(brandId, (tx) => reverifyFact(tx, brandId, id, { verifier, expiresAt })), 200);
     },
   )
   .openapi(

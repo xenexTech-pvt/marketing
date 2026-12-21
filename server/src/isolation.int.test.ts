@@ -43,6 +43,8 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/knowledge/facts/approve-batch': { ids: ['$fact'] },
   'PATCH /api/brands/:brandId/knowledge/facts/:id': { value: 'Hand-woven since 1990' },
   'POST /api/brands/:brandId/knowledge/facts/:id/reject': { reason: 'Wrong' },
+  'POST /api/brands/:brandId/knowledge/facts/:id/expire': { reason: 'Gone' },
+  'POST /api/brands/:brandId/knowledge/facts/:id/reverify': { verifier: 'Owner', confirmed: true, expiresAt: '2099-01-01T00:00:00.000Z' },
   'POST /api/brands/:brandId/knowledge/conflicts/resolve': { keepFactId: '$fact' },
   'POST /api/brands/:brandId/knowledge/subjects': { type: 'product', name: 'Scarf' },
   'POST /api/brands/:brandId/knowledge/drafts': { section: 'positioning', field: 'value_proposition' },
@@ -57,12 +59,21 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/research/schedule': { enabled: false, weekday: 1, hour: 9 },
   'POST /api/brands/:brandId/research/discoveries': { keywords: ['momo kathmandu'] },
   'POST /api/brands/:brandId/research/candidates/watch': { ids: ['$candidate'] },
+  'POST /api/brands/:brandId/research/briefs': { question: 'What do gift buyers worry about?', budgetCapNpr: 300 },
+  'POST /api/brands/:brandId/research/briefs/:id/campaign': { objective: 'awareness' },
+  'PUT /api/brands/:brandId/settings/models': { task: 'copy', model: null },
+  'POST /api/brands/:brandId/settings/integrations/test': { key: 'storage' },
   'PUT /api/brands/:brandId/plan/settings': { channels: [{ channel: 'instagram', postsPerWeek: 3 }], pillars: [], weekStarts: 0 },
   'POST /api/brands/:brandId/plan/campaigns': { name: 'Tihar', objective: 'awareness', segmentId: '$segment', opportunityId: '$opportunity' },
   'PATCH /api/brands/:brandId/plan/campaigns/:id': { segmentId: '$segment' },
   'PATCH /api/brands/:brandId/plan/campaigns/:id/brief': { body: { ...EMPTY_BRIEF, goal_kpi: [{ text: 'Grow', factIds: ['cite:fact'] }] } },
   'POST /api/brands/:brandId/plan/campaigns/:id/brief/approve': { version: 1 },
   'POST /api/brands/:brandId/plan/weeks/:weekStart/approve': { version: 1 },
+  'PUT /api/brands/:brandId/plan/strategy': {
+    goal: 'Grow', goalOwner: 'R', startsOn: null, endsOn: null, kpis: [], category: 'Tea', promise: 'Warm', differentiators: [], prohibitedClaims: [],
+    offer: '', offerTerms: '', marginFloorPct: null, totalBudgetNpr: '1000', paidMediaNpr: null, aiCapNpr: null,
+  },
+  'POST /api/brands/:brandId/plan/strategy/approve': { version: 1 },
   'POST /api/brands/:brandId/plan/weeks/:weekStart/items': { day: SUN, channel: 'instagram', segmentId: '$segment', campaignId: '$campaign', factIds: ['cite:fact'] },
   'PATCH /api/brands/:brandId/plan/items/:id': { segmentId: '$segment', campaignId: '$campaign', factIds: ['cite:fact'] },
   'POST /api/brands/:brandId/studio/drafts/estimate': { planItemIds: ['$item'] },
@@ -70,6 +81,7 @@ const BODY: Record<string, unknown> = {
   'PATCH /api/brands/:brandId/studio/drafts/:id': { slides: [{ headline: 'New', photoAssetId: '$asset' }] },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures/estimate': { slide: 0 },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures': { slide: 0 },
+  'POST /api/brands/:brandId/studio/drafts/:id/alt/suggest': { slide: 0 },
   'POST /api/brands/:brandId/approve/queue/:draftId/approve': { payloadHash: HASH, channelId: '$channel', scheduledAt: AT },
   'POST /api/brands/:brandId/approve/queue/:draftId/request-changes': { payloadHash: HASH, note: 'Fix the price' },
   'POST /api/brands/:brandId/approve/queue/:draftId/reject': { payloadHash: HASH, reason: 'No' },
@@ -85,7 +97,17 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
   'POST /api/brands/:brandId/publish/pause': { paused: true },
+  'POST /api/brands/:brandId/inbox/items/:id/assign': { assignee: 'Sita' },
+  'POST /api/brands/:brandId/inbox/items/:id/status': { status: 'done' },
+  'POST /api/brands/:brandId/inbox/items/:id/hide': { hidden: true, onPlatform: false },
+  'POST /api/brands/:brandId/inbox/items/:id/escalate': { reason: 'Please look' },
+  'PUT /api/brands/:brandId/inbox/items/:id/reply': { text: 'Thanks' },
+  'POST /api/brands/:brandId/inbox/items/:id/reply/approve': { revision: 1, payloadHash: HASH },
+  'POST /api/brands/:brandId/inbox/items/:id/reply/resolve-unknown': { posted: false },
   'POST /api/brands/:brandId/publish/meta/connect': {},
+  'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
+  'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
+  'PUT /api/brands/:brandId/roles': { role: 'copywriter', enabled: true },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 
@@ -99,8 +121,8 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin', pictures: 'picture',
-  'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
+  runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
 
 type Ids = Record<string, string>;
@@ -186,6 +208,9 @@ async function seed(brand: string): Promise<Ids> {
     `insert into opportunities (tenant_id, brand_id, title, hypothesis, suggested_action, why_it_matters, observation_ids, confidence, status)
      values ($1, $2, 'T', 'H', 'A', 'W', '{}', 'high', 'accepted') returning id`,
   );
+  ids.researchBrief = await one(
+    `insert into research_briefs (tenant_id, brand_id, question, budget_cap_npr, state) values ($1, $2, 'Q?', 300, 'completed') returning id`,
+  );
   ids.draft = await one(`insert into studio_drafts (tenant_id, brand_id, plan_item_id, kind) values ($1, $2, $3, 'static') returning id`, [ids.item]);
   await t.adminQuery(
     `insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`,
@@ -197,10 +222,19 @@ async function seed(brand: string): Promise<Ids> {
      values ($1, $2, $3, 0, $4, 'B', 'P', 'mock', 'mock', 'k.png', 'x', 8, 8, 'image/png') returning id`,
     [ids.draft, ids.studioRun],
   );
+  ids.inboxItem = await one(
+    `insert into inbox_items (tenant_id, brand_id, channel_id, platform, kind, external_id, author_name, body, received_at)
+     values ($1, $2, $3, 'instagram', 'comment', $4, 'Anita', 'Is it in stock?', now()) returning id`,
+    [ids.channel, randomUUID()],
+  );
   ids.job = await one(
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,
     [ids.draft, HASH, ids.channel, randomUUID()],
+  );
+  ids.learning = await one(
+    `insert into learnings (tenant_id, brand_id, batch_id, statement, action) values ($1, $2, $3, 'S', 'A') returning id`,
+    [randomUUID()],
   );
   // An authorized Facebook login, as the callback leaves it: its granted Pages sealed with its id.
   const login = randomUUID();

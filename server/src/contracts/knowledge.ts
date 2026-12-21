@@ -101,6 +101,7 @@ export const FactQuery = z.object({
   section: SectionKey.optional(),
   status: FactStatus.optional(),
   subjectId: z.string().optional(),
+  expiring: z.enum(['true']).optional().openapi({ description: 'Only approved facts that end within 30 days.' }),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(500).optional().openapi({ description: 'Default 100.' }),
 });
@@ -126,6 +127,29 @@ export const FactCreate = z
 export const FactPatch = z
   .object({ value: FactValue, unit, expiresAt })
   .openapi('FactPatch', { description: 'Adds an approved version. Omitted unit or expiresAt keep theirs; null clears them.' });
+
+export const FactCounts = z
+  .object({
+    all: z.number().int(), approved: z.number().int(), unverified: z.number().int(), inferred: z.number().int(), conflicting: z.number().int(),
+    rejected: z.number().int(), expired: z.number().int(),
+    expiringSoon: z.number().int().openapi({ description: 'Approved facts that end within 30 days.' }),
+  })
+  .openapi('FactCounts', { description: 'Current facts by state. `approved` leaves out expired facts.' });
+
+export const FactExpire = z.object({ reason: z.string().trim().max(500).optional() }).openapi('FactExpire');
+export const FactReverify = z
+  .object({
+    verifier: z.string().trim().min(1).max(100).openapi({ description: 'Who confirmed that the source is still true.' }),
+    confirmed: z.literal(true).openapi({ description: 'Must be true: the verifier has confirmed the source.' }),
+    expiresAt: isoTime.openapi({ description: 'The new end date; in the future.' }),
+  })
+  .openapi('FactReverify');
+export const FactChange = z
+  .object({
+    id: z.string(), at: isoTime, actor: z.string(), action: z.string().openapi({ example: 'fact.reverify' }), reason: z.string().nullable(),
+    factId: z.string(), version: z.number().int().nullable(), label: z.string(), value: FactValue.nullable(),
+  })
+  .openapi('FactChange');
 
 export const FactReject = z.object({ reason: z.string().trim().max(500).optional() }).openapi('FactReject');
 

@@ -1,14 +1,14 @@
 import { and, desc, eq } from 'drizzle-orm';
 import { campaigns } from '../../db/schema/plan.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
-import { NotFoundError, ValidationError } from '../../http/errors.ts';
+import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { listSubjects } from '../knowledge/index.ts';
 import { listOpportunities } from '../research/index.ts';
 import { isDay } from './dates.ts';
 
 export type Campaign = typeof campaigns.$inferSelect;
-type Fields = Pick<typeof campaigns.$inferInsert, 'name' | 'objective' | 'status' | 'startsOn' | 'endsOn' | 'segmentId' | 'budgetNpr'>;
+type Fields = Pick<typeof campaigns.$inferInsert, 'name' | 'objective' | 'status' | 'startsOn' | 'endsOn' | 'segmentId' | 'budgetNpr' | 'primaryKpi' | 'kpiTarget' | 'kpiBaseline'>;
 
 function check(f: { startsOn?: string | null; endsOn?: string | null; segmentId?: string | null }) {
   for (const d of [f.startsOn, f.endsOn]) if (d && !isDay(d)) throw new ValidationError('Dates are YYYY-MM-DD');
@@ -47,10 +47,27 @@ export async function updateCampaign(tx: Tx, brandId: string, id: string, patch:
   const cur = await getCampaign(tx, brandId, id);
   check({ startsOn: cur.startsOn, endsOn: cur.endsOn, ...patch });
   await assertSegment(tx, brandId, patch.segmentId);
-  const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+  const set: Record<string, unknown> = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
+  // A new budget gives a refused task another chance: the over-budget banner goes until a task is refused again.
+  if (patch.budgetNpr !== undefined) Object.assign(set, { capBlockedAt: null, capBlockedNpr: null });
+  if (patch.status === 'paused' && cur.status !== 'paused') Object.assign(set, { pausedAt: new Date(), pausedBy: 'operator' });
+  if (patch.status && patch.status !== 'paused' && cur.status === 'paused') Object.assign(set, { pausedAt: null, pausedBy: null });
   const [row] = Object.keys(set).length ? await tx.update(campaigns).set(set).where(eq(campaigns.id, id)).returning() : [cur];
   await audit(tx, { brandId, actor: 'operator', action: 'plan.campaign.update', objectType: 'campaign', objectId: id, result: 'ok' });
   return row!;
+}
+
+/** Stops the campaign's tasks: it leaves week drafting and brief drafts are refused until it is resumed. Only an active campaign can be paused. */
+export async function pauseCampaign(tx: Tx, brandId: string, id: string): Promise<Campaign> {
+  const cur = await getCampaign(tx, brandId, id);
+  if (cur.status !== 'active') throw new ConflictError(`Only an active campaign can be paused; this one is ${cur.status}`);
+  return updateCampaign(tx, brandId, id, { status: 'paused' });
+}
+
+export async function resumeCampaign(tx: Tx, brandId: string, id: string): Promise<Campaign> {
+  const cur = await getCampaign(tx, brandId, id);
+  if (cur.status !== 'paused') throw new ConflictError(`Only a paused campaign can be resumed; this one is ${cur.status}`);
+  return updateCampaign(tx, brandId, id, { status: 'active' });
 }
 
 export async function listCampaigns(tx: Tx, brandId: string, status?: Campaign['status']): Promise<Campaign[]> {

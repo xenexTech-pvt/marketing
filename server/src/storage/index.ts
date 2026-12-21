@@ -1,5 +1,5 @@
 import {
-  CreateBucketCommand, DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client,
+  CreateBucketCommand, DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, HeadObjectCommand, PutObjectCommand, S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { config } from '../config.ts';
@@ -80,5 +80,15 @@ export async function ensureBucket(): Promise<void> {
   } catch (e) {
     const name = (e as Error).name;
     if (name !== 'BucketAlreadyOwnedByYou' && name !== 'BucketAlreadyExists') throw e;
+  }
+}
+
+/** A read of the bucket's existence: the harmless check behind "Test connection". Writes nothing. */
+export async function bucketReachable(): Promise<boolean> {
+  try {
+    await client.send(new HeadBucketCommand({ Bucket }));
+    return true;
+  } catch {
+    return false;
   }
 }

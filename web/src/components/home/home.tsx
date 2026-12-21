@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, BellRing, CircleAlert, CircleCheck, CircleHelp, OctagonAlert, PauseCircle } from 'lucide-react';
 import Link from 'next/link';
-import { MoneyText, PageHeader, StateBlock, useBrandId } from '@/components/app';
+import { MoneyText, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, ApiError, unwrap, type Schemas } from '@/lib/api/client';
 import { NAV } from '@/nav';
 
@@ -50,7 +50,16 @@ export function Home() {
   const q = useHome(brandId);
   return (
     <>
-      <PageHeader title="Today" description="What needs your attention across Prachaar, most urgent first." />
+      <PageHeader
+        title="Today"
+        description="What needs your attention across Prachaar, most urgent first."
+        actions={
+          <>
+            <Link href={`/app/b/${brandId}/plan/campaigns`} className="btn btn-secondary">New campaign</Link>
+            <Link href={`/app/b/${brandId}/approve`} className="btn btn-primary">Review approvals</Link>
+          </>
+        }
+      />
       {q.isPending ? <StateBlock state="loading" title="Loading today’s work" rows={4} /> : null}
       {q.isError ? (
         <StateBlock
@@ -77,6 +86,8 @@ function Loaded({ h }: { h: Home }) {
         </StateBlock>
       ) : null}
 
+      <Kpis h={h} />
+
       <section aria-labelledby="queue-h" className="grid gap-6">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h2 id="queue-h" className="text-xl font-semibold">The queue</h2>
@@ -86,10 +97,124 @@ function Loaded({ h }: { h: Home }) {
       </section>
 
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-        <Modules h={h} />
-        <Costs h={h} />
+        <div className="grid gap-8">
+          <Activity h={h} />
+          <Modules h={h} />
+        </div>
+        <div className="grid gap-8">
+          <Readiness h={h} />
+          <Unresolved h={h} />
+          <Costs h={h} />
+        </div>
       </div>
     </div>
+  );
+}
+
+function Tile({ title, value, note, tone, href }: { title: string; value: React.ReactNode; note: React.ReactNode; tone?: 'danger'; href: string }) {
+  return (
+    <li>
+      <Link href={href} className="panel grid h-full gap-1 p-4 hover:border-line-strong">
+        <span className="text-sm font-medium text-muted">{title}</span>
+        <span className="num text-2xl font-semibold">{value}</span>
+        <span className={`text-sm ${tone === 'danger' ? 'font-medium text-danger' : 'text-muted'}`}>{note}</span>
+      </Link>
+    </li>
+  );
+}
+
+/** Three numbers, each from the module that owns it. A leads tile is left out: the product has no leads source yet. */
+function Kpis({ h }: { h: Home }) {
+  const at = (p: string) => `/app/b/${h.brand.id}${p}`;
+  const { approvals, spend, unresolved } = h.kpis;
+  const unknown = <span className="text-muted">Unknown</span>;
+  return (
+    <section aria-label="Key numbers">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        <Tile title="Waiting for approval" href={at('/approve')}
+          value={approvals ? approvals.waiting : unknown}
+          note={!approvals ? 'Approve did not answer' : approvals.expiringSoon ? `${approvals.expiringSoon} approved ${approvals.expiringSoon === 1 ? 'draft expires' : 'drafts expire'} within 24 hours` : 'No approval ends within 24 hours'}
+          tone={approvals?.expiringSoon ? 'danger' : undefined} />
+        <Tile title="Month spend vs cap" href={at('/costs')}
+          value={spend ? <MoneyText value={spend.spent} /> : unknown}
+          note={spend ? <>of <MoneyText value={spend.cap} /> · {spend.percent}% · day {spend.day} of {spend.daysInMonth}</> : 'The cost could not be read'}
+          tone={spend && spend.percent >= 100 ? 'danger' : undefined} />
+        <Tile title="Unresolved outcomes" href={at('/publish/jobs')}
+          value={unresolved === null ? unknown : unresolved}
+          note={unresolved === null ? 'Publish did not answer' : unresolved ? 'A send returned no answer. Do not retry yet.' : 'Every send has an answer'}
+          tone={unresolved ? 'danger' : undefined} />
+      </ul>
+    </section>
+  );
+}
+
+const BAND: Record<NonNullable<Home['readiness']>['band'], string> = {
+  blocked: 'Blocked', draft_only: 'Drafts only', limited_pilot: 'Limited pilot', automation: 'Ready for automation',
+};
+
+function Readiness({ h }: { h: Home }) {
+  const r = h.readiness;
+  return (
+    <section aria-labelledby="ready-h" className="grid gap-3">
+      <h2 id="ready-h" className="text-xl font-semibold">Brand readiness</h2>
+      {r === null ? (
+        <StateBlock state="partial" size="inline" title="Brand did not answer" />
+      ) : (
+        <div className="panel grid gap-3 p-4">
+          <p className="flex items-end gap-3"><span className="num text-4xl leading-none font-semibold">{r.score}</span><span className="pb-0.5 text-sm font-semibold">{BAND[r.band]}</span></p>
+          {r.gates.length ? <ul className="grid gap-1 text-sm font-medium text-danger">{r.gates.map((g) => <li key={g}>{g}</li>)}</ul> : null}
+          {r.missingCount ? (
+            <p className="text-sm text-muted">Missing: {r.missing.join('; ')}{r.missingCount > r.missing.length ? `; and ${r.missingCount - r.missing.length} more` : ''}.</p>
+          ) : <p className="text-sm text-muted">Nothing is missing.</p>}
+          <Link href={r.href} className="btn btn-secondary justify-self-start">Open the brand book</Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Unresolved({ h }: { h: Home }) {
+  return (
+    <section aria-labelledby="unres-h" className="grid gap-3">
+      <h2 id="unres-h" className="text-xl font-semibold">Unresolved external actions</h2>
+      {h.unresolved.length === 0 ? (
+        <p className="panel p-4 text-sm text-muted">Nothing is waiting on an answer from a platform.</p>
+      ) : (
+        <ul className="grid gap-3">
+          {h.unresolved.map((u) => (
+            <li key={u.id} className="panel grid gap-2 border-danger p-4">
+              <StatusBadge status="unknown" label="Unknown" />
+              <p className="font-semibold break-words">{u.title}</p>
+              <p className="text-sm text-muted">The send was due {when(u.since, h.brand.timezone)} and the platform did not answer. The post may or may not be live.</p>
+              <Link href={u.href} className="btn btn-primary justify-self-start">Reconcile<span className="sr-only">: {u.title}</span></Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Activity({ h }: { h: Home }) {
+  return (
+    <section aria-labelledby="act-h" className="grid gap-3">
+      <h2 id="act-h" className="text-xl font-semibold">Recent activity</h2>
+      {h.activity.length === 0 ? (
+        <p className="panel p-4 text-sm text-muted">Nothing has happened on this brand yet.</p>
+      ) : (
+        <div className="panel grid gap-3 p-4">
+          <ul className="grid gap-2">
+            {h.activity.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                <span className="min-w-0 break-words"><span className="font-medium">{a.summary}</span> <span className="text-muted">by {a.actor}</span>{a.result === 'ok' ? null : <span className="font-semibold text-danger"> · {a.result === 'denied' ? 'refused' : 'failed'}</span>}</span>
+                <span className="num text-muted">{when(a.at, h.brand.timezone)}</span>
+              </li>
+            ))}
+          </ul>
+          <Link href={h.activity[0]!.href} className="text-sm font-semibold underline">Open the audit log</Link>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -142,7 +267,7 @@ function Row({ i, h }: { i: Item; h: Home }) {
         <span className={`${titleCls} break-words`}>{i.title}</span>
         <span className="rounded-full bg-[color-mix(in_oklab,var(--theme-ink)_7%,transparent)] px-2 py-0.5 text-xs font-medium text-muted">{MODULE_NAME[i.module]}</span>
       </p>
-      <p className={`break-words ${i.urgency === 'later' ? 'text-sm text-muted' : 'text-muted'}`}>{i.detail}</p>
+      <p className={`break-words ${i.urgency === 'later' ? 'text-sm text-muted' : 'text-muted'}`}><span className="font-semibold text-ink">Why now: </span>{i.detail}</p>
       {due}
     </div>
   );

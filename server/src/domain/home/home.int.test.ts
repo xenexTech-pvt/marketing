@@ -299,6 +299,59 @@ describe('each kind appears from seeded data and goes when it is dealt with', ()
   });
 });
 
+describe('the Today screen (S03)', () => {
+  it('unresolved external actions: an unknown outcome is listed with its job and counted in the KPI strip until the owner resolves it', async () => {
+    use();
+    const brand = await t.makeBrand();
+    const channel = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'facebook', accountName: '@brand' }));
+    const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+    const d = pub.add(brand);
+    const j = await withBrand(brand, (tx) => scheduleJob(tx, brand, { draftId: d.id, channelId: channel.id, scheduledAt: `${day}T10:00:00+05:45` }, [], pub.reads));
+    expect((await home(brand)).kpis.unresolved).toBe(0);
+    await t.adminQuery(`update publish_jobs set state = 'unknown', attempts = 1 where id = $1`, [j.id]);
+    const h = await home(brand);
+    expect(h.kpis.unresolved).toBe(1);
+    expect(h.unresolved).toMatchObject([{ id: j.id, href: `/app/b/${brand}/publish/jobs/${j.id}`, since: new Date(`${day}T10:00:00+05:45`).toISOString() }]);
+    await withBrand(brand, (tx) => resolveUnknown(tx, brand, j.id, { posted: false }));
+    const after = await home(brand);
+    expect(after.kpis.unresolved).toBe(0);
+    expect(after.unresolved).toEqual([]);
+  });
+
+  it('KPIs: approvals waiting and expiring in 24 hours, and spend against the shared cap with day of month; no leads figure', async () => {
+    use();
+    const { b } = await readyBrand();
+    studio.put(b, { day: today() }); // waiting
+    const ok = studio.put(b, { day: today() });
+    await withBrand(b, (tx) => approve(tx, b, { draftId: ok.id, payloadHash: hashOf(ok), ...DEST }, [], studio.reads));
+    await t.adminQuery(`update approvals set expires_at = now() + interval '3 hours' where object_id = $1`, [ok.id]);
+    await t.adminQuery(
+      `insert into cost_events (tenant_id, brand_id, run_type, run_id, provider, model, input_tokens, output_tokens, ok, rate_in_usd, rate_out_usd, usd_npr, cost_usd, cost_npr)
+       values ($1, $2, 'studio_copy', $3, 'mock', 'mock', 1, 1, true, '1', '1', '132', 1, 132)`, [t.tenantId, b, randomUUID()]);
+    const h = await home(b, new Date());
+    expect(h.kpis.approvals).toEqual({ waiting: 1, expiringSoon: 1 });
+    expect(h.kpis.spend).toMatchObject({ month: new Date().toISOString().slice(0, 7), spent: { npr: '132.00' }, day: new Date().getUTCDate() });
+    expect(Number(h.kpis.spend!.cap.npr)).toBeGreaterThan(0);
+    expect(h.kpis.spend!.percent).toBe(Math.round((132 * 100) / Number(h.kpis.spend!.cap.npr)));
+    expect(Object.keys(h.kpis)).toEqual(['approvals', 'spend', 'unresolved']);
+  });
+
+  it('readiness card: score, band, gates and what is missing, from Brand; and a recent activity feed from the audit log', async () => {
+    use();
+    const { b } = await readyBrand();
+    const h = await home(b);
+    expect(h.readiness).toMatchObject({ band: expect.any(String), href: `/app/b/${b}/brand` });
+    expect(h.readiness!.score).toBeGreaterThanOrEqual(0);
+    expect(h.readiness!.missingCount).toBeGreaterThan(0);
+    expect(h.readiness!.missing.length).toBeLessThanOrEqual(5);
+    expect(h.activity.length).toBeGreaterThan(0);
+    expect(h.activity.length).toBeLessThanOrEqual(8);
+    expect(h.activity[0]).toMatchObject({ actor: 'operator', summary: 'Fact create', result: 'ok', href: `/app/b/${b}/audit` });
+    // a new brand has a readiness of its own, not null
+    expect((await home(await t.makeBrand())).readiness).toMatchObject({ score: 0 });
+  });
+});
+
 describe('failures and tenancy', () => {
   it('leaves one failing module out, names it in partial, and still answers the rest', async () => {
     use();

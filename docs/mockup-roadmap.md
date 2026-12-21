@@ -10,7 +10,16 @@ The owner opted out of login for now. Not planned until they say so: S01 Sign-in
 
 ## Progress
 
-Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. Still to do in Phase 1: Meta live, Results, Learn, comment inbox, S07 Research workspace, S08 Strategy, the claim, alt-text and voice checks.
+Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. Results and Learn (per-post numbers, roll-ups, accepted learnings; Plan and Studio do not read them yet) are built on `wave2-results`. S07 Research workspace, S23/S24 AI setup, the Inbox (S15), S08 Strategy with the S09 campaign workspace and the Studio claim, alt-text and voice checks are merged too. Still to do in Phase 1: Meta live.
+
+## Next first (owner, 2026-12-21): your own post, before AI generation
+
+The owner wants to post media made outside Prachaar (designs and videos made locally) through the platform, so the path from upload to a live post on Facebook and Instagram is proven before AI content relies on it.
+
+- **Upload:** photos (PNG, JPEG, WebP) and videos (MP4 or MOV, H.264, within Meta's size and length limits) into the Asset library with their rights. Videos are a new asset kind, `video`, checked by their bytes as images are and probed with ffprobe for length, size and codec.
+- **Compose:** a new draft kind, `own`, made without a plan item and without a model: pick 1 to 10 photos or one video from the library, write the caption, hashtags and call to action per language, and pick channels. Media go out as uploaded, with no template drawn over them. Platform fit (Instagram needs media, carousel counts, aspect ratios and video length) is checked when the post is saved and again at scheduling, through the existing `fit.ts`.
+- **Same rules as every post:** the existing checks run (unverified numbers against approved facts, prohibited words, rights of every asset), the owner approves it on Approve (approval bound to the channel and time), and Publish sends it through `validApproval`, as "Post now" or at a scheduled time, by the Meta connector or the manual channel.
+- **Needs from the owner:** a Meta app (the rollout steps in `docs/status.md`, section on Meta) and the `META_*`, `PUBLIC_URL` and `SECRETS_KEY` settings. Until then, the manual channel proves everything except the Meta send.
 
 ## Phase 1: close the MVP loop
 
@@ -38,8 +47,8 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 
 | Screen | Gap |
 |---|---|
-| S03 Today | KPI strip, readiness score, unresolved external actions card, recent activity, per-item cost and owner |
-| S05 Knowledge | Fact table, Expiring soon and Conflicting filters, "used in" panel, re-verify, mark expired, voice rules and history tabs |
+| S03 Today | Built 2026-12-21: KPI strip, readiness, unresolved external actions, recent activity. Left: per-item cost and owner, campaign health, leads tile (no source) |
+| S05 Knowledge | Built 2026-12-21: fact table, filters, used in, re-verify, mark expired, change history. Left: voice rules tab inside this screen, stable fact numbers |
 | S09 Campaign | Assets, Timeline, Audience, Approvals and Results tabs, task graph, cost panel with cap enforcement, pause and resume |
 | S10 Studio | Master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate, brief panel |
 | S02, S04 | Readiness score with gates, onboarding wizard, product and price table, audience segments, standard error and empty states |

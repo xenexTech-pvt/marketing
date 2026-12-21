@@ -5,7 +5,7 @@ import { contrast } from '../knowledge/index.ts';
 import type { BrandKit } from '../../render/index.ts';
 
 export type Finding = {
-  check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags' | 'ai_picture';
+  check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags' | 'ai_picture' | 'unbacked_claim' | 'missing_alt';
   blocking: boolean; where: string; message: string;
 };
 
@@ -57,6 +57,76 @@ export const citedIds = (c: DraftContent) => [...new Set([...c.copies.flatMap((x
 const len = (s: string) => Array.from(s.normalize('NFC')).length;
 const captionOf = (c: DraftContent['copies'][number]) => c.sentences.map((s) => s.text).join(' ');
 
+/** Text units: [where, text, parts]. Numbers are read part by part, as each part is shown apart: joined, a headline "NPR 1" and a badge "500 left" would read as 1500. */
+export function unitsOf(c: DraftContent): [string, string, string[]][] {
+  const units: [string, string, string[]][] = [];
+  const unit = (where: string, parts: (string | undefined)[]) => {
+    const p = parts.filter((x): x is string => !!x);
+    units.push([where, p.join(' '), p]);
+  };
+  for (const x of c.copies) {
+    unit(`caption ${x.language}`, [captionOf(x)]);
+    unit(`cta ${x.language}`, [x.cta]);
+    unit(`hashtags ${x.language}`, x.hashtags);
+  }
+  c.slides.forEach((s, n) => unit(`slide ${n + 1}`, [s.headline, s.subline, s.badge]));
+  c.scenes.forEach((s, n) => unit(`scene ${n + 1}`, [s.onScreenText, s.voiceover]));
+  return units;
+}
+
+export type ClaimKind = 'number' | 'price' | 'superlative' | 'guarantee' | 'health' | 'finance' | 'credential';
+export type Claim = { where: string; kind: ClaimKind; /** The words that make it a claim, as written. */ text: string; /** The sentence they are in. */ sentence: string; backed: boolean; factId: string | null };
+
+// English terms; Nepali copy is not read for them (a shortcut: the brand's other checks, numbers and prohibited words, still apply).
+const CLAIM_TERMS: Record<Exclude<ClaimKind, 'number' | 'price'>, string[]> = {
+  superlative: ['best', 'no. 1', 'number one', '#1', 'leading', 'lowest', 'cheapest', 'fastest', 'finest', 'most trusted', 'top-rated', 'top rated', 'unbeatable', 'unmatched', 'world-class', 'world class'],
+  guarantee: ['guarantee', 'guaranteed', '100%', 'risk-free', 'risk free', 'money back', 'money-back', 'no risk', 'never fails'],
+  health: ['cure', 'cures', 'heal', 'heals', 'treats', 'detox', 'weight loss', 'lose weight', 'boosts immunity', 'immunity', 'clinically proven', 'doctor recommended', 'medically proven', 'anti-ageing', 'anti-aging'],
+  finance: ['returns', 'guaranteed returns', 'profit', 'passive income', 'interest rate', 'no collateral', 'zero collateral', 'instant loan', 'loan approved', 'double your money'],
+  credential: ['certified', 'organic', 'approved by', 'accredited', 'award-winning', 'award winning', 'licensed', 'iso'],
+};
+const CURRENCY = /\b(?:npr|nrs|rs|inr|usd)\b\.?|[₹$रु]/iu;
+
+const sentencesOf = (text: string) => text.split(/(?<=[.!?।])\s+/).map((x) => x.trim()).filter(Boolean);
+
+/**
+ * Every claim in the draft's free text (numbers, prices, superlatives, guarantees, health, finance and credential words),
+ * each marked backed or not. A word is backed when a cited fact that is approved today holds the same word; a number or
+ * price when a cited approved fact holds the number. Compared in the folded form, whole words only.
+ */
+export function claimsOf(c: DraftContent, facts: ApprovedFact[]): Claim[] {
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const cited = citedIds(c).flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
+  const nums = cited.map((f) => ({ id: f.id, set: new Set(numbersIn(flat(f.value))) }));
+  const out: Claim[] = [];
+  for (const [where, , parts] of unitsOf(c)) {
+    if (where.startsWith('hashtags')) continue;
+    const seen = new Set<string>();
+    for (const part of parts) for (const sentence of sentencesOf(part)) {
+      for (const [kind, terms] of Object.entries(CLAIM_TERMS) as [Exclude<ClaimKind, 'number' | 'price'>, string[]][])
+        for (const t of terms) {
+          if (!containsWord(sentence, t) || seen.has(`${kind}|${foldText(t)}`)) continue;
+          seen.add(`${kind}|${foldText(t)}`);
+          const hit = cited.find((f) => containsWord(flat(f.value), t));
+          out.push({ where, kind, text: t, sentence, backed: !!hit, factId: hit?.id ?? null });
+        }
+      for (const n of new Set(numbersIn(sentence))) {
+        if (seen.has(`n|${n}`)) continue;
+        seen.add(`n|${n}`);
+        const hit = nums.find((x) => x.set.has(n));
+        out.push({ where, kind: CURRENCY.test(sentence) ? 'price' : 'number', text: n, sentence, backed: !!hit, factId: hit?.id ?? null });
+      }
+    }
+  }
+  return out;
+}
+
+/** The text a screen reader gets for a card with no photograph: what the card says. */
+export const cardAlt = (s: { headline: string; subline?: string; badge?: string }) => [s.headline, s.subline, s.badge].filter(Boolean).join('. ');
+
+/** The caption limit of a channel in characters, or null when it has none. */
+export const captionLimit = (channel: string): number | null => CAPTION_LIMITS[channel] ?? null;
+
 export function checkDraft(i: {
   kind: DraftKind; channel: string; content: DraftContent; renders: RenderRecord[]; version: number; facts: ApprovedFact[];
   prohibited: string[]; assetsWithRights: Set<string>; kit: BrandKit; now?: Date;
@@ -77,26 +147,18 @@ export function checkDraft(i: {
     if (!f || (f.expiresAt && new Date(f.expiresAt) <= now)) add('expired_fact', true, `fact ${id}`, 'A fact this draft cites is not approved any more');
   }
 
-  // Text units: [where, text, parts]. Numbers in any of them must appear in a cited fact's value. Numbers are read part by
-  // part, as each part is shown apart: joined, a headline "NPR 1" and a badge "500 left" would read as 1500.
-  const units: [string, string, string[]][] = [];
-  const unit = (where: string, parts: (string | undefined)[]) => {
-    const p = parts.filter((x): x is string => !!x);
-    units.push([where, p.join(' '), p]);
-  };
-  for (const x of c.copies) {
-    unit(`caption ${x.language}`, [captionOf(x)]);
-    unit(`cta ${x.language}`, [x.cta]);
-    unit(`hashtags ${x.language}`, x.hashtags);
-  }
-  c.slides.forEach((s, n) => unit(`slide ${n + 1}`, [s.headline, s.subline, s.badge]));
-  c.scenes.forEach((s, n) => unit(`scene ${n + 1}`, [s.onScreenText, s.voiceover]));
+  const units = unitsOf(c);
   const texts = units.map(([where, text]) => [where, text] as const);
 
   const allowed = new Set(cited.flatMap((id) => numbersIn(flat(byId.get(id)?.value))));
   for (const [where, , parts] of units)
     for (const n of new Set(parts.flatMap(numbersIn)))
       if (!allowed.has(n)) add('unverified_number', true, where, `${n} is not in any approved fact this draft cites`);
+
+  // Words that claim something (superlatives, guarantees, health, finance, credentials) need a cited approved fact that says the same.
+  // Numbers and prices are judged just above, so they are not blocked twice.
+  for (const k of claimsOf(c, i.facts))
+    if (!k.backed && k.kind !== 'number' && k.kind !== 'price') add('unbacked_claim', true, k.where, `"${k.text}" is a ${k.kind} claim and no approved fact this draft cites says it. Remove it, or cite the fact that backs it`);
 
   // A hashtag runs words together ("PashminaGuaranteed"), so there the word is looked for anywhere in it.
   const runTogether = (s: string) => foldText(s).replace(/[\s_]+/g, '');
@@ -116,6 +178,7 @@ export function checkDraft(i: {
 
   c.slides.forEach((s, n) => {
     if (s.photoAssetId && !i.assetsWithRights.has(s.photoAssetId)) add('no_rights', true, `slide ${n + 1}`, 'The photo cannot be used: no licence is recorded, consent is missing, the licence has expired or it was archived');
+    if (s.photoAssetId && !s.alt?.trim()) add('missing_alt', true, `slide ${n + 1}`, `Slide ${n + 1} has a photograph and no alt text`);
     if (s.photoAssetId && i.generatedAssets?.has(s.photoAssetId)) add('ai_picture', false, `slide ${n + 1}`, `Slide ${n + 1} has an AI-generated picture`);
   });
   for (const id of new Set(i.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))))

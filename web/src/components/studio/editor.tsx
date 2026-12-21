@@ -1,12 +1,13 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CircleAlert, CircleCheck, Film, ImageIcon, Info, Plus, Save, Trash2 } from 'lucide-react';
+import { CircleAlert, CircleCheck, Film, ImageIcon, Info, Plus, Save, Sparkles, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState, type MutableRefObject } from 'react';
 import { Async, BackLink, MoneyText, MutationError, PageHeader, RunProgress, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
+import { ChecksPanel, CharCount, VersionsPanel, captionLength, useAltSuggest } from './checks';
 import { SlidePictures } from './pictures';
 import { Preview } from './preview';
 import { CHECK_LABEL, LANGUAGE_LABEL, NO_COST, cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useDraft, useTemplates, whyUnavailable, type Asset, type DraftView, type Ratio, type Template } from './lib';
@@ -120,8 +121,10 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
         </div>
         <div className="grid min-w-0 gap-6">
           <Findings v={v} blockingCount={blocking.length} />
+          <ChecksPanel key={`checks-${v.version.version}`} brandId={brandId} v={v} />
           <EditForm key={v.version.version} brandId={brandId} v={v} onDirty={setDirty} save={save} />
           <LeftOut v={v} />
+          <VersionsPanel v={v} />
         </div>
       </div>
     </>
@@ -292,6 +295,12 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
                 onChange={(t) => set('slides', upd(f.slides, i, { picture: t }))}
               />
               <PhotoPick brandId={brandId} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} value={s.photoAssetId} onChange={(photoAssetId) => set('slides', upd(f.slides, i, { photoAssetId }))} />
+              {s.photoAssetId ? (
+                <AltField
+                  brandId={brandId} draftId={v.draft.id} slide={s.from} dirty={dirty} lang={v.languages[0]} value={s.alt ?? ''}
+                  label={f.slides.length > 1 ? `Alt text, slide ${i + 1}` : 'Alt text'} onChange={(alt) => set('slides', upd(f.slides, i, { alt }))}
+                />
+              ) : null}
               <SlidePictures
                 brandId={brandId} draftId={v.draft.id} slide={s.from} label={f.slides.length > 1 ? `slide ${i + 1}` : 'the image'} template={f.template}
                 brief={s.picture ?? ''} dirty={dirty} value={s.photoAssetId} pictures={templates.data?.pictures}
@@ -370,6 +379,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
             <button type="button" className="btn btn-secondary justify-self-start" disabled={c.sentences.length >= SENTENCES.max} onClick={() => setCopy({ sentences: [...c.sentences, { text: '', claim: false, factIds: [] }] })}>
               <Plus className="size-4" aria-hidden />Add a sentence in {lang}
             </button>
+            <CharCount n={captionLength(c.sentences)} limit={v.captionLimit} channel={v.channel} />
             <div className="field">
               <label className="label" htmlFor={`cta-${ci}`}>Call to action in {lang}</label>
               <input id={`cta-${ci}`} className="input" lang={c.language} value={c.cta} onChange={(e) => setCopy({ cta: e.target.value })} />
@@ -457,6 +467,28 @@ function PhotoPick({ brandId, label, value, onChange }: { brandId: string; label
           </ul>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** The alt text of a slide's photograph, which blocks Ready while empty. The suggestion reads the saved slide, so it needs a saved photo. */
+function AltField({ brandId, draftId, slide, dirty, label: text, value, lang, onChange }: { brandId: string; draftId: string; slide: number | undefined; dirty: boolean; label: string; value: string; lang?: string; onChange: (t: string) => void }) {
+  const suggest = useAltSuggest(brandId, draftId);
+  const saved = slide !== undefined && !dirty;
+  return (
+    <div className="grid gap-1.5">
+      <Area
+        label={text} value={value} lang={lang} maxLength={500}
+        hint="What a screen reader says for the photograph. Required before Ready; a card with no photograph is read out as its own text."
+        onChange={onChange}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-secondary" disabled={!saved || suggest.isPending} onClick={() => suggest.mutate(slide!, { onSuccess: (r) => onChange(r.alt) })}>
+          <Sparkles className="size-4" aria-hidden />{suggest.isPending ? 'Suggesting…' : 'Suggest alt text'}<span className="sr-only"> for {text.toLowerCase()}</span>
+        </button>
+        <span className="text-xs text-muted">{saved ? 'Written from the slide text, the photo’s name and tags and the picture brief; read it, then Save.' : 'Save the photo first: the suggestion reads the saved slide.'}</span>
+      </div>
+      <MutationError error={suggest.error} />
     </div>
   );
 }

@@ -6,3 +6,6 @@ export { validApproval } from './decisions.ts';
 export type { Approval } from './state.ts';
 export type { Destination } from './hash.ts';
 export { queue } from './queue.ts';
+// The gate for an inbox reply.
+export { approveReply, validReplyApproval, replyHash, type ReplyTarget } from './reply.ts';
+export { factUsage } from './usage.ts';

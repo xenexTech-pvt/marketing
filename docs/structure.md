@@ -41,13 +41,18 @@ server/
 | Sources (base) | `sources` | `sources` (`core.ts`) | `/brands/{brandId}/sources` | none |
 | Costs (base) | `costs` | `cost_events` (`core.ts`) | `/brands/{brandId}/costs` | none |
 | Audit (base) | `audit` | `audit_events` (`core.ts`) | `/brands/{brandId}/audit` (filters: actor, action, result, from, to, limit), `/brands/{brandId}/audit/verify` | none |
+| Workflows | `runs` | none: reads each module's run table and `publish_jobs` | `/brands/{brandId}/runs`, `/runs/{id}`, `/runs/{id}/cancel`, `/runs/{id}/retry` | none |
+| AI roles | `roles` | `ai_role_settings` (`roles.ts`) | `/brands/{brandId}/roles` (GET, PUT `{role, enabled}`) | none |
 | Brand | `knowledge` | `subjects`, `facts`, `assets`, `palette_colours`, `import_runs` (`knowledge.ts`) | `/brands/{brandId}/knowledge` | `brand-import.ts` |
 | Research | `research` | `watch_targets`, `watch_schedules`, `watch_runs`, `competitor_profiles`, `observations`, `opportunities`, `battlecards`, `discovery_runs`, `discovery_candidates` (`research.ts`) | `/brands/{brandId}/research` | `research-watch.ts` (hourly schedule), `research-discovery.ts` |
-| Plan | `plan` | `plan_settings`, `campaigns`, `campaign_briefs`, `week_plans`, `plan_items`, `plan_runs` (`plan.ts`) | `/brands/{brandId}/plan` | `plan-draft.ts` |
+| Plan | `plan` | `plan_settings`, `campaigns`, `campaign_briefs`, `week_plans`, `plan_items`, `plan_runs`, `strategies` (`plan.ts`) | `/brands/{brandId}/plan` | `plan-draft.ts` |
 | Studio | `studio` | `studio_drafts`, `studio_versions`, `studio_runs` (`studio.ts`) | `/brands/{brandId}/studio` | `studio-run.ts` |
 | Approve | `approve` | `approvals`, `approval_views`, `approve_settings` (`approve.ts`) | `/brands/{brandId}/approve` | none |
 | Publish | `publish` | `channels`, `publish_jobs`, `publish_settings` (`publish.ts`) | `/brands/{brandId}/publish` | `publish-run.ts` (every-minute schedule) |
+| Results | `results` | `result_metrics`, `result_syncs`, `learnings` (`results.ts`) | `/brands/{brandId}/results` | `results-ingest.ts` (daily schedule) |
+| Inbox | `inbox` | `inbox_items`, `inbox_replies` (`inbox.ts`) | `/brands/{brandId}/inbox` | `inbox-sync.ts` (ten-minute schedule, reads only) |
 | Home | `home` | none | `/brands/{brandId}/home` | none |
+| Settings | `settings` | `model_choices`, `integration_checks` (`settings.ts`) | `/brands/{brandId}/settings` (`/models`, `/integrations`, `/integrations/test`) | none |
 
 What each module's folder holds beyond `routes.ts` and `index.ts`:
 
@@ -57,10 +62,13 @@ What each module's folder holds beyond `routes.ts` and `index.ts`:
 | `sources` | guarded fetcher (`fetch.ts`), page picker, uploads, text extraction, `verify-quote.ts` |
 | `knowledge` | `catalogue.ts` (sections and fields), `facts/`, `import/`, `palette/`, `assets.ts` (library, proof, archive, `usableAssets`), `rights.ts` (`rightsOf`, the one reading of an asset's rights), `readiness.ts`, `book.ts` |
 | `research` | `targets.ts`, `watch/` (fetch, diff, profile), `diff.ts`, `observations.ts`, `opportunities.ts`, `opportunity-evidence.ts` (the evidence list an opportunity cites), `battlecard.ts`, `discovery/`: `keywords.ts`, `run.ts` (estimate, create, confirm), `steps.ts` (search, group, profile, own row), `match.ts` (which businesses are the same one), `cells.ts` (quoted and inferred cells), `candidates.ts` (watch, hide, restore), `prompts.ts`, and its own `routes.ts` (`discoveryRoutes`, registered beside `routes` in `modules.ts`) |
-| `plan` | `settings.ts`, `campaigns.ts`, `brief.ts`, `balance.ts` (the balance check), `weeks.ts`, `draft.ts`, `overview.ts` |
+| `plan` | `settings.ts`, `campaigns.ts`, `brief.ts`, `balance.ts` (the balance check), `weeks.ts`, `draft.ts`, `overview.ts`, `strategy.ts` (S08), `workspace.ts` (S09 read model and the campaign cap) |
 | `studio` | `compose.ts` (copy), `checks.ts`, `generate.ts`, `rendering.ts`, `runs.ts`, `drafts.ts`, `overview.ts` |
-| `approve` | `hash.ts` (payload hash, with the destination), `risk.ts`, `state.ts`, `decisions.ts` (the gate, request changes), `queue.ts`, `compare.ts`, `settings.ts`, `studio.ts` (the one read of Studio) |
+| `approve` | `reply.ts` (the gate for an inbox reply: `approveReply`, `validReplyApproval`, object type `inbox_reply`), `hash.ts` (payload hash, with the destination), `risk.ts`, `state.ts`, `decisions.ts` (the gate, request changes), `queue.ts`, `compare.ts`, `settings.ts`, `studio.ts` (the one read of Studio) |
 | `publish` | `capabilities.ts`, `fit.ts`, `schedule.ts`, `state.ts` (the job state machine), `send.ts`, `manual.ts`, `channels.ts`, `connectors/` (`types.ts`, `manual.ts`, `mock.ts`), `reads.ts` (the one read of Approve and Studio), `summary.ts` |
+| `settings` | `models.ts` (the model list with price and key presence, the per-task choice), `integrations.ts` (the connection list and the checks `checkers` runs; tests swap them) |
+| `results` | `metrics.ts` (`MetricsSource`, the fake), `meta-source.ts`, `ingest.ts` (the fetch), `manual.ts`, `overview.ts` (roll-ups), `learn.ts` (Learn, `acceptedLearnings`); reads Publish only through its `index.ts` |
+| `inbox` | `source.ts` (the `CommentSource` interface, `FakeSource`, `sourceFor`), `meta.ts` (Graph API), `triage.ts` (human-only rules, answer times, number check), `classify.ts`, `draft.ts` (reply from approved facts, flags), `items.ts` (pull, queue, assign, status, hide, escalate), `reply.ts` (edit, approve, send, unknown outcome), `detail.ts` |
 | `home` | `collect.ts` (one reader per module), `rank.ts`; `readers` is where tests swap Studio and Publish |
 
 Rules of the layout:
@@ -79,14 +87,14 @@ web/
 ├─ public/                    theme.css (colours), landing.css, brand/, assets/
 ├─ scripts/mascot-assets.py
 └─ src/
-   ├─ nav.ts                  product navigation: Home, Brand, Research, Plan, Studio, Assets, Approve, Publish, Cost, Audit
+   ├─ nav.ts                  product navigation: Home, Brand, Research, Plan, Studio, Assets, Approve, Publish, Inbox, Results, Cost, Audit, AI setup (the `settings` folder)
    ├─ theme.ts                the theme the landing page wears
    ├─ lib/
    │  ├─ api/                 schema.d.ts (generated by `pnpm api:types`), client.ts, query.tsx
    │  └─ time.ts  money.ts  labels.ts  utils.ts  url.ts (httpUrl: the only way text becomes a link)
    ├─ components/
    │  ├─ app/                 shell and shared product components (section 4)
-   │  ├─ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ costs/ audit/    one folder per module (assets/ is the library screen of the Brand module)
+   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
    │  └─ brand.tsx, Aurora.tsx, …   landing-page components
    └─ app/
       ├─ (marketing)/         the landing page
@@ -102,7 +110,9 @@ web/
                ├─ plan/        calendar/, campaigns/, settings/
                ├─ studio/      drafts/[draftId]/
                ├─ approve/     [draftId]/, settings/
-               └─ publish/     calendar/, channels/, jobs/, settings/
+               ├─ publish/     calendar/, channels/, jobs/, settings/
+               └─ settings/    (Models), integrations/
+               └─ inbox/       the queue and conversation (one page)
 ```
 
 ## 3. Shared server contracts
@@ -147,6 +157,8 @@ brandCosts(tx, brandId)                            // month total, cap, remainin
 // ai (index.ts)
 extract<T>({ brandId, runType, runId, system, parts: AiPart[], schema: z.ZodType<T>, maxOutputTokens? }):
   Promise<{ object: T; cost: Money }>
+// The model for a call is the brand's choice in Settings (ai/choice.ts: taskOf(runType) is research, copy or images), else AI_MODEL / IMAGE_MODEL.
+// A mock AI_MODEL or IMAGE_MODEL is never replaced. generateImages and imagesFor(brandId) read the picture choice; imagesReady(model?) does not.
 AiError { retryable }   estimateTokens(parts)   mockAi.queue(...)  mockAi.calls  mockAi.refusal  mockAi.reset()   // mock: tests only
 // Reserves its estimated cost under a tenant advisory lock (BudgetError when over the cap), calls the model with no
 // tools, validates the answer against the schema with one repair attempt, and settles the cost row with real usage.
