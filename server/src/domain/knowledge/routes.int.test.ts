@@ -6,7 +6,7 @@ import { withBrand } from '../../db/tenant.ts';
 import { ensureBucket } from '../../storage/index.ts';
 import { eq } from 'drizzle-orm';
 import { facts } from '../../db/schema/index.ts';
-import { approvedFacts, enterFact, listFacts, proposeFacts, resolveConflict } from './facts/index.ts';
+import { approvedFacts, enterFact, listFacts, proposeFacts, resolveConflict, type ProposedFact } from './facts/index.ts';
 
 let t: TestDb;
 const app = createApp();
@@ -176,9 +176,9 @@ describe('fact rules kept from the module tests', () => {
     const brand = await t.makeBrand();
     const a = await pageSource(brand, 'Green tea 250 g costs NPR 4500 at our shop.');
     const b = await pageSource(brand, 'Price list: Green tea 250 g, NPR 5000 per tin.');
-    const price = (sourceId: string, value: number, quote: string) => ({
+    const price = (sourceId: string, value: number, quote: string): ProposedFact => ({
       section: 'products', subjectName: 'Green tea 250 g', field: 'price', value, unit: 'NPR', language: 'en',
-      origin: 'stated' as const, sourceId, quote, confidence: 0.9,
+      origin: 'stated', sourceId, quote, confidence: 0.9,
     });
     const counts = await withBrand(brand, (tx) =>
       proposeFacts(tx, brand, randomUUID(), [price(a, 4500, 'Green tea 250 g costs NPR 4500'), price(b, 5000, 'Green tea 250 g, NPR 5000 per tin')], [a, b]),
