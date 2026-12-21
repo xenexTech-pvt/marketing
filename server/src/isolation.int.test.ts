@@ -122,6 +122,11 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/meta/connect': {},
   'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
   'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
+  'POST /api/brands/:brandId/results/outcomes': { kind: 'leads', value: 3, day: '2026-12-20', campaignId: '$campaign', note: 'Shop till' },
+  'POST /api/brands/:brandId/results/experiments': { hypothesis: 'Video beats a carousel', metric: 'ctr', variantA: '$draft', variantB: '$draft2' },
+  'POST /api/brands/:brandId/results/experiments/:id/conclude': { conclusion: 'Done' },
+  'PUT /api/brands/:brandId/research/competitors/:competitorId/tags': { tags: ['regional'] },
+  'POST /api/brands/:brandId/research/opportunities/:id/dismiss': { reason: 'Not now' },
   'PUT /api/brands/:brandId/roles': { role: 'copywriter', enabled: true },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
@@ -136,7 +141,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
 
@@ -231,6 +236,16 @@ async function seed(brand: string): Promise<Ids> {
     `insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`,
     [t.tenantId, brand, ids.draft, JSON.stringify(CONTENT)],
   );
+  ids.draft2 = await one(`insert into studio_drafts (tenant_id, brand_id, kind) values ($1, $2, 'static') returning id`);
+  await t.adminQuery(
+    `insert into studio_versions (tenant_id, brand_id, draft_id, version, origin, content) values ($1, $2, $3, 1, 'owner', $4)`,
+    [t.tenantId, brand, ids.draft2, JSON.stringify(CONTENT)],
+  );
+  ids.experiment = await one(
+    `insert into experiments (tenant_id, brand_id, number, hypothesis, metric, variant_a, variant_b, status) values ($1, $2, 1, 'H', 'ctr', $3, $4, 'running') returning id`,
+    [ids.draft, ids.draft2],
+  );
+  ids.outcome = await one(`insert into result_outcomes (tenant_id, brand_id, kind, value, day, note, entered_by) values ($1, $2, 'leads', 2, '2026-12-19', 'N', 'tester') returning id`);
   ids.studioRun = await one(`insert into studio_runs (tenant_id, brand_id, kind, targets, state) values ($1, $2, 'render', $3, 'completed') returning id`, [JSON.stringify([ids.draft])]);
   ids.picture = await one(
     `insert into studio_pictures (tenant_id, brand_id, draft_id, slide, run_id, brief, prompt, provider, model, object_key, sha256, width, height, mime)

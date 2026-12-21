@@ -2624,6 +2624,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/research/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompetitorTagMap"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/research/competitors/{competitorId}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    competitorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompetitorTags"];
+                };
+            };
+            responses: {
+                /** @description The tags as stored */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CompetitorTags"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/research/changed-today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChangedToday"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/research/targets": {
         parameters: {
             query?: never;
@@ -3478,7 +3630,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OpportunityDismiss"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -3487,6 +3643,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Opportunity"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 /** @description Error: `{ error: { code, message } }` */
@@ -10338,6 +10503,517 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/brands/{brandId}/results/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The last N days (default 30). */
+                    days?: number;
+                };
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultFunnel"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/outcomes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResultOutcomeCreate"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultOutcome"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/outcomes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/experiments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Experiment"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExperimentCreate"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Experiment"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/experiments/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Drafts, newest first */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExperimentVariantChoice"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/experiments/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Experiment"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/experiments/{id}/conclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExperimentConclude"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Experiment"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/competitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The last N days (default 30). */
+                    days?: number;
+                };
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultCompetitors"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/results/cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The last N days (default 30). */
+                    days?: number;
+                };
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResultCost"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/home": {
         parameters: {
             query?: never;
@@ -12095,6 +12771,36 @@ export interface components {
             competitors: components["schemas"]["Competitor"][];
             readiness: components["schemas"]["Readiness"];
         };
+        /** @description Competitor id → its tags. A competitor with none is absent. */
+        CompetitorTagMap: {
+            [key: string]: string[];
+        };
+        CompetitorTags: {
+            tags: string[];
+        };
+        /** @description Competitors with an observation in the last 24 hours, newest first. */
+        ChangedToday: {
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            since: string;
+            competitors: components["schemas"]["ChangedCompetitor"][];
+        };
+        ChangedCompetitor: {
+            competitorId: string;
+            name: string | null;
+            count: number;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            latestAt: string;
+            latestSummary: string;
+            latestType: components["schemas"]["ObservationType"];
+        };
+        /** @enum {string} */
+        ObservationType: "price_change" | "new_offer" | "offer_ended" | "new_product" | "product_removed" | "messaging_change" | "other";
         WatchTarget: {
             id: string;
             competitorId: string;
@@ -12215,8 +12921,6 @@ export interface components {
             observedAt: string;
             confidence: components["schemas"]["ResearchConfidence"];
         };
-        /** @enum {string} */
-        ObservationType: "price_change" | "new_offer" | "offer_ended" | "new_product" | "product_removed" | "messaging_change" | "other";
         ResearchEvidence: {
             quote: string;
             /** @description A base source row: GET /brands/{brandId}/sources/{id} */
@@ -12261,6 +12965,8 @@ export interface components {
             effort: components["schemas"]["ResearchLevel"];
             /** @enum {string} */
             status: "new" | "accepted" | "dismissed";
+            /** @description Why it was dismissed; null when it was not (or was dismissed before reasons were kept). */
+            dismissReason: string | null;
             /**
              * @description ISO 8601 timestamp
              * @example 2026-11-27T06:00:00.000Z
@@ -12287,6 +12993,9 @@ export interface components {
         };
         /** @enum {string} */
         ResearchLevel: "low" | "medium" | "high";
+        OpportunityDismiss: {
+            reason: string;
+        };
         OpportunityScanResult: {
             created: components["schemas"]["Opportunity"][];
             /** @description Proposals the server did not keep. */
@@ -14505,6 +15214,200 @@ export interface components {
         LearningDecision: {
             /** @enum {string} */
             status: "accepted" | "rejected";
+        };
+        /** @description Reach and clicks come from post numbers; leads, customers, orders and revenue only from what a person entered. Nothing is estimated. */
+        ResultFunnel: {
+            days: number;
+            steps: components["schemas"]["ResultFunnelStep"][];
+            entries: components["schemas"]["ResultOutcome"][];
+        };
+        ResultFunnelStep: {
+            /** @enum {string} */
+            key: "reached" | "clicks" | "leads" | "customers" | "orders" | "revenue_npr";
+            label: string;
+            /** @description null: nothing reported or entered. */
+            value: number | null;
+            /**
+             * @description results: summed from post numbers; entered: typed in with a source note.
+             * @enum {string}
+             */
+            source: "results" | "entered";
+        };
+        ResultOutcome: {
+            id: string;
+            kind: components["schemas"]["ResultOutcomeKind"];
+            value: number;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            day: string;
+            campaignId: string | null;
+            campaignName: string | null;
+            /** @description Where the figure came from, typed by the person. */
+            note: string;
+            enteredBy: string;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-12-21T06:00:00.000Z
+             */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        ResultOutcomeKind: "leads" | "customers" | "orders" | "revenue_npr";
+        ResultOutcomeCreate: {
+            kind: components["schemas"]["ResultOutcomeKind"];
+            value: number;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            day: string;
+            campaignId?: string;
+            /** @description Where the figure came from, for example "Shop till, week of 14 Dec". */
+            note: string;
+        };
+        Experiment: {
+            id: string;
+            number: number;
+            /** @example EXP-012 */
+            code: string;
+            hypothesis: string;
+            metric: components["schemas"]["ExperimentMetric"];
+            /** @enum {string} */
+            status: "draft" | "running" | "concluded";
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            startsOn: string | null;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            endsOn: string | null;
+            conclusion: string | null;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-12-21T06:00:00.000Z
+             */
+            createdAt: string;
+            a: components["schemas"]["ExperimentVariant"];
+            b: components["schemas"]["ExperimentVariant"];
+            result: components["schemas"]["ExperimentResult"];
+        };
+        /** @enum {string} */
+        ExperimentMetric: "engagement_rate" | "ctr" | "reach" | "impressions" | "engagement" | "clicks" | "saves" | "shares" | "comments";
+        ExperimentVariant: {
+            draftId: string;
+            label: string | null;
+            posts: number;
+            withNumbers: number;
+            /** @description The metric over its posts: a rate (0 to 1) or the sum of reported counts. null when no post reported it. */
+            value: number | null;
+            numerator: number | null;
+            denominator: number | null;
+        };
+        ExperimentResult: {
+            /** @enum {string} */
+            state: "no_data" | "not_enough_data" | "no_clear_difference" | "likely_difference" | "not_tested";
+            /** @enum {string|null} */
+            leader: "A" | "B" | null;
+            pValue: number | null;
+            note: string;
+        };
+        /** @description A draft that can be a variant. */
+        ExperimentVariantChoice: {
+            draftId: string;
+            label: string;
+            channel: string;
+            day: string;
+            /** @enum {string} */
+            status: "draft" | "ready";
+        };
+        ExperimentCreate: {
+            hypothesis: string;
+            metric: components["schemas"]["ExperimentMetric"];
+            /** @description A draft */
+            variantA: string;
+            /** @description Another draft */
+            variantB: string;
+        };
+        ExperimentConclude: {
+            conclusion?: string;
+        };
+        ResultCompetitors: {
+            days: number;
+            total: number;
+            ownPosts: number;
+            rows: components["schemas"]["ResultCompetitorShare"][];
+            note: string;
+        };
+        ResultCompetitorShare: {
+            competitorId: string;
+            name: string;
+            observations: number;
+            /** @description Its observations ÷ all observations in the period (0 to 1). */
+            share: number;
+            types: {
+                [key: string]: number;
+            };
+        };
+        ResultCost: {
+            days: number;
+            /**
+             * @description NPR with 2 decimals
+             * @example 12.50
+             */
+            spendNpr: string;
+            calls: number;
+            /**
+             * @description The part of the spend that belongs to a post published in the period.
+             * @example 12.50
+             */
+            attributedNpr: string;
+            /**
+             * @description NPR with 2 decimals
+             * @example 12.50
+             */
+            perPostNpr: string | null;
+            /**
+             * @description NPR with 2 decimals
+             * @example 12.50
+             */
+            perClickNpr: string | null;
+            /**
+             * @description NPR with 2 decimals
+             * @example 12.50
+             */
+            perThousandReachNpr: string | null;
+            /**
+             * @description NPR with 2 decimals
+             * @example 12.50
+             */
+            perLeadNpr: string | null;
+            leads: number | null;
+            posts: components["schemas"]["ResultCostPost"][];
+            note: string;
+        };
+        ResultCostPost: {
+            jobId: string;
+            title: string | null;
+            platform: string;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-12-21T06:00:00.000Z
+             */
+            publishedAt: string;
+            /**
+             * @description null: no cost was recorded for this post.
+             * @example 12.50
+             */
+            spendNpr: string | null;
+            /** @description null when the source did not report it. Never zero for "unknown". */
+            reach: number | null;
+            /** @description null when the source did not report it. Never zero for "unknown". */
+            clicks: number | null;
         };
         Home: {
             brand: {

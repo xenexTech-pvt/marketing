@@ -2683,6 +2683,102 @@
           "readiness"
         ]
       },
+      "CompetitorTagMap": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": "Competitor id → its tags. A competitor with none is absent."
+      },
+      "CompetitorTags": {
+        "type": "object",
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "maxItems": 20
+          }
+        },
+        "required": [
+          "tags"
+        ]
+      },
+      "ChangedToday": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "string",
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "competitors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangedCompetitor"
+            }
+          }
+        },
+        "required": [
+          "since",
+          "competitors"
+        ],
+        "description": "Competitors with an observation in the last 24 hours, newest first."
+      },
+      "ChangedCompetitor": {
+        "type": "object",
+        "properties": {
+          "competitorId": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "count": {
+            "type": "integer"
+          },
+          "latestAt": {
+            "type": "string",
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "latestSummary": {
+            "type": "string"
+          },
+          "latestType": {
+            "$ref": "#/components/schemas/ObservationType"
+          }
+        },
+        "required": [
+          "competitorId",
+          "name",
+          "count",
+          "latestAt",
+          "latestSummary",
+          "latestType"
+        ]
+      },
+      "ObservationType": {
+        "type": "string",
+        "enum": [
+          "price_change",
+          "new_offer",
+          "offer_ended",
+          "new_product",
+          "product_removed",
+          "messaging_change",
+          "other"
+        ]
+      },
       "WatchTarget": {
         "type": "object",
         "properties": {
@@ -3082,18 +3178,6 @@
           "confidence"
         ]
       },
-      "ObservationType": {
-        "type": "string",
-        "enum": [
-          "price_change",
-          "new_offer",
-          "offer_ended",
-          "new_product",
-          "product_removed",
-          "messaging_change",
-          "other"
-        ]
-      },
       "ResearchEvidence": {
         "type": "object",
         "properties": {
@@ -3255,6 +3339,13 @@
               "dismissed"
             ]
           },
+          "dismissReason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it was dismissed; null when it was not (or was dismissed before reasons were kept)."
+          },
           "decidedAt": {
             "type": [
               "string",
@@ -3283,6 +3374,7 @@
           "impact",
           "effort",
           "status",
+          "dismissReason",
           "decidedAt",
           "createdAt"
         ]
@@ -3332,6 +3424,19 @@
           "low",
           "medium",
           "high"
+        ]
+      },
+      "OpportunityDismiss": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "OpportunityScanResult": {
@@ -11552,6 +11657,630 @@
           "status"
         ]
       },
+      "ResultFunnel": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultFunnelStep"
+            }
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultOutcome"
+            }
+          }
+        },
+        "required": [
+          "days",
+          "steps",
+          "entries"
+        ],
+        "description": "Reach and clicks come from post numbers; leads, customers, orders and revenue only from what a person entered. Nothing is estimated."
+      },
+      "ResultFunnelStep": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "reached",
+              "clicks",
+              "leads",
+              "customers",
+              "orders",
+              "revenue_npr"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null: nothing reported or entered."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "results",
+              "entered"
+            ],
+            "description": "results: summed from post numbers; entered: typed in with a source note."
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "source"
+        ]
+      },
+      "ResultOutcome": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ResultOutcomeKind"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "campaignId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "campaignName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "Where the figure came from, typed by the person."
+          },
+          "enteredBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "day",
+          "campaignId",
+          "campaignName",
+          "note",
+          "enteredBy",
+          "createdAt"
+        ]
+      },
+      "ResultOutcomeKind": {
+        "type": "string",
+        "enum": [
+          "leads",
+          "customers",
+          "orders",
+          "revenue_npr"
+        ]
+      },
+      "ResultOutcomeCreate": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ResultOutcomeKind"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "campaignId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Where the figure came from, for example \"Shop till, week of 14 Dec\"."
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "day",
+          "note"
+        ]
+      },
+      "Experiment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "example": "EXP-012"
+          },
+          "hypothesis": {
+            "type": "string"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/ExperimentMetric"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "running",
+              "concluded"
+            ]
+          },
+          "startsOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "endsOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "conclusion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "a": {
+            "$ref": "#/components/schemas/ExperimentVariant"
+          },
+          "b": {
+            "$ref": "#/components/schemas/ExperimentVariant"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ExperimentResult"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "code",
+          "hypothesis",
+          "metric",
+          "status",
+          "startsOn",
+          "endsOn",
+          "conclusion",
+          "createdAt",
+          "a",
+          "b",
+          "result"
+        ]
+      },
+      "ExperimentMetric": {
+        "type": "string",
+        "enum": [
+          "engagement_rate",
+          "ctr",
+          "reach",
+          "impressions",
+          "engagement",
+          "clicks",
+          "saves",
+          "shares",
+          "comments"
+        ]
+      },
+      "ExperimentVariant": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "posts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "withNumbers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The metric over its posts: a rate (0 to 1) or the sum of reported counts. null when no post reported it."
+          },
+          "numerator": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "denominator": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "draftId",
+          "label",
+          "posts",
+          "withNumbers",
+          "value",
+          "numerator",
+          "denominator"
+        ]
+      },
+      "ExperimentResult": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_data",
+              "not_enough_data",
+              "no_clear_difference",
+              "likely_difference",
+              "not_tested"
+            ]
+          },
+          "leader": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "A",
+              "B",
+              null
+            ]
+          },
+          "pValue": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "leader",
+          "pValue",
+          "note"
+        ]
+      },
+      "ExperimentVariantChoice": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "ready"
+            ]
+          }
+        },
+        "required": [
+          "draftId",
+          "label",
+          "channel",
+          "day",
+          "status"
+        ],
+        "description": "A draft that can be a variant."
+      },
+      "ExperimentCreate": {
+        "type": "object",
+        "properties": {
+          "hypothesis": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "metric": {
+            "$ref": "#/components/schemas/ExperimentMetric"
+          },
+          "variantA": {
+            "type": "string",
+            "description": "A draft"
+          },
+          "variantB": {
+            "type": "string",
+            "description": "Another draft"
+          }
+        },
+        "required": [
+          "hypothesis",
+          "metric",
+          "variantA",
+          "variantB"
+        ]
+      },
+      "ExperimentConclude": {
+        "type": "object",
+        "properties": {
+          "conclusion": {
+            "type": "string",
+            "maxLength": 600
+          }
+        }
+      },
+      "ResultCompetitors": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ownPosts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultCompetitorShare"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "total",
+          "ownPosts",
+          "rows",
+          "note"
+        ]
+      },
+      "ResultCompetitorShare": {
+        "type": "object",
+        "properties": {
+          "competitorId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "observations": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "share": {
+            "type": "number",
+            "description": "Its observations ÷ all observations in the period (0 to 1)."
+          },
+          "types": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "required": [
+          "competitorId",
+          "name",
+          "observations",
+          "share",
+          "types"
+        ]
+      },
+      "ResultCost": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "spendNpr": {
+            "type": "string",
+            "example": "12.50",
+            "description": "NPR with 2 decimals"
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "attributedNpr": {
+            "type": "string",
+            "example": "12.50",
+            "description": "The part of the spend that belongs to a post published in the period."
+          },
+          "perPostNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "12.50",
+            "description": "NPR with 2 decimals"
+          },
+          "perClickNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "12.50",
+            "description": "NPR with 2 decimals"
+          },
+          "perThousandReachNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "12.50",
+            "description": "NPR with 2 decimals"
+          },
+          "perLeadNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "12.50",
+            "description": "NPR with 2 decimals"
+          },
+          "leads": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultCostPost"
+            }
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "spendNpr",
+          "calls",
+          "attributedNpr",
+          "perPostNpr",
+          "perClickNpr",
+          "perThousandReachNpr",
+          "perLeadNpr",
+          "leads",
+          "posts",
+          "note"
+        ]
+      },
+      "ResultCostPost": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "spendNpr": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "12.50",
+            "description": "null: no cost was recorded for this post."
+          },
+          "reach": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "clicks": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          }
+        },
+        "required": [
+          "jobId",
+          "title",
+          "platform",
+          "publishedAt",
+          "spendNpr",
+          "reach",
+          "clicks"
+        ]
+      },
       "Home": {
         "type": "object",
         "properties": {
@@ -15965,6 +16694,154 @@
         }
       }
     },
+    "/api/brands/{brandId}/research/tags": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorTagMap"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/research/competitors/{competitorId}/tags": {
+      "put": {
+        "tags": [
+          "research"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "competitorId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompetitorTags"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The tags as stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompetitorTags"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/research/changed-today": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangedToday"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brandId}/research/targets": {
       "get": {
         "tags": [
@@ -16925,6 +17802,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpportunityDismiss"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -16932,6 +17819,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Opportunity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -24386,6 +25283,546 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/funnel": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30,
+              "description": "The last N days (default 30)."
+            },
+            "required": false,
+            "description": "The last N days (default 30).",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultFunnel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/outcomes": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultOutcomeCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/outcomes/{id}": {
+      "delete": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/experiments": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Experiment"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/experiments/variants": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Drafts, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExperimentVariantChoice"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/experiments/{id}/start": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiment"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/experiments/{id}/conclude": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExperimentConclude"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Experiment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/competitors": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30,
+              "description": "The last N days (default 30)."
+            },
+            "required": false,
+            "description": "The last N days (default 30).",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultCompetitors"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/cost": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30,
+              "description": "The last N days (default 30)."
+            },
+            "required": false,
+            "description": "The last N days (default 30).",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultCost"
                 }
               }
             }

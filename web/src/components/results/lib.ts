@@ -32,3 +32,25 @@ export const useLearnings = (brandId: string) =>
 export const count = (n: number | null | undefined): string => (n == null ? '–' : n.toLocaleString('en'));
 export const percent = (r: Rate): string => (r.value == null ? '–' : `${(r.value * 100).toFixed(1)}%`);
 export const metricName = (k: string): string => METRICS.find(([m]) => m === k)?.[1] ?? k;
+
+export type Funnel = Schemas['ResultFunnel'];
+export type Experiment = Schemas['Experiment'];
+export type CostTab = Schemas['ResultCost'];
+
+const byDays = <T,>(name: string, path: '/api/brands/{brandId}/results/funnel' | '/api/brands/{brandId}/results/competitors' | '/api/brands/{brandId}/results/cost') =>
+  (brandId: string, days: number) =>
+    useQuery({
+      queryKey: [...root(brandId), name, days],
+      queryFn: () => unwrap(api.GET(path, { params: { path: { brandId }, query: { days } } })) as Promise<T>,
+    });
+export const useFunnel = byDays<Funnel>('funnel', '/api/brands/{brandId}/results/funnel');
+export const useCompetitorShare = byDays<Schemas['ResultCompetitors']>('competitors', '/api/brands/{brandId}/results/competitors');
+export const useCost = byDays<CostTab>('cost', '/api/brands/{brandId}/results/cost');
+
+export const useExperiments = (brandId: string) =>
+  useQuery({ queryKey: [...root(brandId), 'experiments'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/results/experiments', { params: { path: { brandId } } })) });
+export const useVariantChoices = (brandId: string) =>
+  useQuery({ queryKey: [...root(brandId), 'variants'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/results/experiments/variants', { params: { path: { brandId } } })) });
+
+/** NPR as the owner reads it; null is a dash. */
+export const npr = (v: string | null | undefined): string => (v == null ? '–' : `NPR ${Number(v).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);

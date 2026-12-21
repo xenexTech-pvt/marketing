@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { date, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { brandColumns, brandPolicies } from './core.ts';
 
 const id = () => uuid('id').primaryKey().default(sql`uuidv7()`);
@@ -74,4 +74,51 @@ export const learnings = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('learnings_brand').on(t.brandId, t.status, t.createdAt), ...brandPolicies('learnings')],
+);
+
+export const outcomeKinds = ['leads', 'customers', 'orders', 'revenue_npr'] as const;
+export const experimentStatuses = ['draft', 'running', 'concluded'] as const;
+export const experimentMetrics = ['engagement_rate', 'ctr', 'reach', 'impressions', 'engagement', 'clicks', 'saves', 'shares', 'comments'] as const;
+
+/**
+ * A conversion or revenue figure the owner typed for a day, with where it came from. Prachaar records no sales itself, so
+ * the funnel below the clicks is only what is entered here; nothing is estimated.
+ */
+export const resultOutcomes = pgTable(
+  'result_outcomes',
+  {
+    id: id(),
+    ...brandColumns,
+    kind: text('kind', { enum: outcomeKinds }).notNull(),
+    /** A count, or whole NPR for revenue. */
+    value: integer('value').notNull(),
+    campaignId: uuid('campaign_id'),
+    day: date('day', { mode: 'string' }).notNull(),
+    /** Where the figure came from, in the owner's words. Required. */
+    note: text('note').notNull(),
+    enteredBy: text('entered_by').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('result_outcomes_brand').on(t.brandId, t.day), ...brandPolicies('result_outcomes')],
+);
+
+/** An A/B record: a hypothesis, two drafts as variants and one metric. The result is computed from Results numbers, never stored. */
+export const experiments = pgTable(
+  'experiments',
+  {
+    id: id(),
+    ...brandColumns,
+    /** Shown as EXP-012: one more than the brand's highest. */
+    number: integer('number').notNull(),
+    hypothesis: text('hypothesis').notNull(),
+    metric: text('metric', { enum: experimentMetrics }).notNull(),
+    variantA: uuid('variant_a').notNull(),
+    variantB: uuid('variant_b').notNull(),
+    status: text('status', { enum: experimentStatuses }).notNull().default('draft'),
+    startsOn: date('starts_on', { mode: 'string' }),
+    endsOn: date('ends_on', { mode: 'string' }),
+    conclusion: text('conclusion'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('experiments_number').on(t.brandId, t.number), ...brandPolicies('experiments')],
 );

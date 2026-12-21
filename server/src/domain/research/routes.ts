@@ -11,6 +11,7 @@ import { getProfile, listObservations, type ObservationRow } from './observation
 import { decideOpportunity, listOpportunities, restoreOpportunity, scanOpportunities, type Opportunity } from './opportunities.ts';
 import { cancelRun, confirmRun, getRun, getSchedule, listRuns, retryRun, setSchedule, startRun, type Schedule, type WatchRun } from './watch/index.ts';
 import { cancelBrief, confirmBrief, createBrief, exportBrief, getBrief, listBriefs, retryBrief, turnIntoCampaign, type ResearchBrief } from './briefs.ts';
+import { changedSince, listTags, setTags } from './tags.ts';
 import { addTarget, listTargets, removeTarget, setTargetStatus, suggestTargets, type WatchTarget } from './targets.ts';
 
 const tags = ['research'];
@@ -38,7 +39,7 @@ const toObservation = (o: ObservationRow): z.infer<typeof C.Observation> => ({
 });
 const toOpportunity = (o: Opportunity): z.infer<typeof C.Opportunity> => ({
   id: o.id, runId: o.runId, kind: o.kind, title: o.title, hypothesis: o.hypothesis, suggestedAction: o.suggestedAction, whyItMatters: o.whyItMatters,
-  observationIds: o.observationIds, evidence: o.evidence, confidence: o.confidence, impact: o.impact, effort: o.effort, status: o.status,
+  observationIds: o.observationIds, evidence: o.evidence, confidence: o.confidence, impact: o.impact, effort: o.effort, status: o.status, dismissReason: o.dismissReason,
   decidedAt: iso(o.decidedAt), createdAt: o.createdAt.toISOString(),
 });
 const toBattlecard = (b: Battlecard): z.infer<typeof C.Battlecard> => ({
@@ -53,6 +54,30 @@ const toBrief = (b: ResearchBrief): z.infer<typeof C.ResearchBrief> => ({
 });
 
 export const routes = createRouter()
+  .openapi(
+    createRoute({ method: 'get', path: `${P}/tags`, tags, request: { params: BrandParams }, responses: { 200: json(C.TagMap), 404: E } }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => listTags(tx, brandId)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'put', path: `${P}/competitors/{competitorId}/tags`, tags, request: { params: CompetitorParams, ...body(C.CompetitorTags) },
+      responses: { 200: json(C.CompetitorTags, 'The tags as stored'), 400: E, 404: E },
+    }),
+    async (c) => {
+      const { brandId, competitorId } = c.req.valid('param');
+      return c.json({ tags: await withBrand(brandId, (tx) => setTags(tx, brandId, competitorId, c.req.valid('json').tags)) }, 200);
+    },
+  )
+  .openapi(
+    createRoute({ method: 'get', path: `${P}/changed-today`, tags, request: { params: BrandParams }, responses: { 200: json(C.Changed), 404: E } }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(await withBrand(brandId, (tx) => changedSince(tx, brandId)), 200);
+    },
+  )
   .openapi(
     createRoute({
       method: 'get', path: `${P}/targets`, tags, request: { params: BrandParams, query: C.TargetsQuery },
@@ -239,12 +264,12 @@ export const routes = createRouter()
   )
   .openapi(
     createRoute({
-      method: 'post', path: `${P}/opportunities/{id}/dismiss`, tags, request: { params: BrandItemParams },
-      responses: { 200: json(C.Opportunity), 404: E },
+      method: 'post', path: `${P}/opportunities/{id}/dismiss`, tags, request: { params: BrandItemParams, ...body(C.OpportunityDismiss) },
+      responses: { 200: json(C.Opportunity), 400: E, 404: E },
     }),
     async (c) => {
       const { brandId, id } = c.req.valid('param');
-      return c.json(toOpportunity(await withBrand(brandId, (tx) => decideOpportunity(tx, brandId, id, 'dismissed'))), 200);
+      return c.json(toOpportunity(await withBrand(brandId, (tx) => decideOpportunity(tx, brandId, id, 'dismissed', c.req.valid('json').reason))), 200);
     },
   )
   .openapi(

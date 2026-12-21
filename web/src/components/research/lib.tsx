@@ -9,6 +9,7 @@ export type Run = Schemas['WatchRun'];
 export type DiscoveryRun = Schemas['DiscoveryRun'];
 export type Candidate = Schemas['DiscoveryCandidate'];
 export type Brief = Schemas['ResearchBrief'];
+export type Changed = Schemas['ChangedToday'];
 
 const root = (brandId: string) => ['research', brandId] as const;
 const p = (brandId: string) => ({ path: { brandId } });
@@ -53,6 +54,13 @@ export const useObservations = (b: string, competitorId?: string) =>
         y.observedAt.localeCompare(x.observedAt),
       ),
   });
+
+export const useTags = (b: string) =>
+  useQuery({ queryKey: [...root(b), 'tags'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/research/tags', { params: p(b) })) });
+
+/** What the watch found new in the last day, per competitor. */
+export const useChangedToday = (b: string) =>
+  useQuery({ queryKey: [...root(b), 'changed-today'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/research/changed-today', { params: p(b) })) });
 
 export const useTargets = (b: string, competitorId?: string) =>
   useQuery({

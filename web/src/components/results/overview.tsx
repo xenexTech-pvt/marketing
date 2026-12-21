@@ -6,9 +6,10 @@ import { Async, LiveStatus, PageHeader, StateBlock, Time, useBrandId } from '@/c
 import { api, unwrap } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { ManualForm } from './manual-form';
+import { PeriodSelect } from './period';
 import { count, METRICS, percent, useAct, useResults, type Overview, type Post, type Rollup } from './lib';
 
-const RANGES = [7, 30, 90] as const;
+
 
 export function ResultsView() {
   const brandId = useBrandId()!;
@@ -22,12 +23,7 @@ export function ResultsView() {
         description="What each published post reached. A number the platform did not report shows as a dash, never as zero, and every number says whether it was fetched or typed."
         actions={
           <>
-            <label className="field">
-              <span className="sr-only">Period</span>
-              <select className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-                {RANGES.map((d) => <option key={d} value={d}>Last {d} days</option>)}
-              </select>
-            </label>
+            <PeriodSelect days={days} onChange={setDays} />
             <button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? 'Fetching…' : 'Fetch numbers now'}</button>
           </>
         }

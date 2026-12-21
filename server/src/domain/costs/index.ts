@@ -137,3 +137,21 @@ export async function brandCosts(tx: Tx, brandId: string) {
     })),
   };
 }
+
+/** What each run id cost the brand, in NPR with 2 decimals (a run id with no recorded cost is absent). All time, failed calls included. */
+export async function costsByRun(tx: Tx, brandId: string, runIds: string[]): Promise<Map<string, string>> {
+  if (!runIds.length) return new Map();
+  const { rows } = await tx.execute<{ run_id: string; npr: string }>(sql`
+    select run_id, sum(cost_npr)::text as npr from cost_events
+    where brand_id = ${brandId} and run_id in (${sql.join(runIds.map((r) => sql`${r}`), sql`, `)})
+    group by run_id`);
+  return new Map(rows.map((r) => [r.run_id, r.npr]));
+}
+
+/** The brand's recorded spend between two times, in NPR with 2 decimals, and the number of calls. */
+export async function costBetween(tx: Tx, brandId: string, from: Date, to: Date): Promise<{ npr: string; calls: number }> {
+  const { rows } = await tx.execute<{ npr: string; calls: number }>(sql`
+    select coalesce(sum(cost_npr), 0)::numeric(14,2)::text as npr, count(*)::int as calls from cost_events
+    where brand_id = ${brandId} and created_at >= ${from.toISOString()} and created_at < ${to.toISOString()}`);
+  return rows[0]!;
+}

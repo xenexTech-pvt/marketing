@@ -129,6 +129,8 @@ export const opportunities = pgTable(
     // A snapshot of what it cites, readable after its competitor is deleted. Empty on rows from before evidence.
     evidence: jsonb('evidence').$type<OpportunityEvidence[]>().notNull().default([]),
     status: text('status', { enum: ['new', 'accepted', 'dismissed'] }).notNull().default('new'),
+    /** Why it was dismissed, in the person's words; null for one not dismissed (and for one dismissed before reasons). */
+    dismissReason: text('dismiss_reason'),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -237,4 +239,17 @@ export const researchBriefs = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('research_briefs_brand').on(t.brandId, t.createdAt), ...brandPolicies('research_briefs')],
+);
+
+/** A label the owner put on a competitor ("regional", "price-led"). competitor_id is a plain column like the others here. */
+export const competitorTags = pgTable(
+  'competitor_tags',
+  {
+    id: id(),
+    ...brandColumns,
+    competitorId: uuid('competitor_id').notNull(),
+    tag: text('tag').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('competitor_tags_one').on(t.brandId, t.competitorId, t.tag), ...brandPolicies('competitor_tags')],
 );
