@@ -5,7 +5,7 @@ import { createApp } from '../../test-app.ts';
 import { mockAi, mockImages } from '../../ai/index.ts';
 import { config } from '../../config.ts';
 import { withBrand } from '../../db/tenant.ts';
-import { getDraft } from './drafts.ts';
+import { editDraft, getDraft, listDrafts } from './drafts.ts';
 import { getRun, startGenerate } from './runs.ts';
 
 let t: TestDb;
@@ -278,5 +278,44 @@ describe('studio API', () => {
       (await call('PATCH', `${base}/drafts/${id}`, { slides: [{ headline: 'a', photoAssetId: s.price.id }, { headline: 'b' }] }))
         .status,
     ).toBe(404);
+  });
+});
+
+// Moved here from the drafts, advice and pictures tests: claims need an approved fact, an unbacked claim blocks Ready,
+// and another brand's plan items are refused (the monthly cap is covered in src/ai).
+describe('studio rules kept from the module tests', () => {
+  it('leaves out a claim that cites nothing or an invented fact, and an unbacked claim blocks Ready until removed', async () => {
+    const s = await studioBrand(t, { formats: ['image'] });
+    mockAi.queue({
+      copies: [{ language: 'en', sentences: [
+        { text: 'Lowest price in Kathmandu.', claim: true, factIds: [] },
+        { text: 'Invented backing.', claim: true, factIds: ['0196f3c2-0000-7000-8000-00000000dead'] },
+        { text: 'Warm shawl.', claim: true, factIds: [s.price.id] }], hashtags: [], cta: 'Order' }],
+      slides: [{ headline: 'Pashmina' }],
+    });
+    await settle(s.brand, (await startGenerate(s.brand, s.itemIds, s.facts)).runId);
+    const [d] = await withBrand(s.brand, (tx) => listDrafts(tx, s.brand, s.facts));
+    expect(d!.leftOut.map((l) => l.text)).toEqual(['Lowest price in Kathmandu.', 'Invented backing.']);
+    expect(d!.content.copies[0]!.sentences.map((x) => x.text)).toEqual(['Warm shawl.']);
+
+    const copy = (text: string) => ({ copies: [{ language: 'en', sentences: [{ text, claim: true, factIds: [s.price.id] }], hashtags: [], cta: 'Order today' }] });
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d!.id, copy('The best shawl.'), s.facts));
+    const v = (await call('GET', `/brands/${s.brand}/studio/drafts/${d!.id}`)).body;
+    expect(v.findings).toContainEqual(expect.objectContaining({ check: 'unbacked_claim', blocking: true }));
+    expect((await call('POST', `/brands/${s.brand}/studio/drafts/${d!.id}/ready`)).status).toBe(409);
+    await withBrand(s.brand, (tx) => editDraft(tx, s.brand, d!.id, copy('A warm shawl.'), s.facts));
+    const w = (await call('GET', `/brands/${s.brand}/studio/drafts/${d!.id}`)).body;
+    expect(w.findings.filter((f: any) => f.check === 'unbacked_claim')).toEqual([]);
+  });
+
+  it("refuses another brand's items and an unapproved week before any model call", async () => {
+    const s = await studioBrand(t, { formats: ['text'] });
+    const other = await studioBrand(t, { formats: ['text'], approve: false });
+    await expect(startGenerate(s.brand, other.itemIds, s.facts)).rejects.toMatchObject({ status: 404 });
+    expect(await denied(other.itemIds[0]!)).toBe(1);
+    await expect(startGenerate(other.brand, other.itemIds, other.facts)).rejects.toMatchObject({ status: 409 });
+    expect(mockAi.calls).toEqual([]);
+
+    expect(mockAi.calls).toEqual([]);
   });
 });

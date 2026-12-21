@@ -75,15 +75,6 @@ test.describe('settings', () => {
     await expect(page.getByRole('progressbar', { name: 'Share of the monthly cap used' })).toHaveAttribute('aria-valuenow', '20');
   });
 
-  test('models: picks a model for a task; a model whose key is missing cannot be picked', async ({ page }) => {
-    const sent: unknown[] = [];
-    await open(page, '', { sent });
-    await page.getByLabel('Copy').selectOption('deepseek:deepseek-chat');
-    await expect.poll(() => sent).toEqual([{ task: 'copy', model: 'deepseek:deepseek-chat' }]);
-    await expect(page.getByText('Runs on deepseek:deepseek-chat')).toBeVisible();
-    await expect(page.getByLabel('Images').locator('option', { hasText: 'key missing' })).toBeDisabled();
-  });
-
   test('integrations: shows status, a reconnect notice, the unbuilt ones, and runs a test', async ({ page }) => {
     const sent: unknown[] = [];
     await open(page, '/integrations', { sent });

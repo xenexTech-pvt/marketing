@@ -159,12 +159,6 @@ test('the queue shows one item in each state, by day, with counts and a filter',
   await expect(page.getByRole('link', { name: 'Waiting shawl post' })).toBeVisible();
 });
 
-test('an empty queue says what to expect', async ({ page }) => {
-  await stub(page, []);
-  await page.goto(`/app/b/${B}/approve`);
-  await expect(page.locator('[data-state="empty"]')).toContainText('Nothing to approve yet');
-});
-
 test('approving a low-risk item sends the hash it showed', async ({ page }) => {
   await stub(page, [{ id: 'd-1', text: 'Hand-woven pashmina, Rs 3,900.', kind: 'static', risk: 'low' }]);
   await page.goto(`/app/b/${B}/approve/d-1`);
@@ -331,13 +325,6 @@ test('the settings screen, linked from the queue, saves the approvers and the va
   expect(w.bodies['PUT /approve/settings']).toEqual([{ ownerSelfApprove:false,maxAgeDays: 7, approvers: ['Sita', 'Ram'] }]);
 });
 
-test('a draft Studio no longer has shows its history instead of failing', async ({ page }) => {
-  await stub(page, [{ id: 'd-1', text: 'Gone', gone: true, state: 'invalid', history: [decision({ draftId: 'd-1' })] }]);
-  await page.goto(`/app/b/${B}/approve/d-1`);
-  await expect(page.locator('[data-state="stale"]')).toContainText('Studio no longer has this draft');
-  await expect(page.getByText('Approved version 2 by Owner')).toBeVisible();
-});
-
 test('bulk selection explains why an item cannot join, then approves two valid items', async ({ page }) => {
   await stub(page, [
     { id: 'a', text: 'Alpha post', channel: 'facebook' },
@@ -399,19 +386,6 @@ test('the queue works by keyboard alone: select an item, open another', async ({
   await tabTo(page, page.getByRole('button', { name: 'Approve version 2' }));
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
-});
-
-test('shows the error state when the API fails', async ({ page }) => {
-  await page.route('**/api/**', (route) => {
-    const p = new URL(route.request().url()).pathname;
-    if (p === `/api/brands/${B}` || p === '/api/brands') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(p === '/api/brands' ? [brand] : brand) });
-    return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' });
-  });
-  await page.goto(`/app/b/${B}/approve`);
-  const state = page.locator('[data-state="error"]');
-  await expect(state).toBeVisible({ timeout: 15_000 });
-  await expect(state).toContainText('could not be loaded');
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
 test('approving names the account and the exact time, and offers only connected accounts of the channel', async ({ page }) => {

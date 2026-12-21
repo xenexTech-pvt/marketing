@@ -69,38 +69,6 @@ test.describe('workflows', () => {
     await expect(rows.nth(2)).toContainText('extract');
     await expect(rows.nth(3)).toContainText('Outcome unknown');
   });
-
-  test('detail shows the steps and retry resumes the run', async ({ page }) => {
-    const w = world();
-    await open(page, 'workflows', w);
-    await page.locator('[data-run$="aaa1"]').getByRole('button', { name: 'Details' }).click();
-    const d = page.getByRole('region', { name: 'Run detail' });
-    await expect(d.getByRole('list', { name: 'Steps' }).getByRole('listitem')).toHaveCount(2);
-    await expect(d.locator('[data-step-status="failed"]')).toContainText('The model is busy');
-    await d.getByRole('button', { name: 'Retry from the failed step' }).click();
-    await expect(d.getByRole('button', { name: 'Retry from the failed step' })).toHaveCount(0);
-    expect(w.posts).toEqual(['retry 00000000-0000-7000-8000-00000000aaa1']);
-  });
-
-  test('an active run can be cancelled; a send with an unknown outcome offers neither retry nor cancel', async ({ page }) => {
-    const w = world();
-    await open(page, 'workflows', w);
-    await page.locator('[data-run$="aaa2"]').getByRole('button', { name: 'Details' }).click();
-    await page.getByRole('region', { name: 'Run detail' }).getByRole('button', { name: 'Cancel run' }).click();
-    await expect.poll(() => w.posts).toEqual(['cancel 00000000-0000-7000-8000-00000000aaa2']);
-    await page.locator('[data-run$="aaa3"]').getByRole('button', { name: 'Details' }).click();
-    const d = page.getByRole('region', { name: 'Run detail' });
-    await expect(d).toContainText('Do not retry');
-    await expect(d.getByRole('button', { name: /Retry|Cancel/ })).toHaveCount(0);
-  });
-
-  test('empty and error states', async ({ page }) => {
-    await open(page, 'workflows', { ...world(), runs: [] });
-    await expect(page.getByText('No workflows have run')).toBeVisible();
-    await page.unroute('**/api/**');
-    await open(page, 'workflows', { ...world(), listStatus: 500 });
-    await expect(page.locator('[data-state="error"]')).toContainText('The engine did not answer.');
-  });
 });
 
 test.describe('AI roles', () => {

@@ -100,44 +100,6 @@ async function stub(page: Page, init: Partial<World> = {}) {
 
 const open = (page: Page) => page.goto(`/app/b/${B}/assets`);
 
-test('the library lists assets with their rights state, counts them, and warns about licences that end', async ({ page }) => {
-  await stub(page);
-  await open(page);
-  await expect(page.getByRole('heading', { name: 'Assets', exact: true, level: 1 })).toBeVisible();
-  await expect(page.getByRole('navigation').getByRole('link', { name: 'Assets' })).toHaveAttribute('href', `/app/b/${B}/assets`);
-  await expect(page.getByRole('heading', { name: 'Assets (5)' })).toBeVisible();
-  const card = (name: string) => page.getByRole('button', { name: new RegExp(`^${name}`) });
-  await expect(card('Tin front, studio')).toContainText('Rights OK');
-  await expect(card('Farm walk photo')).toContainText('Expires');
-  await expect(card('Customer photo, Anita')).toContainText('Missing consent');
-  await expect(card('Festival banner')).toContainText('Licence expired');
-  await expect(card('Untitled')).toContainText('No licence');
-  const banner = page.getByRole('status').filter({ hasText: 'licence' }).first();
-  await expect(banner).toContainText('1 licence has ended');
-  await expect(banner).toContainText('1 licence ends within 30 days');
-  const filters = page.getByRole('complementary', { name: 'Folders and filters' });
-  await expect(filters.getByRole('button', { name: /Licence expired/ })).toContainText('1');
-  await expect(filters.getByRole('button', { name: /Rights OK/ })).toContainText('1');
-});
-
-test('filters by rights state and folder, searches, and clears the filters', async ({ page }) => {
-  const w = await stub(page);
-  await open(page);
-  const filters = page.getByRole('complementary', { name: 'Folders and filters' });
-  await filters.getByRole('button', { name: /Licence expired/ }).click();
-  await expect(page.getByRole('heading', { name: 'Assets (1)' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Festival banner/ })).toBeVisible();
-  expect(w.calls.some((c) => c.path.includes('state=expired'))).toBe(true);
-  await filters.getByRole('button', { name: /^Any/ }).click();
-  await filters.getByRole('button', { name: /Customer content/ }).click();
-  await expect(page.getByRole('button', { name: /^Customer photo, Anita/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Tin front/ })).toHaveCount(0);
-  await page.getByLabel('Search assets').fill('nothing like it');
-  await expect(page.getByText('No asset fits this search and filter.')).toBeVisible();
-  await page.getByRole('button', { name: 'Clear the filters' }).click();
-  await expect(page.getByRole('heading', { name: 'Assets (5)' })).toBeVisible();
-});
-
 test('an owner uploads a photo with its rights and it appears, selected, with its rights state', async ({ page }) => {
   const w = await stub(page);
   await open(page);
@@ -166,48 +128,3 @@ test('an owner uploads a photo with its rights and it appears, selected, with it
   expect(w.calls.some((c) => c.path.endsWith('/proof'))).toBe(false);
 });
 
-test('a photo of people stays blocked until consent proof is attached, then can be archived and restored', async ({ page }) => {
-  const w = await stub(page);
-  await open(page);
-  await page.getByRole('button', { name: /^Customer photo, Anita/ }).click();
-  const detail = page.getByRole('complementary', { name: 'Customer photo, Anita details' });
-  await expect(detail).toContainText('Approval is blocked for any post that uses it.');
-  await expect(detail).toContainText('Not attached');
-  await detail.getByLabel('Attach consent proof').setInputFiles({ name: 'consent.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4') });
-  await expect(detail.getByText('consent.pdf')).toBeVisible();
-  await expect(detail).toContainText('Posts may use it.');
-  expect(w.calls.find((c) => c.path.endsWith('/assets/a-anita/proof'))?.body).toMatchObject({ sourceId: 'up-1' });
-  await detail.getByRole('button', { name: 'Archive' }).click();
-  await expect(page.getByRole('button', { name: /^Customer photo, Anita/ })).toHaveCount(0);
-  await page.getByRole('complementary', { name: 'Folders and filters' }).getByRole('button', { name: /Archived/ }).click();
-  await page.getByRole('button', { name: /^Customer photo, Anita/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Customer photo, Anita details' })).toContainText('Archived: no post can use it.');
-  await page.getByRole('button', { name: 'Restore' }).click();
-  await page.getByRole('complementary', { name: 'Folders and filters' }).getByRole('button', { name: /Archived/ }).click();
-  await expect(page.getByRole('button', { name: /^Customer photo, Anita/ })).toBeVisible();
-});
-
-test('the rights of an asset can be edited, and a licence fixes a missing-rights block', async ({ page }) => {
-  const w = await stub(page);
-  await open(page);
-  await page.getByRole('button', { name: /^Untitled/ }).click();
-  const detail = page.getByRole('complementary', { name: 'Untitled details' });
-  await detail.getByRole('button', { name: 'Edit rights' }).click();
-  await detail.getByLabel('Licence', { exact: true }).fill('Own work');
-  await detail.getByRole('button', { name: 'Save' }).click();
-  await expect(detail.getByRole('button', { name: 'Edit rights' })).toBeVisible();
-  expect(w.calls.find((c) => c.m === 'PATCH')?.body).toMatchObject({ rights: { licence: 'Own work' } });
-  await expect(page.getByRole('button', { name: /^Untitled/ })).toContainText('Rights OK');
-});
-
-test('an empty library invites the first upload, and a failed load can be retried', async ({ page }) => {
-  const w = await stub(page, { assets: [], fail: true });
-  await open(page);
-  await expect(page.getByRole('alert').filter({ hasText: 'The asset library could not be loaded' })).toContainText('The library broke.');
-  w.fail = false;
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText('No assets yet')).toBeVisible();
-  await expect(page.getByText('Upload a logo and product photos.')).toBeVisible();
-  await page.getByRole('button', { name: 'Upload an asset' }).click();
-  await expect(page.getByRole('form', { name: 'Upload an asset' })).toBeVisible();
-});

@@ -8,8 +8,9 @@ pnpm dev                 # the web app; the API is proxied from API_PORT
 pnpm build && pnpm start -p 3000
 pnpm exec tsc --noEmit   # the type check (no lint is configured)
 pnpm api:types           # regenerate src/lib/api/schema.d.ts from ../server/openapi.json
-WEB_PORT=… API_PORT=… pnpm e2e                                   # the whole end-to-end suite
-WEB_PORT=… API_PORT=… pnpm exec playwright test e2e/*.stub.spec.ts   # the stubbed ones, about a minute
+WEB_PORT=… API_PORT=… pnpm e2e:stub   # the 125 specs against a stubbed API, four workers, about 40 seconds
+WEB_PORT=… API_PORT=… pnpm e2e:api    # the two flows against the real API, one worker, about 7 minutes (the scheduler ticks once a minute)
+WEB_PORT=… API_PORT=… pnpm e2e        # both, one after the other
 ```
 
 The repository's `CLAUDE.md` and `docs/structure.md` describe the layout and the shared components.

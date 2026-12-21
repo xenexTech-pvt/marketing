@@ -4,7 +4,9 @@ import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { createApp } from '../../test-app.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { ensureBucket } from '../../storage/index.ts';
-import { enterFact, proposeFacts } from './facts/index.ts';
+import { eq } from 'drizzle-orm';
+import { facts } from '../../db/schema/index.ts';
+import { approvedFacts, enterFact, listFacts, proposeFacts, resolveConflict, type ProposedFact } from './facts/index.ts';
 
 let t: TestDb;
 const app = createApp();
@@ -164,5 +166,55 @@ describe('knowledge API', () => {
     expect(body.format).toBe('prachaar-brand-template');
     expect(body.brand_book.identity.fields.trading_name).toEqual({ label: 'Trading name', type: 'text', example: 'Ilam Leaf Co.', value: null });
     expect((await call('GET', `/brands/${randomUUID()}/knowledge/template`)).status).toBe(404);
+  });
+});
+
+// Moved here from the facts and schema tests: a fact needs a source and a quote found in it, approvedFacts is the only
+// read of what a brand has approved, and a brand's facts stay inside its own database context.
+describe('fact rules kept from the module tests', () => {
+  it('AT-003: two prices for one product conflict, stay out of approvedFacts, until the owner keeps one', async () => {
+    const brand = await t.makeBrand();
+    const a = await pageSource(brand, 'Green tea 250 g costs NPR 4500 at our shop.');
+    const b = await pageSource(brand, 'Price list: Green tea 250 g, NPR 5000 per tin.');
+    const price = (sourceId: string, value: number, quote: string): ProposedFact => ({
+      section: 'products', subjectName: 'Green tea 250 g', field: 'price', value, unit: 'NPR', language: 'en',
+      origin: 'stated', sourceId, quote, confidence: 0.9,
+    });
+    const counts = await withBrand(brand, (tx) =>
+      proposeFacts(tx, brand, randomUUID(), [price(a, 4500, 'Green tea 250 g costs NPR 4500'), price(b, 5000, 'Green tea 250 g, NPR 5000 per tin')], [a, b]),
+    );
+    expect(counts).toMatchObject({ unverified: 1, conflicts: 1, inferred: 0, dropped: 0 });
+    const conflicting = (await withBrand(brand, (tx) => listFacts(tx, brand, { status: 'conflicting' }))).items;
+    expect(conflicting.map((f) => f.value).sort()).toEqual([4500, 5000]);
+    expect(await withBrand(brand, (tx) => approvedFacts(tx, brand))).toEqual([]);
+    const keep = conflicting.find((f) => f.value === 4500)!;
+    expect(await withBrand(brand, (tx) => resolveConflict(tx, brand, { keepFactId: keep.id }))).toMatchObject({ status: 'approved', value: 4500 });
+    expect((await withBrand(brand, (tx) => approvedFacts(tx, brand))).map((f) => f.value)).toEqual([4500]);
+  });
+
+  it('stores a stated fact whose quote is not in its source as inferred, with the warning and no source', async () => {
+    const brand = await t.makeBrand();
+    const s = await pageSource(brand, 'We sell green tea from Ilam.');
+    const counts = await withBrand(brand, (tx) =>
+      proposeFacts(tx, brand, randomUUID(), [
+        { section: 'identity', field: 'legal_name', value: 'Himal Tea Pvt Ltd', language: 'en', origin: 'stated', sourceId: s, quote: 'Himal Tea Private Limited', confidence: 0.8 },
+      ], [s]),
+    );
+    expect(counts).toMatchObject({ inferred: 1, unverified: 0 });
+    const [fact] = (await withBrand(brand, (tx) => listFacts(tx, brand))).items;
+    expect(fact).toMatchObject({ status: 'inferred', warning: 'quote not found in source', source: null, quote: null });
+  });
+
+  it("hides a facts row of brand B inside withBrand(A) and refuses A writing a row that claims to be B's", async () => {
+    const a = await t.makeBrand('A');
+    const b = await t.makeBrand('B');
+    const [row] = await withBrand(b, (tx) =>
+      tx.insert(facts).values({ brandId: b, section: 'identity', field: 'legal_name', value: 'B Pvt Ltd', language: 'en', status: 'approved', origin: 'owner' }).returning({ id: facts.id }),
+    );
+    expect(await withBrand(a, (tx) => tx.select().from(facts).where(eq(facts.id, row!.id)))).toHaveLength(0);
+    expect(await withBrand(a, (tx) => tx.select().from(facts))).toHaveLength(0);
+    await expect(
+      withBrand(a, (tx) => tx.insert(facts).values({ brandId: b, section: 'identity', field: 'slug', value: 'x', language: 'en', status: 'approved', origin: 'owner' })),
+    ).rejects.toThrow();
   });
 });

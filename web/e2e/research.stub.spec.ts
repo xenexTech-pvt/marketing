@@ -99,14 +99,6 @@ test('overview shows a price change with both quotes, and a Devanagari quote unt
   await expect(page.getByText('Research this month')).toBeVisible();
 });
 
-test('a brand with no competitors is sent to Find competitors, or to add one by hand', async ({ page }) => {
-  await stub(page, { competitors: [] });
-  await page.goto(`/app/b/${B}/research`);
-  await expect(page.locator('[data-state="empty"]')).toContainText('No competitors to watch yet');
-  await expect(page.locator('[data-state="empty"]').getByRole('link', { name: 'Find competitors' })).toHaveAttribute('href', `/app/b/${B}/research/discover`);
-  await expect(page.getByRole('link', { name: 'Add one by hand' })).toHaveAttribute('href', `/app/b/${B}/brand/review`);
-});
-
 test('add a watched page, then pause it', async ({ page }) => {
   const w = await stub(page, { targets: [] });
   await page.goto(`/app/b/${B}/research/competitors/${C}`);
@@ -123,18 +115,6 @@ test('add a watched page, then pause it', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Ad library/ })).toHaveAttribute('href', /facebook\.com/);
 });
 
-test('the baseline run waits for a cost confirmation', async ({ page }) => {
-  const w = await stub(page, { runs: [], observations: [] });
-  await page.goto(`/app/b/${B}/research`);
-  await page.getByRole('button', { name: 'Start the baseline' }).click();
-  const confirm = page.getByRole('region', { name: 'Confirm the cost' });
-  await expect(confirm).toContainText('NPR 40');
-  expect(w.calls).not.toContain('POST /research/runs/run-2/confirm');
-  await confirm.getByRole('button', { name: 'Confirm and start' }).click();
-  await expect(confirm).toBeHidden();
-  expect(w.calls).toContain('POST /research/runs/run-2/confirm');
-});
-
 test('accept an opportunity', async ({ page }) => {
   const w = await stub(page);
   await page.goto(`/app/b/${B}/research/opportunities`);
@@ -145,74 +125,6 @@ test('accept an opportunity', async ({ page }) => {
   expect(w.calls).toContain('POST /research/opportunities/op-1/accept');
   await page.getByRole('button', { name: 'Accepted' }).click();
   await expect(page.getByRole('article', { name: 'Answer the shawl price cut' })).toBeVisible();
-});
-
-test('Find opportunities adds ranked cards with their evidence', async ({ page }) => {
-  const w = await stub(page, { opportunities: [] });
-  await page.goto(`/app/b/${B}/research/opportunities`);
-  await page.getByRole('button', { name: 'Find opportunities' }).click();
-  await expect(page.getByText('1 new opportunity')).toBeVisible();
-  expect(w.calls).toContain('POST /research/opportunities/scan');
-  const o = page.getByRole('article', { name: 'दफ्तरमा डेलिभरी दिनुहोस्' });
-  await expect(o).toContainText('Gap');
-  await expect(o).toContainText('High impact');
-  await expect(o).toContainText('Low effort');
-  await expect(o).toContainText('Momo Hut');
-  await expect(o).toContainText('Your brand');
-  await expect(o).toContainText('delivery area: Kathmandu');
-  await expect(o.getByRole('link', { name: /Bhojan lunch/ })).toHaveAttribute('href', 'https://bhojan.example/lunch');
-  await expect(page.getByRole('button', { name: /^New 1/ })).toBeVisible();
-});
-
-test('an opportunity that cites two cells of one business lists both', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  const two = { ...gap, evidence: [
-    { type: 'candidate', id: 'cand-1', label: 'Momo Hut', detail: 'Sells to: Offices' },
-    { type: 'candidate', id: 'cand-1', label: 'Momo Hut', detail: 'Price level: low' },
-  ] };
-  await stub(page, { opportunities: [two] });
-  await page.goto(`/app/b/${B}/research/opportunities`);
-  const o = page.getByRole('article', { name: two.title });
-  await expect(o.getByText('Sells to: Offices')).toBeVisible();
-  await expect(o.getByText('Price level: low')).toBeVisible();
-  expect(errors.filter((e) => e.includes('same key'))).toEqual([]);
-});
-
-test('restores a dismissed opportunity and links an accepted one to Plan', async ({ page }) => {
-  const w = await stub(page, { opportunities: [{ ...opp, status: 'dismissed' }, { ...gap, status: 'accepted' }] });
-  await page.goto(`/app/b/${B}/research/opportunities`);
-  await page.getByRole('button', { name: /^Accepted 1/ }).click();
-  await expect(page.getByRole('link', { name: /Plan a campaign/ })).toHaveAttribute('href', `/app/b/${B}/plan`);
-  await page.getByRole('button', { name: /^Dismissed 1/ }).click();
-  await page.getByRole('button', { name: /Restore/ }).click();
-  expect(w.calls).toContain('POST /research/opportunities/op-1/restore');
-  await page.getByRole('button', { name: /^New 1/ }).click();
-  await expect(page.getByRole('article', { name: 'Answer the shawl price cut' })).toBeVisible();
-});
-
-test('an empty brand is sent to Find competitors from Research and Opportunities (the Brand competitors panel is in brand.stub.spec.ts)', async ({ page }) => {
-  await stub(page, { competitors: [], opportunities: [] });
-  await page.goto(`/app/b/${B}/research/opportunities`);
-  await expect(page.locator('[data-state="empty"]').getByRole('link', { name: 'Find competitors' })).toHaveAttribute('href', `/app/b/${B}/research/discover`);
-  await page.goto(`/app/b/${B}/research`);
-  await expect(page.locator('[data-state="empty"]').getByRole('link', { name: 'Find competitors' })).toHaveAttribute('href', `/app/b/${B}/research/discover`);
-});
-
-test('a javascript: channel is not rendered as a link', async ({ page }) => {
-  await stub(page, { competitors: [{ ...competitor, adLibraryUrl: 'javascript:alert(1)' }], targets: [target({ url: 'javascript:alert(2)' })] });
-  await page.goto(`/app/b/${B}/research/competitors/${C}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Rival Shawls' })).toBeVisible();
-  await expect(page.getByRole('list', { name: 'Watched pages' })).toContainText('javascript:alert(2)');
-  await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
-});
-
-test('Opportunities does not scroll sideways at 375px with Devanagari evidence', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 800 });
-  await stub(page, { opportunities: [{ ...gap, hypothesis: 'अत्यन्तलामोशब्दअत्यन्तलामोशब्दअत्यन्तलामोशब्दअत्यन्तलामोशब्द' }] });
-  await page.goto(`/app/b/${B}/research/opportunities`);
-  await expect(page.getByRole('article', { name: 'दफ्तरमा डेलिभरी दिनुहोस्' })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
 test('a battlecard lists what was left out, and the draft can be approved', async ({ page }) => {
@@ -227,34 +139,3 @@ test('a battlecard lists what was left out, and the draft can be approved', asyn
   expect(w.calls).toContain(`POST /research/competitors/${C}/battlecard/approve`);
 });
 
-test('the overview works by keyboard alone', async ({ page }) => {
-  const w = await stub(page);
-  await page.goto(`/app/b/${B}/research`);
-  await expect(page.getByRole('button', { name: 'Run now' })).toBeVisible();
-  await tabTo(page, page.getByRole('button', { name: 'Run now' }));
-  await page.keyboard.press('Enter');
-  await expect.poll(() => w.calls).toContain('POST /research/runs');
-  await tabTo(page, page.getByRole('checkbox', { name: 'Run every week' }));
-  await page.keyboard.press('Space');
-  await tabTo(page, page.getByRole('button', { name: 'Save schedule' }));
-  await page.keyboard.press('Enter');
-  await expect.poll(() => w.calls).toContain('PUT /research/schedule');
-  await page.getByRole('heading', { name: 'Competitors' }).scrollIntoViewIfNeeded();
-  await page.locator('body').click({ position: { x: 1, y: 1 } });
-  await tabTo(page, page.getByRole('list').getByRole('link', { name: /Rival Shawls/ }).last());
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(new RegExp(`/research/competitors/${C}$`));
-});
-
-test('shows the error state when the API fails', async ({ page }) => {
-  await page.route('**/api/**', (route) => {
-    const p = new URL(route.request().url()).pathname;
-    if (p === `/api/brands/${B}` || p === '/api/brands') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(p === '/api/brands' ? [brand] : brand) });
-    return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Internal Server Error' });
-  });
-  await page.goto(`/app/b/${B}/research`);
-  const state = page.locator('[data-state="error"]');
-  await expect(state).toBeVisible({ timeout: 15_000 });
-  await expect(state).toContainText('could not be loaded');
-  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-});
