@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './signed';
 
 // Workflows (S21) and AI roles (S22) against a stubbed API. Bodies follow server/openapi.json.
 const B = 'brand-1';

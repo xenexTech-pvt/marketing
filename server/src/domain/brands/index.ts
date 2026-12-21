@@ -4,6 +4,7 @@ import { brands, competitors } from '../../db/schema/core.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { NotFoundError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export { routes } from './routes.ts';
 
@@ -19,7 +20,6 @@ export type Competitor = {
   priority: number;
 };
 
-const operator = 'operator';
 
 // Not text/normalise.ts: a slug is a URL label, not a check, and already keeps only a-z and 0-9; folding would rename some brands.
 /** Latin letters and digits; a name with none (Devanagari, say) becomes "brand". */
@@ -57,7 +57,7 @@ export async function createBrand(tx: Tx, input: BrandCreate): Promise<Brand> {
     .insert(brands)
     .values({ ...input, slug: await uniqueSlug(tx, input.name) })
     .returning();
-  await audit(tx, { actor: operator, action: 'brand.create', objectType: 'brand', objectId: row!.id, result: 'ok' });
+  await audit(tx, { actor: currentActor(), action: 'brand.create', objectType: 'brand', objectId: row!.id, result: 'ok' });
   return row!;
 }
 
@@ -70,7 +70,7 @@ export async function getBrand(tx: Tx, brandId: string): Promise<Brand> {
 export async function updateBrand(tx: Tx, brandId: string, input: BrandUpdate): Promise<Brand> {
   const [row] = await tx.update(brands).set(input).where(eq(brands.id, brandId)).returning();
   if (!row) throw new NotFoundError('brand', brandId);
-  await audit(tx, { brandId, actor: operator, action: 'brand.update', objectType: 'brand', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'brand.update', objectType: 'brand', objectId: brandId, result: 'ok' });
   return row;
 }
 
@@ -78,7 +78,7 @@ export async function updateBrand(tx: Tx, brandId: string, input: BrandUpdate): 
 export async function archiveBrand(tx: Tx, brandId: string): Promise<Brand> {
   const [row] = await tx.update(brands).set({ status: 'archived' }).where(eq(brands.id, brandId)).returning();
   if (!row) throw new NotFoundError('brand', brandId);
-  await audit(tx, { brandId, actor: operator, action: 'brand.archive', objectType: 'brand', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'brand.archive', objectType: 'brand', objectId: brandId, result: 'ok' });
   return row;
 }
 
@@ -103,7 +103,7 @@ export async function listCompetitors(tx: Tx, brandId: string): Promise<Competit
 
 export async function createCompetitor(tx: Tx, brandId: string, input: CompetitorCreate): Promise<Competitor> {
   const [row] = await tx.insert(competitors).values({ ...input, brandId }).returning(competitorColumns);
-  await audit(tx, { brandId, actor: operator, action: 'competitor.create', objectType: 'competitor', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'competitor.create', objectType: 'competitor', objectId: row!.id, result: 'ok' });
   return row!;
 }
 
@@ -114,7 +114,7 @@ export async function updateCompetitor(tx: Tx, brandId: string, id: string, inpu
     ? await tx.update(competitors).set(input).where(competitorWhere(brandId, id)).returning(competitorColumns)
     : [];
   if (!row) throw new NotFoundError('competitor', id);
-  await audit(tx, { brandId, actor: operator, action: 'competitor.update', objectType: 'competitor', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'competitor.update', objectType: 'competitor', objectId: id, result: 'ok' });
   return row;
 }
 
@@ -123,5 +123,5 @@ export async function deleteCompetitor(tx: Tx, brandId: string, id: string): Pro
     ? await tx.delete(competitors).where(competitorWhere(brandId, id)).returning({ id: competitors.id })
     : [];
   if (!row) throw new NotFoundError('competitor', id);
-  await audit(tx, { brandId, actor: operator, action: 'competitor.delete', objectType: 'competitor', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'competitor.delete', objectType: 'competitor', objectId: id, result: 'ok' });
 }

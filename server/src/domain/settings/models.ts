@@ -9,6 +9,7 @@ import type { Tx } from '../../db/tenant.ts';
 import { ConflictError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { brandCosts, estimateCost } from '../costs/index.ts';
+import { currentActor } from '../../auth/context.ts';
 
 const TASKS: Record<ModelTask, { label: string; description: string }> = {
   research: { label: 'Research', description: 'Reading competitor pages, finding competitors, opportunities and battlecards.' },
@@ -56,6 +57,6 @@ export async function setChoice(tx: Tx, brandId: string, task: ModelTask, model:
     if (!providerConfigured(provider)) throw new ConflictError(`The server has no key for ${provider}: add it before choosing this model`);
     await tx.insert(modelChoices).values({ brandId, task, model }).onConflictDoUpdate({ target: [modelChoices.brandId, modelChoices.task], set: { model, updatedAt: new Date() } });
   }
-  await audit(tx, { brandId, actor: 'operator', action: 'settings.model.set', objectType: 'model_choice', objectId: task, result: 'ok', reason: model ?? 'server model' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'settings.model.set', objectType: 'model_choice', objectId: task, result: 'ok', reason: model ?? 'server model' });
   return modelsView(tx, brandId);
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { mockAi } from '../../ai/index.ts';
 import { createCompetitor } from '../brands/index.ts';

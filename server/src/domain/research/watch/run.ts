@@ -8,6 +8,7 @@ import { cancelRun as cancelRunIn, QUEUE, retryRun as retryRunIn, type RunTable 
 import { watchWorkflow } from '../../../workflows/research-watch.ts';
 import { audit } from '../../audit/index.ts';
 import { listBrands } from '../../brands/index.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 export type WatchRun = typeof watchRuns.$inferSelect;
 export type Schedule = { enabled: boolean; weekday: number; hour: number; lastRunAt: Date | null };
@@ -30,7 +31,7 @@ export async function startRun(brandId: string, trigger: 'baseline' | 'weekly' |
     if (trigger === 'weekly')
       await tx.insert(watchSchedules).values({ brandId, lastRunAt: new Date() })
         .onConflictDoUpdate({ target: watchSchedules.brandId, set: { lastRunAt: new Date() } });
-    await audit(tx, { brandId, actor: trigger === 'weekly' ? 'system' : 'operator', action: 'research.run.start', objectType: 'watch_run', objectId: id, result: 'ok', reason: trigger });
+    await audit(tx, { brandId, actor: trigger === 'weekly' ? 'system' : currentActor(), action: 'research.run.start', objectType: 'watch_run', objectId: id, result: 'ok', reason: trigger });
     return id;
   });
   await DBOS.startWorkflow(watchWorkflow, { queueName: QUEUE, workflowID: runId })(brandId, runId);
@@ -60,7 +61,7 @@ export async function confirmRun(brandId: string, runId: string): Promise<void> 
       .where(and(eq(watchRuns.id, runId), eq(watchRuns.state, 'awaiting_approval')))
       .returning({ id: watchRuns.id });
     if (!moved) throw new ConflictError('This run is not waiting for approval');
-    await audit(tx, { brandId, actor: 'operator', action: 'research.run.confirm', objectType: 'watch_run', objectId: runId, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'research.run.confirm', objectType: 'watch_run', objectId: runId, result: 'ok' });
     return r;
   });
   await DBOS.send(run.workflowId ?? runId, 'confirmed', 'approval');
@@ -82,7 +83,7 @@ export async function setSchedule(tx: Tx, brandId: string, s: { enabled: boolean
   if (!Number.isInteger(s.weekday) || s.weekday < 0 || s.weekday > 6) throw new ValidationError('weekday is 0 (Sunday) to 6 (Saturday)');
   if (!Number.isInteger(s.hour) || s.hour < 0 || s.hour > 23) throw new ValidationError('hour is 0 to 23');
   await tx.insert(watchSchedules).values({ brandId, ...s }).onConflictDoUpdate({ target: watchSchedules.brandId, set: s });
-  await audit(tx, { brandId, actor: 'operator', action: 'research.schedule.set', objectType: 'watch_schedule', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.schedule.set', objectType: 'watch_schedule', objectId: brandId, result: 'ok' });
   return getSchedule(tx, brandId);
 }
 

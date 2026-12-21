@@ -75,6 +75,8 @@ export const approveSettings = pgTable(
     pausedAt: timestamptz('paused_at'),
     maxAgeDays: integer('max_age_days').notNull().default(14),
     approvers: jsonb('approvers').$type<string[]>().notNull().default([]),
+    // An Owner may approve a version they wrote themselves only while this is on. Off by default.
+    ownerSelfApprove: boolean('owner_self_approve').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('approve_settings_brand').on(t.brandId), ...brandPolicies('approve_settings')],

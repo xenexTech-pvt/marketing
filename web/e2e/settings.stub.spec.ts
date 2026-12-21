@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './signed';
 
 // The Models and Integrations screens against a stubbed API. Bodies follow server/openapi.json.
 const B = 'brand-1';

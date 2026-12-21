@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './signed';
 import { label, languageName } from '../src/lib/labels';
 import { groupNpr, sumMoney } from '../src/lib/money';
 import { addDays, dayKey, formatYmd, instantLabel, weekRange, weekStartOf, wallToIso } from '../src/lib/time';

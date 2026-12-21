@@ -6,6 +6,7 @@ import { audit } from '../audit/index.ts';
 import { listSubjects } from '../knowledge/index.ts';
 import { listOpportunities } from '../research/index.ts';
 import { isDay } from './dates.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Campaign = typeof campaigns.$inferSelect;
 type Fields = Pick<typeof campaigns.$inferInsert, 'name' | 'objective' | 'status' | 'startsOn' | 'endsOn' | 'segmentId' | 'budgetNpr' | 'primaryKpi' | 'kpiTarget' | 'kpiBaseline'>;
@@ -33,7 +34,7 @@ export async function createCampaign(
     if (opp.status !== 'accepted') throw new ValidationError(`The opportunity is ${opp.status}; accept it first`);
   }
   const [row] = await tx.insert(campaigns).values({ ...i, brandId }).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.campaign.create', objectType: 'campaign', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.campaign.create', objectType: 'campaign', objectId: row!.id, result: 'ok' });
   return row!;
 }
 
@@ -50,10 +51,10 @@ export async function updateCampaign(tx: Tx, brandId: string, id: string, patch:
   const set: Record<string, unknown> = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
   // A new budget gives a refused task another chance: the over-budget banner goes until a task is refused again.
   if (patch.budgetNpr !== undefined) Object.assign(set, { capBlockedAt: null, capBlockedNpr: null });
-  if (patch.status === 'paused' && cur.status !== 'paused') Object.assign(set, { pausedAt: new Date(), pausedBy: 'operator' });
+  if (patch.status === 'paused' && cur.status !== 'paused') Object.assign(set, { pausedAt: new Date(), pausedBy: currentActor() });
   if (patch.status && patch.status !== 'paused' && cur.status === 'paused') Object.assign(set, { pausedAt: null, pausedBy: null });
   const [row] = Object.keys(set).length ? await tx.update(campaigns).set(set).where(eq(campaigns.id, id)).returning() : [cur];
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.campaign.update', objectType: 'campaign', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.campaign.update', objectType: 'campaign', objectId: id, result: 'ok' });
   return row!;
 }
 

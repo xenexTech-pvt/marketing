@@ -7,6 +7,7 @@ import { ConflictError, NotFoundError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { safeLink } from './channels.ts';
 import { nextState, type JobState, type Outcome } from './state.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Job = typeof publishJobs.$inferSelect;
 
@@ -26,7 +27,7 @@ export async function getJob(tx: Tx, brandId: string, id: string): Promise<Job> 
 }
 
 /** One audit event per state change: the job, its draft version, and its payload hash. */
-export function auditJob(tx: Tx, brandId: string, job: Job, action: string, from: JobState | null, to: JobState, note?: string | null, actor = 'operator') {
+export function auditJob(tx: Tx, brandId: string, job: Job, action: string, from: JobState | null, to: JobState, note?: string | null, actor = currentActor()) {
   return audit(tx, {
     brandId, actor, action: `publish.job.${action}`, objectType: 'publish_job', objectId: job.id, objectVersion: job.draftVersion, result: 'ok',
     reason: JSON.stringify({ from, to, hash: job.payloadHash, ...(note ? { note } : {}) }),

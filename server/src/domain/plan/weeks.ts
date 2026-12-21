@@ -8,6 +8,7 @@ import { checkBalance, type PlanItem, type Violation } from './balance.ts';
 import { assertSegment, getCampaign } from './campaigns.ts';
 import { addDays, isDay, weekdayOf } from './dates.ts';
 import { getSettings } from './settings.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type WeekPlan = typeof weekPlans.$inferSelect;
 type ItemInput = Partial<Pick<PlanItem, 'format' | 'pillar' | 'funnel' | 'intent' | 'segmentId' | 'campaignId' | 'idea' | 'cta' | 'factIds'>>;
@@ -70,7 +71,7 @@ async function invalidate(tx: Tx, brandId: string, read: WeekPlan): Promise<void
   const { plan: current } = await currentPlans(tx, brandId, plan.weekStart);
   if (current && current.id !== plan.id) throw new ConflictError('A newer draft exists for this week; edit that one');
   await tx.update(weekPlans).set({ status: 'draft', approvedAt: null }).where(eq(weekPlans.id, plan.id));
-  await audit(tx, { brandId, actor: 'operator', action: 'approval_invalidated', objectType: 'week_plan', objectId: plan.id, objectVersion: plan.version, result: 'ok', reason: 'item changed' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'approval_invalidated', objectType: 'week_plan', objectId: plan.id, objectVersion: plan.version, result: 'ok', reason: 'item changed' });
 }
 
 export async function getPlan(tx: Tx, brandId: string, id: string): Promise<WeekPlan> {
@@ -99,7 +100,7 @@ export async function addItem(tx: Tx, brandId: string, weekStart: string, i: Ite
   } else await invalidate(tx, brandId, plan);
   const existing = await listItems(tx, plan!.id);
   const [row] = await tx.insert(planItems).values({ ...i, brandId, weekPlanId: plan!.id, position: existing.length, origin: 'owner' }).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.item.add', objectType: 'plan_item', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.item.add', objectType: 'plan_item', objectId: row!.id, result: 'ok' });
   return row!;
 }
 
@@ -117,7 +118,7 @@ export async function editItem(tx: Tx, brandId: string, id: string, patch: ItemI
   await invalidate(tx, brandId, plan);
   const set = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined));
   const [row] = Object.keys(set).length ? await tx.update(planItems).set(set).where(eq(planItems.id, id)).returning() : [item];
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.item.edit', objectType: 'plan_item', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.item.edit', objectType: 'plan_item', objectId: id, result: 'ok' });
   return row!;
 }
 
@@ -125,7 +126,7 @@ export async function removeItem(tx: Tx, brandId: string, id: string): Promise<v
   const item = await getItem(tx, brandId, id);
   await invalidate(tx, brandId, await getPlan(tx, brandId, item.weekPlanId));
   await tx.delete(planItems).where(eq(planItems.id, id));
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.item.remove', objectType: 'plan_item', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.item.remove', objectType: 'plan_item', objectId: id, result: 'ok' });
 }
 
 /** The reason a week cannot be approved now, or null. */
@@ -148,6 +149,6 @@ export async function approveWeek(tx: Tx, brandId: string, weekStart: string, fa
   await tx.update(weekPlans).set({ status: 'replaced' })
     .where(and(eq(weekPlans.brandId, brandId), eq(weekPlans.weekStart, weekStart), eq(weekPlans.status, 'approved')));
   const [row] = await tx.update(weekPlans).set({ status: 'approved', approvedAt: new Date() }).where(eq(weekPlans.id, plan!.id)).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.week.approve', objectType: 'week_plan', objectId: plan!.id, objectVersion: plan!.version, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.week.approve', objectType: 'week_plan', objectId: plan!.id, objectVersion: plan!.version, result: 'ok' });
   return row!;
 }

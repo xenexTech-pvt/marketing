@@ -15,6 +15,7 @@ import { estimateBrief, currentBrief, type BriefBody } from './brief.ts';
 import { getCampaign, type Campaign } from './campaigns.ts';
 import { latestRun } from './draft.ts';
 import { getStrategy } from './strategy.ts';
+import { currentActor } from '../../auth/context.ts';
 
 const nprMoney = (npr: string): string => Number(npr).toFixed(2);
 
@@ -48,7 +49,7 @@ export async function assertCanSpend(brandId: string, campaignId: string, estima
   if (!blocked.startsWith('The campaign is paused'))
     await withBrand(brandId, async (tx) => {
       await tx.update(campaigns).set({ capBlockedAt: new Date(), capBlockedNpr: estimate.npr }).where(and(eq(campaigns.id, campaignId), eq(campaigns.brandId, brandId)));
-      await audit(tx, { brandId, actor: 'operator', action: 'plan.campaign.cap_blocked', objectType: 'campaign', objectId: campaignId, result: 'denied', reason: 'budget cap' });
+      await audit(tx, { brandId, actor: currentActor(), action: 'plan.campaign.cap_blocked', objectType: 'campaign', objectId: campaignId, result: 'denied', reason: 'budget cap' });
     });
   throw new BudgetError(blocked);
 }

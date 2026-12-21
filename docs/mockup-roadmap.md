@@ -4,9 +4,9 @@ Source: the "AI Marketing OS product walkthrough" design canvas (27 screens, S01
 
 Rules for every phase: follow `CLAUDE.md` (brand data inside `withBrand`, model calls through `extract` and `generateImages`, publishing only through `validApproval`, migrations generated). Each new screen needs the mockup's ready, loading, empty, error and (once roles exist) denied states, and a Playwright spec. Mockup screens carry numbered notes: read them with the screen and copy the rules into the module's design doc.
 
-## Decision 2026-12-21: login stays out
+## Sign-in and access
 
-The owner opted out of login for now. Not planned until they say so: S01 Sign-in, users, roles, MFA, tenant from the request, separate approvers, and the denied state on every screen. The product keeps one tenant (`TENANT_SLUG`) and the actor `operator`. Phase 3 item 1 and the S27 people and roles parts below are on hold; the API must stay behind something that authenticates until that changes (`docs/status.md` section 4).
+S01 and S27 now use invitation-only Better Auth with an Owner per tenant, brand roles and optional TOTP. See the rollout in docs/status.md.
 
 ## Progress
 
@@ -58,7 +58,7 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 
 Before the API is exposed or a second tenant exists (`docs/status.md` section 4):
 
-1. On hold (login is out, see the decision above): login, users, roles, MFA, tenant from the request (S01, S27). It would replace the `operator` actor in audit and approval rows and unlock the denied states and separate approvers.
+1. Sign-in, Account and People & roles implemented locally.
 2. Workflows (S21): one list of runs across modules, pause, resume, emergency pause.
 3. Models (S23): routing and privacy tiers, per-brand choice. AI roles and prompts as data with versions (S22).
 4. Integrations (S24) beyond Meta, secrets vault.

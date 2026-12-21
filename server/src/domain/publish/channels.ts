@@ -6,6 +6,7 @@ import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { isPlatform, type Platform } from './capabilities.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Channel = typeof publishChannels.$inferSelect;
 
@@ -80,7 +81,7 @@ export async function createChannel(
     .onConflictDoNothing()
     .returning();
   if (!c) throw taken(i.platform, i.accountName.trim());
-  await audit(tx, { brandId, actor: 'operator', action: 'publish.channel.create', objectType: 'channel', objectId: c.id, result: 'ok', reason: `${c.platform} ${c.accountName}` });
+  await audit(tx, { brandId, actor: currentActor(), action: 'publish.channel.create', objectType: 'channel', objectId: c.id, result: 'ok', reason: `${c.platform} ${c.accountName}` });
   return c;
 }
 
@@ -106,7 +107,7 @@ export async function updateChannel(
   }
   const [row] = await tx.update(publishChannels).set(v).where(and(eq(publishChannels.id, id), eq(publishChannels.brandId, brandId))).returning();
   await audit(tx, {
-    brandId, actor: 'operator', action: 'publish.channel.update', objectType: 'channel', objectId: id, result: 'ok',
+    brandId, actor: currentActor(), action: 'publish.channel.update', objectType: 'channel', objectId: id, result: 'ok',
     reason: Object.keys(v).filter((k) => k !== 'lastVerifiedAt').map((k) => (k === 'status' ? `status ${c.status} → ${v.status}` : k)).join(', '),
   });
   return row!;

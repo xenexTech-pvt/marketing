@@ -5,6 +5,7 @@ import type { Tx } from '../../../db/tenant.ts';
 import { ValidationError } from '../../../http/errors.ts';
 import { audit } from '../../audit/index.ts';
 import { contrast, suggestRoles, toCmyk, toRgb } from './colour.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 export { contrast, cssColours, cssHex, extractPalette, toCmyk, toRgb } from './colour.ts';
 
@@ -66,6 +67,6 @@ export async function setPalette(tx: Tx, brandId: string, colours: { hex: string
       else await tx.insert(paletteColours).values({ brandId, hex: c.hex, role: c.role, origin: 'owner' });
     }
   }
-  await audit(tx, { brandId, actor: 'operator', action: 'palette.update', objectType: 'palette', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'palette.update', objectType: 'palette', objectId: brandId, result: 'ok' });
   return getPalette(tx, brandId);
 }

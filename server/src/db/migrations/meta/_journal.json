@@ -85,6 +85,13 @@
       "when": 1797827571405,
       "tag": "0011_acoustic_morbius",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797829910301,
+      "tag": "0012_daily_the_order",
+      "breakpoints": true
     }
   ]
 }

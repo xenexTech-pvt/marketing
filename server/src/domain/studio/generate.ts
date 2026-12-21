@@ -1,3 +1,4 @@
+import { currentActor } from '../../auth/context.ts';
 // Copy generation: the estimate and the one model call per plan item (a workflow step each).
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
@@ -141,7 +142,7 @@ export type ItemResult =
  * cannot end the run. Only a refusal or an off-schema answer is final; an outage, the monthly cap and
  * anything unknown can be retried.
  */
-export async function generateOne(brandId: string, runId: string, planItemId: string, facts: ApprovedFact[]): Promise<ItemResult> {
+export async function generateOne(brandId: string, runId: string, planItemId: string, facts: ApprovedFact[], author=currentActor()): Promise<ItemResult> {
   try {
     if (!facts.length) throw new ValidationError(NO_FACTS);
     const { item, env } = await withBrand(brandId, async (tx) => {
@@ -155,7 +156,7 @@ export async function generateOne(brandId: string, runId: string, planItemId: st
       await assertDraftable(tx, brandId, planItemId); // the week may have gone back to draft during the call
       const b = buildContent(item, env.languages, object, facts);
       const [d] = await tx.insert(studioDrafts).values({ brandId, planItemId, kind: b.kind }).returning({ id: studioDrafts.id });
-      await tx.insert(studioVersions).values({ brandId, draftId: d!.id, version: 1, origin: 'model', content: b.content, leftOut: b.leftOut });
+      await tx.insert(studioVersions).values({ author, brandId, draftId: d!.id, version: 1, origin: 'model', content: b.content, leftOut: b.leftOut });
       await audit(tx, { brandId, actor: 'system', action: 'studio.draft.create', objectType: 'studio_draft', objectId: d!.id, objectVersion: 1, result: 'ok', reason: `${b.leftOut.length} left out` });
       return { planItemId, ok: true as const, draftId: d!.id, missing: b.missing };
     });

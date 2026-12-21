@@ -53,7 +53,7 @@ describe('facts', () => {
 
     const keep = conflicting.find((f) => f.value === 4500)!;
     const kept = await withBrand(brand, (tx) => resolveConflict(tx, brand, { keepFactId: keep.id }));
-    expect(kept).toMatchObject({ status: 'approved', value: 4500, verifiedBy: 'operator' });
+    expect(kept).toMatchObject({ status: 'approved', value: 4500, verifiedBy: 'system' });
     const current = (await list(brand)).items;
     expect(current.map((f) => [f.value, f.status]).sort()).toEqual([[4500, 'approved'], [5000, 'rejected']]);
     expect((await approved(brand)).map((f) => f.value)).toEqual([4500]);

@@ -18,6 +18,7 @@ import { addColours, cssColours, cssHex, extractPalette } from '../palette/index
 import { templateFacts } from '../template.ts';
 import { EXTRACTION_SYSTEM, Extraction, isFile, sourceParts, toProposed } from './prompt.ts';
 import { fontFamilies, logoCandidates, stylesheetLinks } from './site.ts';
+import { currentActor } from '../../../auth/context.ts';
 
 export { EXTRACTION_SYSTEM } from './prompt.ts';
 
@@ -39,7 +40,6 @@ type ProposeCounts = Pick<Counts, 'unverified' | 'inferred' | 'conflicts' | 'unc
 const ZERO: Counts = {
   pages: 0, pagesFailed: 0, files: 0, batches: 0, unverified: 0, inferred: 0, conflicts: 0, unchanged: 0, dropped: 0, colours: 0, logos: 0,
 };
-const OPERATOR = 'operator';
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
 // ── Reading ────────────────────────────────────────────────────────────────
@@ -105,7 +105,7 @@ export async function createRun(
     .returning({ id: importRuns.id });
   const workflowId = `brand-import:${row!.id}:fetch`;
   await tx.update(importRuns).set({ workflowId }).where(eq(importRuns.id, row!.id));
-  await audit(tx, { brandId, actor: OPERATOR, action: 'import.start', objectType: 'import', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'import.start', objectType: 'import', objectId: row!.id, result: 'ok' });
   return { runId: row!.id, workflowId };
 }
 
@@ -122,7 +122,7 @@ export async function confirmRun(tx: Tx, brandId: string, runId: string, workflo
     .where(and(eq(importRuns.id, runId), eq(importRuns.state, 'awaiting_approval')))
     .returning({ id: importRuns.id });
   if (!done.length) throw new ConflictError('The import was confirmed or cancelled meanwhile');
-  await audit(tx, { brandId, actor: OPERATOR, action: 'import.confirm', objectType: 'import', objectId: runId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'import.confirm', objectType: 'import', objectId: runId, result: 'ok' });
 }
 
 const SETTLED = ['completed', 'cancelled', 'failed_final'] as const;
@@ -137,7 +137,7 @@ export async function cancelRun(tx: Tx, brandId: string, runId: string): Promise
     .where(and(eq(importRuns.id, runId), eq(importRuns.state, run.state)))
     .returning();
   if (!row) throw new ConflictError('The import changed meanwhile; reload it');
-  await audit(tx, { brandId, actor: OPERATOR, action: 'import.cancel', objectType: 'import', objectId: runId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'import.cancel', objectType: 'import', objectId: runId, result: 'ok' });
   return row;
 }
 
@@ -151,7 +151,7 @@ export async function reopenRun(tx: Tx, brandId: string, runId: string): Promise
     .where(and(eq(importRuns.id, runId), eq(importRuns.state, 'failed_retryable')))
     .returning();
   if (!row) throw new ConflictError('The import changed meanwhile; reload it');
-  await audit(tx, { brandId, actor: OPERATOR, action: 'import.retry', objectType: 'import', objectId: runId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'import.retry', objectType: 'import', objectId: runId, result: 'ok' });
   return row;
 }
 
@@ -201,7 +201,7 @@ export async function markFailed(brandId: string, runId: string, e: unknown): Pr
       .where(and(eq(importRuns.id, runId), eq(importRuns.state, 'running')))
       .returning({ id: importRuns.id });
     if (done.length)
-      await audit(tx, { brandId, actor: OPERATOR, action: 'import.fail', objectType: 'import', objectId: runId, result: 'failed', reason: message });
+      await audit(tx, { brandId, actor: currentActor(), action: 'import.fail', objectType: 'import', objectId: runId, result: 'failed', reason: message });
   });
 }
 
@@ -289,7 +289,7 @@ export async function estimateStage(brandId: string, runId: string): Promise<voi
       .returning({ id: importRuns.id });
     if (!done.length) throw new RunStopped('The import is no longer running');
     await audit(tx, {
-      brandId, actor: OPERATOR, action: 'import.estimate', objectType: 'import', objectId: runId, result: 'ok', reason: blocked ?? undefined,
+      brandId, actor: currentActor(), action: 'import.estimate', objectType: 'import', objectId: runId, result: 'ok', reason: blocked ?? undefined,
     });
   });
 }
@@ -404,6 +404,6 @@ export async function finishStage(brandId: string, runId: string, found: Partial
       .where(and(eq(importRuns.id, runId), eq(importRuns.state, 'running')))
       .returning({ id: importRuns.id });
     if (!done.length) throw new RunStopped('The import is no longer running');
-    await audit(tx, { brandId, actor: OPERATOR, action: 'import.complete', objectType: 'import', objectId: runId, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'import.complete', objectType: 'import', objectId: runId, result: 'ok' });
   });
 }

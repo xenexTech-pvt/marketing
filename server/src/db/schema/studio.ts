@@ -50,6 +50,8 @@ export const studioDrafts = pgTable(
     currentVersion: integer('current_version').notNull().default(1),
     readyVersion: integer('ready_version'),
     readyAt: timestamp('ready_at', { withTimezone: true }),
+    // The actor who marked the current version ready (audit-style label), null for rows from before sign-in.
+    readyBy: text('ready_by'),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('studio_drafts_item').on(t.brandId, t.planItemId), ...brandPolicies('studio_drafts')],
@@ -66,6 +68,8 @@ export const studioVersions = pgTable(
     content: jsonb('content').$type<DraftContent>().notNull(),
     leftOut: jsonb('left_out').$type<LeftOut[]>().notNull().default([]),
     renders: jsonb('renders').$type<RenderRecord[]>().notNull().default([]),
+    // Who made this version: the actor label of the person who edited it or started its generation; `system` or null otherwise.
+    author: text('author'),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('studio_versions_draft').on(t.draftId, t.version), ...brandPolicies('studio_versions')],

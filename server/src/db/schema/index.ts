@@ -9,3 +9,5 @@ export * from './settings.ts';
 export * from './results.ts';
 export * from './inbox.ts';
 export * from './roles.ts';
+export * from './auth.ts';
+export * from './people.ts';

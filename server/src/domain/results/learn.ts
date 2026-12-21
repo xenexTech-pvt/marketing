@@ -13,6 +13,7 @@ import { asciiDigits, cleanCut, foldText } from '../../text/normalise.ts';
 import { audit } from '../audit/index.ts';
 import { METRICS, type MetricKey } from './metrics.ts';
 import { postsWithMetrics, type Post } from './overview.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Learning = typeof learnings.$inferSelect;
 
@@ -103,7 +104,7 @@ export async function learn(brandId: string, now = new Date()): Promise<{ create
   return withBrand(brandId, async (tx) => {
     const { kept, dropped } = keepLearnings(object.learnings, posts, shown, existing);
     const created = kept.length ? await tx.insert(learnings).values(kept.map((k) => ({ ...k, brandId, batchId }))).returning() : [];
-    await audit(tx, { brandId, actor: 'operator', action: 'results.learn', objectType: 'learning_batch', objectId: batchId, result: 'ok', reason: `${created.length} kept, ${dropped} dropped` });
+    await audit(tx, { brandId, actor: currentActor(), action: 'results.learn', objectType: 'learning_batch', objectId: batchId, result: 'ok', reason: `${created.length} kept, ${dropped} dropped` });
     return { created, dropped };
   });
 }
@@ -116,7 +117,7 @@ export async function decideLearning(tx: Tx, brandId: string, id: string, status
   if (!isUuid(id)) throw new NotFoundError('learning', id);
   const [row] = await tx.update(learnings).set({ status, decidedAt: new Date() }).where(and(eq(learnings.id, id), eq(learnings.brandId, brandId), inArray(learnings.status, ['proposed', 'accepted', 'rejected']))).returning();
   if (!row) throw new NotFoundError('learning', id);
-  await audit(tx, { brandId, actor: 'operator', action: `results.learning.${status}`, objectType: 'learning', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: `results.learning.${status}`, objectType: 'learning', objectId: id, result: 'ok' });
   return row;
 }
 

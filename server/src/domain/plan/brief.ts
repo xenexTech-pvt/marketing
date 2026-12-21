@@ -12,6 +12,7 @@ import { listOpportunities } from '../research/index.ts';
 import { getCampaign } from './campaigns.ts';
 import { briefSections } from './enums.ts';
 import { data } from './steps.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Statement = { text: string; factIds?: string[] };
 export type BriefBody = Record<(typeof briefSections)[number], Statement[]>;
@@ -135,15 +136,15 @@ export async function editBrief(tx: Tx, brandId: string, campaignId: string, edi
   const { body, leftOut } = buildBrief({ draft: edit, facts });
   if (draft) {
     const [row] = await tx.update(campaignBriefs).set({ body, leftOut }).where(eq(campaignBriefs.id, draft.id)).returning();
-    await audit(tx, { brandId, actor: 'operator', action: 'plan.brief.edit', objectType: 'campaign_brief', objectId: draft.id, objectVersion: draft.version, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'plan.brief.edit', objectType: 'campaign_brief', objectId: draft.id, objectVersion: draft.version, result: 'ok' });
     return row!;
   }
   if (approved) {
     await tx.update(campaignBriefs).set({ status: 'replaced' }).where(eq(campaignBriefs.id, approved.id));
-    await audit(tx, { brandId, actor: 'operator', action: 'approval_invalidated', objectType: 'campaign_brief', objectId: approved.id, objectVersion: approved.version, result: 'ok', reason: 'edited' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'approval_invalidated', objectType: 'campaign_brief', objectId: approved.id, objectVersion: approved.version, result: 'ok', reason: 'edited' });
   }
   const row = await insertVersion(tx, brandId, campaignId, body, leftOut);
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.brief.edit', objectType: 'campaign_brief', objectId: row.id, objectVersion: row.version, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.brief.edit', objectType: 'campaign_brief', objectId: row.id, objectVersion: row.version, result: 'ok' });
   return row;
 }
 
@@ -158,6 +159,6 @@ export async function approveBrief(tx: Tx, brandId: string, campaignId: string, 
   await tx.update(campaignBriefs).set({ status: 'replaced' })
     .where(and(eq(campaignBriefs.brandId, brandId), eq(campaignBriefs.campaignId, campaignId), eq(campaignBriefs.status, 'approved')));
   const [row] = await tx.update(campaignBriefs).set({ status: 'approved', approvedAt: new Date() }).where(eq(campaignBriefs.id, draft.id)).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.brief.approve', objectType: 'campaign_brief', objectId: draft.id, objectVersion: draft.version, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.brief.approve', objectType: 'campaign_brief', objectId: draft.id, objectVersion: draft.version, result: 'ok' });
   return row!;
 }

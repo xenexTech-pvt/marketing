@@ -9,6 +9,7 @@ import { ConflictError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { getSettings } from './settings.ts';
 import type { Approval } from './state.ts';
+import { currentActor, actorUserId, principal } from '../../auth/context.ts';
 
 /** A reply approval lapses quickly: the thread it answers moves on. */
 export const REPLY_APPROVAL_HOURS = 48;
@@ -28,18 +29,21 @@ const latest = async (tx: Tx, brandId: string, replyId: string, revision: number
 };
 
 /** Records the owner's approval of this reply text for this target. Refused while approvals are paused. */
-export async function approveReply(tx: Tx, brandId: string, t: ReplyTarget, sentHash: string): Promise<Approval> {
-  if ((await getSettings(tx, brandId)).paused) throw new ConflictError('Approvals are paused for this brand');
+export async function approveReply(tx: Tx, brandId: string, t: ReplyTarget, sentHash: string, author?:string): Promise<Approval> {
+  const settings=await getSettings(tx,brandId);
+  const who=principal();
+  if(who && actorUserId(author)===who.userId && !(who.isOwner && settings.ownerSelfApprove)) throw new ConflictError('Another person must approve this reply');
+  if (settings.paused) throw new ConflictError('Approvals are paused for this brand');
   const hash = replyHash(t);
   if (hash !== sentHash) throw new ConflictError('The reply changed since you opened it: reload it');
   const before = await latest(tx, brandId, t.replyId, t.revision);
   const now = new Date();
   const [row] = await tx.insert(approvals).values({
     brandId, objectType: 'inbox_reply', objectId: t.replyId, objectVersion: t.revision, seq: (before?.seq ?? 0) + 1, payloadHash: hash,
-    channelId: t.channelId, decision: 'approved', risk: 'medium', decidedBy: 'operator', decidedAt: now, expiresAt: new Date(now.getTime() + REPLY_APPROVAL_HOURS * 3_600_000),
+    channelId: t.channelId, decision: 'approved', risk: 'medium', decidedBy: currentActor(), decidedAt: now, expiresAt: new Date(now.getTime() + REPLY_APPROVAL_HOURS * 3_600_000),
   }).onConflictDoNothing().returning();
   if (!row) throw new ConflictError('This reply was decided at the same moment: reload it');
-  await audit(tx, { brandId, actor: 'operator', action: 'approve.approved', objectType: 'inbox_reply', objectId: t.replyId, objectVersion: t.revision, result: 'ok', reason: `payload ${hash}` });
+  await audit(tx, { brandId, actor: currentActor(), action: 'approve.approved', objectType: 'inbox_reply', objectId: t.replyId, objectVersion: t.revision, result: 'ok', reason: `payload ${hash}` });
   return row;
 }
 

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { F1, facts } from '../../../test/fixtures/plan/facts.ts';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { mockAi } from '../../ai/index.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { addItem } from './weeks.ts';

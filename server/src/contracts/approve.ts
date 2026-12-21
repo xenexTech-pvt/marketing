@@ -169,7 +169,7 @@ export const BulkResult = z.object({ bulkId: z.string(), decisions: z.array(Deci
 // ---------- settings
 export const Settings = z
   .object({
-    maxAgeDays: z.number().int().min(1).max(90).openapi({ description: 'How many days an approval stays valid at most. Default 14.' }),
+    ownerSelfApprove: z.boolean().optional(), maxAgeDays: z.number().int().min(1).max(90).openapi({ description: 'How many days an approval stays valid at most. Default 14.' }),
     approvers: z.array(z.string().trim().min(1).max(100)).max(20).openapi({ description: 'Names of the people who approve.' }),
   })
   .openapi('ApproveSettings');

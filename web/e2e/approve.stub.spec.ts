@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from './signed';
 
 // Screens against a stubbed API. Bodies follow server/openapi.json; the server branch is not needed.
 const B = 'brand-1';
@@ -328,7 +328,7 @@ test('the settings screen, linked from the queue, saves the approvers and the va
   await page.getByLabel('Days an approval stays valid').fill('7');
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByRole('status')).toContainText('Saved.');
-  expect(w.bodies['PUT /approve/settings']).toEqual([{ maxAgeDays: 7, approvers: ['Sita', 'Ram'] }]);
+  expect(w.bodies['PUT /approve/settings']).toEqual([{ ownerSelfApprove:false,maxAgeDays: 7, approvers: ['Sita', 'Ram'] }]);
 });
 
 test('a draft Studio no longer has shows its history instead of failing', async ({ page }) => {

@@ -15,23 +15,24 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title="Approve settings" description="Who approves, and how long an approval stays valid before it has to be given again." />
-      <Async q={q} what="settings">{(s) => <Form brandId={brandId} approvers={s.approvers} days={s.maxAgeDays} />}</Async>
+      <Async q={q} what="settings">{(s) => <Form initial={s.ownerSelfApprove??false} brandId={brandId} approvers={s.approvers} days={s.maxAgeDays} />}</Async>
     </>
   );
 }
 
-function Form({ brandId, approvers, days }: { brandId: string; approvers: string[]; days: number }) {
+function Form({ brandId, approvers, days, initial }: { initial:boolean; brandId: string; approvers: string[]; days: number }) {
+  const [ownerSelfApprove,allow]=useState(initial);
   const [names, setNames] = useState(approvers.join('\n'));
   const [maxAgeDays, setDays] = useState(days);
   const [saved, setSaved] = useState(false);
   useEffect(() => setSaved(false), [names, maxAgeDays]);
   const list = names.split('\n').map((n) => n.trim()).filter(Boolean);
   const invalid = !Number.isInteger(maxAgeDays) || maxAgeDays < 1 || maxAgeDays > 90 || list.length > 20 || list.some((n) => n.length > 100);
-  const save = useAct(brandId, () => unwrap(api.PUT('/api/brands/{brandId}/approve/settings', { params: { path: { brandId } }, body: { maxAgeDays, approvers: list } })));
+  const save = useAct(brandId, () => unwrap(api.PUT('/api/brands/{brandId}/approve/settings', { params: { path: { brandId } }, body: { ownerSelfApprove, maxAgeDays, approvers: list } })));
   return (
     <form className="grid max-w-xl gap-6" onSubmit={(e) => { e.preventDefault(); if (!invalid) save.mutate(undefined, { onSuccess: () => setSaved(true) }); }}>
       <div className="field">
-        <label className="label" htmlFor="approvers">Approvers</label>
+        <label><input type="checkbox" checked={ownerSelfApprove} onChange={e=>allow(e.target.checked)}/> Allow Owners to approve their own versions</label><label className="label" htmlFor="approvers">Approvers</label>
         <textarea id="approvers" className="input h-auto min-h-28 py-2" value={names} onChange={(e) => setNames(e.target.value)} />
         <p className="hint">One name on each line, up to 20.</p>
       </div>

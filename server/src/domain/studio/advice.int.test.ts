@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { studioBrand } from '../../../test/fixtures/studio/setup.ts';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { mockAi } from '../../ai/index.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { objectKey, putObject } from '../../storage/index.ts';

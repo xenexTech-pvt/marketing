@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { extract, mockAi } from '../../ai/index.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { isFinal } from '../../workflows/index.ts';
 import { roleOf } from './catalog.ts';
 import { RoleOffError } from './guard.ts';

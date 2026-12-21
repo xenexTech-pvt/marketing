@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../../test/helpers.ts';
-import { createApp } from '../../../app.ts';
+import { createApp } from '../../../test-app.ts';
 import { config } from '../../../config.ts';
 import { withBrand } from '../../../db/tenant.ts';
 import { open } from '../../../secrets.ts';

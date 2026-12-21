@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fakeRenderer, studioBrand } from '../test/fixtures/studio/setup.ts';
 import { launchTestWorkflows, testDb, type TestDb } from '../test/helpers.ts';
 import { mockAi } from './ai/index.ts';
-import { createApp } from './app.ts';
+import { createApp } from './test-app.ts';
 import { withBrand } from './db/tenant.ts';
 import { MockConnector } from './domain/publish/connectors/index.ts';
 import { createChannel, dueJobs, sendJob, updateChannel } from './domain/publish/index.ts';
@@ -69,6 +69,7 @@ async function scheduledPost(o: { logo?: boolean } = {}) {
   await withBrand(s.brand, (tx) => markReady(tx, s.brand, draft!.id, s.facts));
 
   const channel = await withBrand(s.brand, (tx) => createChannel(tx, s.brand, { platform: 'instagram', accountName: '@shop', connector: 'mock' }));
+  await call('PUT',p+'/approve/settings',{ownerSelfApprove:true,maxAgeDays:14,approvers:[]});
   const preview = (await call('GET', `${p}/approve/queue/${draft!.id}`)).body;
   expect(preview.draft).toMatchObject({ canApprove: true, risk: 'low' });
   const approved = await call('POST', `${p}/approve/queue/${draft!.id}/approve`, { payloadHash: preview.draft.payloadHash, channelId: channel.id, scheduledAt: AT });

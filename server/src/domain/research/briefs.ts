@@ -12,6 +12,7 @@ import { estimateCost, remainingMonthlyCap } from '../costs/index.ts';
 import { createCampaign, type Campaign } from '../plan/index.ts';
 import { BriefAnswer, briefCsv, checkBrief } from './brief-check.ts';
 import { buildBriefEvidence, type BriefItem } from './brief-evidence.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type ResearchBrief = typeof researchBriefs.$inferSelect;
 export type BriefInput = { question: string; scope: string; budgetCapNpr: number; freshnessMonths: number };
@@ -55,7 +56,7 @@ export async function createBrief(tx: Tx, brandId: string, raw: BriefInput): Pro
     throw new ValidationError(`This research may cost up to NPR ${estimate.npr}, above your cap of NPR ${i.budgetCapNpr.toFixed(2)}. Raise the cap or narrow the question`);
   const [row] = await tx.insert(researchBriefs)
     .values({ brandId, ...i, budgetCapNpr: i.budgetCapNpr.toFixed(2), state: 'awaiting_approval', estimate, counts: { evidence: items.length } }).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'research.brief.create', objectType: 'research_brief', objectId: row!.id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.create', objectType: 'research_brief', objectId: row!.id, result: 'ok' });
   return row!;
 }
 
@@ -96,7 +97,7 @@ export async function confirmBrief(brandId: string, id: string): Promise<Researc
     if (npr > Number(left.npr)) throw new BudgetError(`This research may cost up to NPR ${npr}; NPR ${left.npr} of this month's AI budget is left`);
     const moved = await move(tx, brandId, id, ['awaiting_approval'], { state: 'running', startedAt: new Date(), error: null });
     if (!moved) throw new ConflictError('This research is not waiting for approval');
-    await audit(tx, { brandId, actor: 'operator', action: 'research.brief.confirm', objectType: 'research_brief', objectId: id, result: 'ok' });
+    await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.confirm', objectType: 'research_brief', objectId: id, result: 'ok' });
     return { b: moved, items: await buildBriefEvidence(tx, brandId) };
   });
   const { b } = run;
@@ -132,7 +133,7 @@ export async function cancelBrief(tx: Tx, brandId: string, id: string): Promise<
   await getBrief(tx, brandId, id);
   const row = await move(tx, brandId, id, ['awaiting_approval'], { state: 'cancelled', finishedAt: new Date() });
   if (!row) throw new ConflictError('Only a brief waiting for approval can be cancelled');
-  await audit(tx, { brandId, actor: 'operator', action: 'research.brief.cancel', objectType: 'research_brief', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.cancel', objectType: 'research_brief', objectId: id, result: 'ok' });
   return row;
 }
 
@@ -146,14 +147,14 @@ export async function retryBrief(tx: Tx, brandId: string, id: string): Promise<R
   if (Number(estimate.npr) > Number(b.budgetCapNpr)) throw new ValidationError(`This research may now cost up to NPR ${estimate.npr}, above its cap of NPR ${b.budgetCapNpr}`);
   const row = await move(tx, brandId, id, ['failed_retryable'], { state: 'awaiting_approval', error: null, estimate, actual: null, finishedAt: null, startedAt: null });
   if (!row) throw new ConflictError('Only a brief that failed on a retryable error can be retried');
-  await audit(tx, { brandId, actor: 'operator', action: 'research.brief.retry', objectType: 'research_brief', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.retry', objectType: 'research_brief', objectId: id, result: 'ok' });
   return row;
 }
 
 export async function exportBrief(tx: Tx, brandId: string, id: string): Promise<{ filename: string; csv: string }> {
   const b = await getBrief(tx, brandId, id);
   if (b.state !== 'completed') throw new ConflictError('Only a finished research can be exported');
-  await audit(tx, { brandId, actor: 'operator', action: 'research.brief.export', objectType: 'research_brief', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.export', objectType: 'research_brief', objectId: id, result: 'ok' });
   return { filename: `research-${b.createdAt.toISOString().slice(0, 10)}-${b.id.slice(0, 8)}.csv`, csv: briefCsv(b) };
 }
 
@@ -174,9 +175,9 @@ export async function turnIntoCampaign(tx: Tx, brandId: string, id: string, i: {
     suggestedAction: 'Plan a campaign that answers what the research found.', whyItMatters: cleanCut(`Research question: ${b.question}`, 600),
     observationIds: [], confidence: best, kind: 'gap', status: 'accepted', decidedAt: new Date(),
   }).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'research.opportunity.accepted', objectType: 'opportunity', objectId: opp!.id, result: 'ok', reason: `from research brief ${id}` });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.opportunity.accepted', objectType: 'opportunity', objectId: opp!.id, result: 'ok', reason: `from research brief ${id}` });
   const campaign = await createCampaign(tx, brandId, { name: cleanCut(i.name?.trim() || b.question, 200), objective: i.objective, opportunityId: opp!.id });
   const [row] = await tx.update(researchBriefs).set({ campaignId: campaign.id }).where(eq(researchBriefs.id, id)).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'research.brief.to_campaign', objectType: 'research_brief', objectId: id, result: 'ok', reason: `campaign ${campaign.id}` });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.brief.to_campaign', objectType: 'research_brief', objectId: id, result: 'ok', reason: `campaign ${campaign.id}` });
   return { brief: row!, campaign };
 }

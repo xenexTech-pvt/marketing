@@ -10,7 +10,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../../http/errors
 import { logger } from '../../log.ts';
 import { cleanCut, plainText } from '../../text/normalise.ts';
 import { approveReply, replyHash, validReplyApproval, type ReplyTarget } from '../approve/index.ts';
-import { audit } from '../audit/index.ts';
+import { audit, replyAuthor } from '../audit/index.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { ConnectorError, getChannel } from '../publish/index.ts';
 import { composeReply, reflag, REPLY_MAX } from './draft.ts';
@@ -18,6 +18,7 @@ import { getItem, targetOf, type Item } from './items.ts';
 import { effectiveState } from './reply-state.ts';
 import { sourceFor } from './source.ts';
 import { HUMAN_ONLY_LABEL } from './triage.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Reply = typeof inboxReplies.$inferSelect;
 
@@ -77,7 +78,7 @@ export async function draftReply(brandId: string, itemId: string): Promise<void>
     const v = { text: draft.text, factIds: draft.factIds, flags: draft.flags, origin: 'model' as const, state: 'draft' as const, error: null, retryable: false, updatedAt: new Date() };
     if (before) await tx.update(inboxReplies).set({ ...v, revision: before.revision + 1 }).where(eq(inboxReplies.id, before.id));
     else await tx.insert(inboxReplies).values({ brandId, itemId, idempotencyKey: randomUUID(), ...v });
-    await audit(tx, { brandId, actor: 'operator', action: 'inbox.reply.draft', objectType: 'inbox_item', objectId: itemId, result: 'ok', reason: `${draft.flags.length} flagged` });
+    await audit(tx, { brandId, actor: currentActor(), action: 'inbox.reply.draft', objectType: 'inbox_item', objectId: itemId, result: 'ok', reason: `${draft.flags.length} flagged` });
   });
 }
 
@@ -96,7 +97,7 @@ export async function editReply(tx: Tx, brandId: string, itemId: string, text: s
   let row: Reply;
   if (before) [row] = await tx.update(inboxReplies).set({ ...v, revision: before.revision + 1 }).where(eq(inboxReplies.id, before.id)).returning();
   else [row] = await tx.insert(inboxReplies).values({ brandId, itemId, idempotencyKey: randomUUID(), ...v }).returning();
-  await audit(tx, { brandId, actor: 'operator', action: 'inbox.reply.edit', objectType: 'inbox_item', objectId: itemId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'inbox.reply.edit', objectType: 'inbox_item', objectId: itemId, result: 'ok' });
   return row!;
 }
 
@@ -112,7 +113,7 @@ export async function approveItemReply(tx: Tx, brandId: string, itemId: string, 
   if (r.state !== 'draft') throw new ConflictError(r.state === 'approved' ? 'This reply is already approved' : 'This reply cannot be approved now');
   if (r.flags.length) throw new ConflictError(`Not backed by an approved fact: ${r.flags.map((f) => `"${f.text}"`).join(', ')}. Reword or remove it, or approve the fact in Brand first.`);
   if (lapsedFacts(r, await approvedFacts(tx, brandId)).length) throw new ConflictError('A fact this reply cites is no longer approved');
-  await approveReply(tx, brandId, targetFor(item, r), i.payloadHash);
+  await approveReply(tx, brandId, targetFor(item, r), i.payloadHash,await replyAuthor(tx,brandId,itemId));
   const [row] = await tx.update(inboxReplies).set({ state: 'approved', updatedAt: new Date() }).where(and(eq(inboxReplies.id, r.id), eq(inboxReplies.state, 'draft'))).returning();
   if (!row) throw new ConflictError('This reply was changed at the same moment: reload it');
   return row;
@@ -144,7 +145,7 @@ export async function sendReply(brandId: string, itemId: string): Promise<Reply>
     const [claimed] = await tx.update(inboxReplies).set({ state: 'sending', claimedAt: new Date(), error: null, updatedAt: new Date() })
       .where(and(eq(inboxReplies.id, r.id), eq(inboxReplies.revision, r.revision), inArray(inboxReplies.state, ['approved', 'failed']))).returning();
     if (!claimed) throw new ConflictError('This reply is already being sent');
-    await audit(tx, { brandId, actor: 'operator', action: 'inbox.reply.send', objectType: 'inbox_item', objectId: itemId, result: 'ok', reason: `claimed revision ${r.revision}` });
+    await audit(tx, { brandId, actor: currentActor(), action: 'inbox.reply.send', objectType: 'inbox_item', objectId: itemId, result: 'ok', reason: `claimed revision ${r.revision}` });
     return { item, reply: claimed, s };
   });
 
@@ -153,7 +154,7 @@ export async function sendReply(brandId: string, itemId: string): Promise<Reply>
     withBrand(brandId, async (tx) => {
       const [row] = await tx.update(inboxReplies).set({ ...set, updatedAt: new Date() }).where(and(eq(inboxReplies.id, reply.id), eq(inboxReplies.state, 'sending'))).returning();
       if (done) await tx.update(inboxItems).set({ status: 'done', doneAt: new Date() }).where(and(eq(inboxItems.id, item.id), eq(inboxItems.brandId, brandId)));
-      await audit(tx, { brandId, actor: 'operator', action, objectType: 'inbox_item', objectId: itemId, result, ...(reason ? { reason } : {}) });
+      await audit(tx, { brandId, actor: currentActor(), action, objectType: 'inbox_item', objectId: itemId, result, ...(reason ? { reason } : {}) });
       return row ?? reply;
     });
   try {
@@ -179,7 +180,7 @@ export async function resolveUnknown(tx: Tx, brandId: string, itemId: string, po
   const [row] = await tx.update(inboxReplies).set({ ...set, updatedAt: new Date() }).where(and(eq(inboxReplies.id, r.id), inArray(inboxReplies.state, ['unknown', 'sending']))).returning();
   if (!row) throw new ConflictError('This reply changed at the same moment: reload it');
   if (posted) await tx.update(inboxItems).set({ status: 'done', doneAt: new Date() }).where(and(eq(inboxItems.id, itemId), eq(inboxItems.brandId, brandId)));
-  await audit(tx, { brandId, actor: 'operator', action: posted ? 'inbox.reply.confirmed_posted' : 'inbox.reply.confirmed_not_posted', objectType: 'inbox_item', objectId: itemId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: posted ? 'inbox.reply.confirmed_posted' : 'inbox.reply.confirmed_not_posted', objectType: 'inbox_item', objectId: itemId, result: 'ok' });
   return row;
 }
 

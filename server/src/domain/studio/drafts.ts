@@ -11,12 +11,13 @@ import { getItem, getPlan } from '../plan/index.ts';
 import { captionLimit, checkDraft, citedIds, claimsOf, prohibitedOf, type Claim, type Finding } from './checks.ts';
 import { composeCopy, composeScenes, composeSlides, kindFor } from './compose.ts';
 import { loadEnv, normLang, type Env } from './env.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Draft = typeof studioDrafts.$inferSelect;
 export type StudioRunRow = typeof studioRuns.$inferSelect;
 
 export type DraftView = {
-  id: string; planItemId: string; kind: DraftKind; status: 'draft' | 'ready'; currentVersion: number; readyVersion: number | null; readyAt: Date | null; createdAt: Date;
+  author?: string | null; id: string; planItemId: string; kind: DraftKind; status: 'draft' | 'ready'; currentVersion: number; readyVersion: number | null; readyAt: Date | null; createdAt: Date;
   channel: string;
   /** The plan item's date, YYYY-MM-DD (the draft's creation date if the item was deleted). */
   day: string; pillar: string | null; campaignId: string | null;
@@ -76,7 +77,7 @@ export async function buildView(tx: Tx, brandId: string, d: Draft, facts: Approv
   const blocking = findings.filter((f) => f.blocking);
   const cited = new Set(citedIds(v.content));
   return {
-    id: d.id, planItemId: d.planItemId, kind: d.kind, status: d.status, currentVersion: d.currentVersion, readyVersion: d.readyVersion, readyAt: d.readyAt, createdAt: d.createdAt,
+    author:v.author, id: d.id, planItemId: d.planItemId, kind: d.kind, status: d.status, currentVersion: d.currentVersion, readyVersion: d.readyVersion, readyAt: d.readyAt, createdAt: d.createdAt,
     channel, day: item?.day ?? d.createdAt.toISOString().slice(0, 10), pillar: item?.pillar ?? null, campaignId: item?.campaignId ?? null,
     content: v.content, leftOut: v.leftOut, findings, claims: claimsOf(v.content, facts), captionLimit: captionLimit(channel), renders: v.renders, factIds: [...cited],
     assetIds: [...new Set([...assetIdsOf(v.content), ...v.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))])],
@@ -108,7 +109,7 @@ export async function listDrafts(tx: Tx, brandId: string, facts: ApprovedFact[],
 export async function invalidateReady(tx: Tx, brandId: string, d: Draft, reason: string): Promise<void> {
   if (d.status !== 'ready') return;
   await tx.update(studioDrafts).set({ status: 'draft', readyVersion: null, readyAt: null }).where(eq(studioDrafts.id, d.id));
-  await audit(tx, { brandId, actor: 'operator', action: 'approval_invalidated', objectType: 'studio_draft', objectId: d.id, objectVersion: d.readyVersion ?? d.currentVersion, result: 'ok', reason });
+  await audit(tx, { brandId, actor: currentActor(), action: 'approval_invalidated', objectType: 'studio_draft', objectId: d.id, objectVersion: d.readyVersion ?? d.currentVersion, result: 'ok', reason });
 }
 
 type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios'>> & { slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
@@ -186,10 +187,10 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
       .where(and(eq(studioPictures.brandId, brandId), eq(studioPictures.draftId, d.id), isNotNull(studioPictures.slide)));
   }
   const version = d.currentVersion + 1;
-  await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, origin: 'owner', content: next, leftOut, renders: [] });
+  await tx.insert(studioVersions).values({ brandId, draftId: d.id, version, author:currentActor(), origin: 'owner', content: next, leftOut, renders: [] });
   await tx.update(studioDrafts).set({ currentVersion: version }).where(eq(studioDrafts.id, d.id));
   await invalidateReady(tx, brandId, d, 'draft edited');
-  await audit(tx, { brandId, actor: 'operator', action: 'studio.draft.edit', objectType: 'studio_draft', objectId: d.id, objectVersion: version, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'studio.draft.edit', objectType: 'studio_draft', objectId: d.id, objectVersion: version, result: 'ok' });
   return getDraftRow(tx, brandId, d.id);
 }
 
@@ -199,8 +200,8 @@ export async function markReady(tx: Tx, brandId: string, draftId: string, facts:
   if (d.status === 'ready') return d;
   const v = await buildView(tx, brandId, d, facts, await loadEnv(tx, brandId));
   if (v.blockingCount) throw new ConflictError(v.cannotMarkReadyReason!);
-  await tx.update(studioDrafts).set({ status: 'ready', readyVersion: d.currentVersion, readyAt: new Date() }).where(eq(studioDrafts.id, d.id));
-  await audit(tx, { brandId, actor: 'operator', action: 'studio.draft.ready', objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, result: 'ok' });
+  await tx.update(studioDrafts).set({ status: 'ready', readyVersion: d.currentVersion, readyBy:currentActor(), readyAt: new Date() }).where(eq(studioDrafts.id, d.id));
+  await audit(tx, { brandId, actor: currentActor(), action: 'studio.draft.ready', objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, result: 'ok' });
   return getDraftRow(tx, brandId, d.id);
 }
 

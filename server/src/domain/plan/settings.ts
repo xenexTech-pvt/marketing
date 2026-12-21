@@ -4,6 +4,7 @@ import type { Tx } from '../../db/tenant.ts';
 import { ValidationError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { channels, pillars } from './enums.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type PlanSettings = { channels: ChannelSetting[]; pillars: PillarSetting[]; weekStarts: number };
 
@@ -32,6 +33,6 @@ export async function setSettings(tx: Tx, brandId: string, s: PlanSettings): Pro
   if (!Number.isInteger(s.weekStarts) || s.weekStarts < 0 || s.weekStarts > 6) throw new ValidationError('weekStarts is 0 (Sunday) to 6 (Saturday)');
   const v = { channels: s.channels, pillars: s.pillars, weekStarts: s.weekStarts };
   await tx.insert(planSettings).values({ brandId, ...v }).onConflictDoUpdate({ target: planSettings.brandId, set: v });
-  await audit(tx, { brandId, actor: 'operator', action: 'plan.settings.set', objectType: 'plan_settings', objectId: brandId, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'plan.settings.set', objectType: 'plan_settings', objectId: brandId, result: 'ok' });
   return getSettings(tx, brandId);
 }

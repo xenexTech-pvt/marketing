@@ -17,6 +17,7 @@
     "motion": "^14.14.0",
     "next": "16.4.6",
     "openapi-fetch": "0.17.0",
+    "qrcode.react": "^4.2.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "^3.7.1"

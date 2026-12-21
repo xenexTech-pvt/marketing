@@ -13,6 +13,7 @@ import { classifyPending } from './classify.ts';
 import { effectiveState, type ItemRow } from './reply-state.ts';
 import { sourceFor, type Capability, type Target } from './source.ts';
 import { humanOnlyOf, slaDue } from './triage.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Item = typeof inboxItems.$inferSelect;
 
@@ -138,7 +139,7 @@ export async function pullItems(brandId: string): Promise<{ fetched: number; add
     }
   }
   if (fetched || errors.length)
-    await withBrand(brandId, (tx) => audit(tx, { brandId, actor: 'operator', action: 'inbox.pull', objectType: 'inbox', objectId: brandId, result: errors.length ? 'failed' : 'ok', reason: `${fetched} fetched, ${added} new${errors.length ? `, ${errors.length} channel errors` : ''}` }));
+    await withBrand(brandId, (tx) => audit(tx, { brandId, actor: currentActor(), action: 'inbox.pull', objectType: 'inbox', objectId: brandId, result: errors.length ? 'failed' : 'ok', reason: `${fetched} fetched, ${added} new${errors.length ? `, ${errors.length} channel errors` : ''}` }));
   return { fetched, added, errors };
 }
 
@@ -176,7 +177,7 @@ export async function pullAll(): Promise<void> {
 const act = async (tx: Tx, brandId: string, id: string, action: string, set: Partial<typeof inboxItems.$inferInsert>, reason?: string): Promise<Item> => {
   await getItem(tx, brandId, id);
   const [row] = await tx.update(inboxItems).set(set).where(and(eq(inboxItems.id, id), eq(inboxItems.brandId, brandId))).returning();
-  await audit(tx, { brandId, actor: 'operator', action: `inbox.${action}`, objectType: 'inbox_item', objectId: id, result: 'ok', ...(reason ? { reason } : {}) });
+  await audit(tx, { brandId, actor: currentActor(), action: `inbox.${action}`, objectType: 'inbox_item', objectId: id, result: 'ok', ...(reason ? { reason } : {}) });
   return row!;
 };
 

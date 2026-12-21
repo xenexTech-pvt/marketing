@@ -8,6 +8,7 @@ import { audit } from '../audit/index.ts';
 import { extractText } from './extract-text.ts';
 import { fetchFile, fetchPage } from './fetch.ts';
 import { bytesMatch, MAX_UPLOAD_BYTES, sniff, UPLOAD_TYPES } from './uploads.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export { FetchError, fetchFailure, fetchPage, fetchText } from './fetch.ts';
 export { pickPages } from './pick-pages.ts';
@@ -155,7 +156,7 @@ export async function createUpload(
     .insert(sources)
     .values({
       id, brandId, kind: 'upload', uri: `upload:${id}`, mime: f.mime, checksum: '', objectKey: key,
-      trust: 'owner', meta: { filename: f.filename, bytes: f.bytes, uploader: 'operator', status: 'pending' },
+      trust: 'owner', meta: { filename: f.filename, bytes: f.bytes, uploader: currentActor(), status: 'pending' },
     })
     .returning(columns);
   return { source: row!, uploadUrl: await presignUpload(pendingKey(key), f.mime, f.bytes) };
@@ -211,7 +212,7 @@ export async function completeUpload(tx: Tx, brandId: string, sourceId: string):
     .where(and(eq(sources.id, sourceId), eq(sources.brandId, brandId)))
     .returning(columns);
   await audit(tx, {
-    brandId, actor: 'operator', action: 'source.upload', objectType: 'source', objectId: sourceId, result: 'ok',
+    brandId, actor: currentActor(), action: 'source.upload', objectType: 'source', objectId: sourceId, result: 'ok',
   });
   return row!;
 }

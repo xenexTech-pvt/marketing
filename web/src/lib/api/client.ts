@@ -29,6 +29,10 @@ export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; respo
   }
   const { data, error, response } = result;
   if (response.ok) return data as T;
+  if(typeof window!=='undefined'){
+    if(response.status===401) window.location.replace('/sign-in');
+    if(response.status===403) window.dispatchEvent(new Event('access-denied'));
+  }
   const body = (error as { error?: { code?: string; message?: string } } | undefined)?.error;
   if (body?.code && body.message) throw new ApiError(response.status, body.code, body.message);
   // No error body: the proxy answered because the API is down or overloaded.

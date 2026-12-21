@@ -2,7 +2,7 @@
 // and re-verifying keeps them citing it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
-import { createApp } from '../../app.ts';
+import { createApp } from '../../test-app.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { approvedFacts, enterFact } from '../knowledge/index.ts';
 import { destinations } from './decisions.ts';

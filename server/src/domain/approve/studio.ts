@@ -5,7 +5,7 @@ import { NotFoundError } from '../../http/errors.ts';
 import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
 
 export type ReadyDraft = {
-  id: string; planItemId: string; kind: string; status: 'draft' | 'ready';
+  author?: string | null; id: string; planItemId: string; kind: string; status: 'draft' | 'ready';
   currentVersion: number; readyVersion: number | null; channel: string; day: string; // YYYY-MM-DD
   pillar: string | null; campaignId: string | null; content: unknown; leftOut: unknown[];
   findings: { check: string; blocking: boolean; where: string; message: string }[];

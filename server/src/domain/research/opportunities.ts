@@ -12,6 +12,7 @@ import { audit } from '../audit/index.ts';
 import { estimateCost } from '../costs/index.ts';
 import { buildEvidence, factItem, LABEL_MAX, observationEvidence, type EvidenceItem } from './opportunity-evidence.ts';
 import { MAX_OUTPUT_TOKENS } from './watch/prompts.ts';
+import { currentActor } from '../../auth/context.ts';
 
 export type Opportunity = typeof opportunities.$inferSelect;
 
@@ -139,7 +140,7 @@ export async function scanOpportunities(brandId: string): Promise<{ created: Opp
   if (!ctx.items.some((i) => i.type !== 'fact')) throw new ValidationError(NOTHING);
   const runId = randomUUID();
   return propose(brandId, runId, ctx, (tx, r) =>
-    audit(tx, { brandId, actor: 'operator', action: 'research.opportunity.scan', objectType: 'opportunity_scan', objectId: runId, result: 'ok', reason: `${r.created.length} kept, ${r.dropped} dropped` }),
+    audit(tx, { brandId, actor: currentActor(), action: 'research.opportunity.scan', objectType: 'opportunity_scan', objectId: runId, result: 'ok', reason: `${r.created.length} kept, ${r.dropped} dropped` }),
   );
 }
 
@@ -165,7 +166,7 @@ export async function decideOpportunity(tx: Tx, brandId: string, id: string, dec
         .where(and(eq(opportunities.id, id), eq(opportunities.brandId, brandId))).returning()
     : [];
   if (!row) throw new NotFoundError('opportunity', id);
-  await audit(tx, { brandId, actor: 'operator', action: `research.opportunity.${decision}`, objectType: 'opportunity', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: `research.opportunity.${decision}`, objectType: 'opportunity', objectId: id, result: 'ok' });
   return (await withEvidence(tx, brandId, [row]))[0]!;
 }
 
@@ -179,6 +180,6 @@ export async function restoreOpportunity(tx: Tx, brandId: string, id: string): P
     if (!found) throw new NotFoundError('opportunity', id);
     throw new ConflictError(`The opportunity is ${found.status}; only a dismissed one can be restored`);
   }
-  await audit(tx, { brandId, actor: 'operator', action: 'research.opportunity.restore', objectType: 'opportunity', objectId: id, result: 'ok' });
+  await audit(tx, { brandId, actor: currentActor(), action: 'research.opportunity.restore', objectType: 'opportunity', objectId: id, result: 'ok' });
   return (await withEvidence(tx, brandId, [row]))[0]!;
 }
