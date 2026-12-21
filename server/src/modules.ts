@@ -8,6 +8,7 @@ import { discoveryRoutes, routes as research } from './domain/research/index.ts'
 import { routes as approve } from './domain/approve/index.ts';
 import { routes as publish } from './domain/publish/index.ts';
 import { routes as home } from './domain/home/index.ts';
+import { routes as settings } from './domain/settings/index.ts';
 import './workflows/brand-import.ts';
 import './workflows/plan-draft.ts';
 import './workflows/research-watch.ts';
@@ -15,4 +16,4 @@ import './workflows/research-discovery.ts';
 import './workflows/studio-run.ts';
 import './workflows/publish-run.ts';
 
-export const moduleRoutes = [knowledge, research, discoveryRoutes, plan, studio, approve, publish, home];
+export const moduleRoutes = [knowledge, research, discoveryRoutes, plan, studio, approve, publish, home, settings];

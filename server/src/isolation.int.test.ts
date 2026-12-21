@@ -57,6 +57,8 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/research/schedule': { enabled: false, weekday: 1, hour: 9 },
   'POST /api/brands/:brandId/research/discoveries': { keywords: ['momo kathmandu'] },
   'POST /api/brands/:brandId/research/candidates/watch': { ids: ['$candidate'] },
+  'PUT /api/brands/:brandId/settings/models': { task: 'copy', model: null },
+  'POST /api/brands/:brandId/settings/integrations/test': { key: 'storage' },
   'PUT /api/brands/:brandId/plan/settings': { channels: [{ channel: 'instagram', postsPerWeek: 3 }], pillars: [], weekStarts: 0 },
   'POST /api/brands/:brandId/plan/campaigns': { name: 'Tihar', objective: 'awareness', segmentId: '$segment', opportunityId: '$opportunity' },
   'PATCH /api/brands/:brandId/plan/campaigns/:id': { segmentId: '$segment' },

@@ -71,7 +71,7 @@ export const studioWorkflow = DBOS.registerWorkflow(
 export const studioPictureWorkflow = DBOS.registerWorkflow(
   async (brandId: string, runId: string, draftId: string, slide: number, count: number, photoStyle: string | undefined): Promise<void> => {
     try {
-      const calls = await DBOS.runStep(async () => pictureCalls(count), { name: 'calls' });
+      const calls = await DBOS.runStep(async () => pictureCalls(brandId, count), { name: 'calls' });
       let made = 0;
       // A failed provider call is not repeated by itself, and neither is one a crash interrupted: DBOS replays the step,
       // and the replay finds the cost row of its attempt (this workflow and call) and fails the run retryably. The owner

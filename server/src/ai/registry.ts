@@ -3,18 +3,21 @@
  * `thinkingTokens` is for a model that thinks before it answers: the provider counts that thinking against
  * the output cap, so the gateway adds this many tokens to every call's cap (ai/index.ts).
  */
-type ModelEntry = { provider: string; modelId: string; inUsdPerM: string; outUsdPerM: string; thinkingTokens?: number };
+type ModelEntry = { provider: string; modelId: string; inUsdPerM: string; outUsdPerM: string; thinkingTokens?: number; licence?: string };
+
+/** The licence line of a text model: its output rights are the provider's, and were not reviewed when the entry was added. */
+const OWN_TERMS = (who: string) => `Output rights follow ${who}'s terms; not yet reviewed for the pilot`;
 
 const models: Record<string, ModelEntry> = {
-  'anthropic:claude-opus-5-5': { provider: 'anthropic', modelId: 'claude-opus-5-5', inUsdPerM: '4', outUsdPerM: '20' },
+  'anthropic:claude-opus-5-5': { provider: 'anthropic', modelId: 'claude-opus-5-5', inUsdPerM: '4', outUsdPerM: '20', licence: OWN_TERMS('Anthropic') },
   // Through OpenRouter's Anthropic-compatible endpoint, with OPENROUTER_API_KEY. The free model is for local testing.
   // It thinks first: a 10-keyword answer of 48 tokens took 827 of thinking, and a cap of 512 was spent before any answer.
-  'openrouter:nvidia/nemotron-3.5-super-vl:free': { provider: 'openrouter', modelId: 'nvidia/nemotron-3.5-super-vl:free', inUsdPerM: '0', outUsdPerM: '0', thinkingTokens: 8192 },
-  'openrouter:anthropic/claude-opus-5.5': { provider: 'openrouter', modelId: 'anthropic/claude-opus-5.5', inUsdPerM: '4', outUsdPerM: '20' },
+  'openrouter:nvidia/nemotron-3.5-super-vl:free': { provider: 'openrouter', modelId: 'nvidia/nemotron-3.5-super-vl:free', inUsdPerM: '0', outUsdPerM: '0', thinkingTokens: 8192, licence: OWN_TERMS('NVIDIA, through OpenRouter') },
+  'openrouter:anthropic/claude-opus-5.5': { provider: 'openrouter', modelId: 'anthropic/claude-opus-5.5', inUsdPerM: '4', outUsdPerM: '20', licence: OWN_TERMS('Anthropic, through OpenRouter') },
   // DeepSeek's own API, with DEEPSEEK_API_KEY. `deepseek-chat` answers without a reasoning step, so it needs no thinkingTokens.
   // The price is the list price found on 2026-12-17 (USD 0.14 in, 0.28 out per million, cache miss) and sources disagreed
   // about peak-hour rates: set it from the account's pricing page before the first paid run.
-  'deepseek:deepseek-chat': { provider: 'deepseek', modelId: 'deepseek-chat', inUsdPerM: '0.14', outUsdPerM: '0.28' },
+  'deepseek:deepseek-chat': { provider: 'deepseek', modelId: 'deepseek-chat', inUsdPerM: '0.14', outUsdPerM: '0.28', licence: OWN_TERMS('DeepSeek') },
   // AI_MODEL=mock: answers from ai/mock.ts, priced like the default model so budget checks behave the same.
   mock: { provider: 'mock', modelId: 'mock', inUsdPerM: '4', outUsdPerM: '20' },
   // One input "token" is one query: USD 1 per 1,000 queries. Set each endpoint from the account's actual rate (a Maps query may cost more credits).
@@ -37,10 +40,10 @@ const models: Record<string, ModelEntry> = {
  * after reading the model's terms, and set `commercialUse` only when those terms allow it. `costKey` prices its calls.
  */
 export type ImageModelEntry = {
-  provider: 'openrouter' | 'openai' | 'mock'; modelId: string; maxPerCall: number; resolution?: string; quality?: string; licence: string; commercialUse?: boolean; costKey: string;
+  name: string; provider: 'openrouter' | 'openai' | 'mock'; modelId: string; maxPerCall: number; resolution?: string; quality?: string; licence: string; commercialUse?: boolean; costKey: string;
 };
 
-const imageModels: Record<string, Omit<ImageModelEntry, 'costKey'>> = {
+const imageModels: Record<string, Omit<ImageModelEntry, 'costKey' | 'name'>> = {
   // OpenRouter's terms (6.1) leave the rights in an output to each model's own terms; Alibaba Cloud's terms for this model
   // were not reviewed when this entry was added, so commercialUse is not claimed. Read them before the pilot relies on it.
   'openrouter:qwen/qwen-image-3': {
@@ -59,11 +62,23 @@ const imageModels: Record<string, Omit<ImageModelEntry, 'costKey'>> = {
 export function imageModelEntry(name: string): ImageModelEntry {
   const entry = imageModels[name];
   if (!entry) throw new Error(`Unknown image model "${name}": add it to src/ai/registry.ts`);
-  return { ...entry, costKey: `image:${name}` };
+  return { ...entry, name, costKey: `image:${name}` };
 }
 
 export function modelEntry(model: string): ModelEntry {
   const entry = models[model];
   if (!entry) throw new Error(`Unknown model "${model}": add it to src/ai/registry.ts`);
   return entry;
+}
+
+const TEXT_PROVIDERS = new Set(['anthropic', 'openrouter', 'deepseek']);
+
+/** The text models a brand may pick for a task: real providers only (not the mock, search or picture entries). */
+export function selectableTextModels(): { id: string; entry: ModelEntry }[] {
+  return Object.entries(models).filter(([id, m]) => TEXT_PROVIDERS.has(m.provider) && !id.startsWith('image:')).map(([id, entry]) => ({ id, entry }));
+}
+
+/** The image models a brand may pick: every one but the test models. */
+export function selectableImageModels(): ImageModelEntry[] {
+  return Object.keys(imageModels).filter((n) => imageModels[n]!.provider !== 'mock').map(imageModelEntry);
 }

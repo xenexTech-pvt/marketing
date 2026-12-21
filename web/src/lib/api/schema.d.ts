@@ -8075,6 +8075,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/settings/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModelsView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetModelChoice"];
+                };
+            };
+            responses: {
+                /** @description The view after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModelsView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/settings/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IntegrationsView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/settings/integrations/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Runs a harmless check of one connection (a read or a key-present check; nothing is posted or spent) and records it. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TestIntegration"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestResult"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10508,6 +10703,106 @@ export interface components {
         HomeMoney: {
             usd: string;
             npr: string;
+        };
+        ModelsView: {
+            tasks: components["schemas"]["TaskChoice"][];
+            models: components["schemas"]["ModelInfo"][];
+            cap: components["schemas"]["ModelsCap"];
+        };
+        TaskChoice: {
+            task: components["schemas"]["ModelTask"];
+            label: string;
+            description: string;
+            /** @description The brand's pick (a ModelInfo id); null follows the server's model. */
+            choice: string | null;
+            /** @description The model a call of this task uses now; null when none can run (no image model set). */
+            effective: string | null;
+            usingDefault: boolean;
+        };
+        /**
+         * @description What a model does: research (competitor and market reads), copy (captions, plans, brand drafts) or images (pictures).
+         * @enum {string}
+         */
+        ModelTask: "research" | "copy" | "images";
+        ModelInfo: {
+            /** @description The registry key a choice is stored as. */
+            id: string;
+            /** @enum {string} */
+            kind: "text" | "image";
+            provider: string;
+            label: string;
+            price: components["schemas"]["ModelPrice"];
+            licence: string;
+            /** @description True only when the terms were read and allow it; null when not reviewed. */
+            commercialUse: boolean | null;
+            /** @description Whether the provider key is set on the server. The key is never returned. */
+            configured: boolean;
+            /** @description Whether it is the server's AI_MODEL or IMAGE_MODEL. */
+            serverDefault: boolean;
+        };
+        /** @description The list price in the registry (USD, and NPR at USD_NPR). */
+        ModelPrice: {
+            /** @enum {string} */
+            unit: "1M tokens" | "picture";
+            input: components["schemas"]["SettingsMoney"];
+            output: components["schemas"]["SettingsMoney"] | null;
+        };
+        /** @description Decimal strings: usd to 4 places, npr to 2. */
+        SettingsMoney: {
+            usd: string;
+            npr: string;
+        };
+        /** @description The tenant's monthly AI cap with this brand's spend this month; edit it on the Cost screen. */
+        ModelsCap: {
+            month: string;
+            cap: components["schemas"]["SettingsMoney"];
+            spent: components["schemas"]["SettingsMoney"];
+            remaining: components["schemas"]["SettingsMoney"];
+        };
+        SetModelChoice: {
+            task: components["schemas"]["ModelTask"];
+            /** @description A ModelInfo id of the right kind, or null for the server model. */
+            model: string | null;
+        };
+        IntegrationsView: {
+            integrations: components["schemas"]["Integration"][];
+        };
+        Integration: {
+            /** @description channel:<id>, meta-app, meta-insights, storage, provider:<name>, planned:<name>. */
+            key: string;
+            /** @enum {string} */
+            group: "publish" | "insights" | "storage" | "models" | "planned";
+            name: string;
+            detail: string;
+            status: components["schemas"]["IntegrationStatus"];
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            lastCheckedAt: string | null;
+            lastCheckMessage: string | null;
+            canTest: boolean;
+            /** @description Connecting it takes an OAuth login. Facebook and Instagram are connected on the Channels screen; the others are not built. */
+            needsOauth: boolean;
+            channelId: string | null;
+        };
+        /**
+         * @description connected: last test passed, or a channel in good standing. untested: set up, never tested. needs_attention: the last test failed or the channel needs reconnecting. not_configured: a setting or key is missing on the server. not_built: not in Prachaar yet. disabled: switched off.
+         * @enum {string}
+         */
+        IntegrationStatus: "connected" | "untested" | "needs_attention" | "not_configured" | "not_built" | "disabled";
+        TestResult: {
+            key: string;
+            ok: boolean;
+            message: string;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            checkedAt: string;
+        };
+        TestIntegration: {
+            key: string;
         };
     };
     responses: never;

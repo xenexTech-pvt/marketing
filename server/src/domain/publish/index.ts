@@ -9,4 +9,5 @@ export { getJob, type Job } from './jobs.ts';
 export { listPublished } from './summary.ts';
 export { nextState, type JobState, type Outcome } from './state.ts';
 export { summary } from './summary.ts';
+export { testChannel, type ChannelCheck } from './health.ts';
 export { liveReads } from './reads.ts';

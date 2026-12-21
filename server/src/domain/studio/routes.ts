@@ -1,5 +1,5 @@
 import { createRoute, z } from '@hono/zod-openapi';
-import { imagesReady, picturePrice } from '../../ai/index.ts';
+import { imagesFor, picturePrice } from '../../ai/index.ts';
 import { Asset } from '../../contracts/knowledge.ts';
 import * as C from '../../contracts/studio.ts';
 import { ratios, templates } from '../../db/schema/studio.ts';
@@ -54,10 +54,9 @@ const viewOf = async (brandId: string, f: (tx: Parameters<Parameters<typeof with
 
 const PictureParams = BrandItemParams.extend({ pictureId: z.string().openapi({ param: { name: 'pictureId', in: 'path' } }) });
 /** Whether pictures can be made here, and the price of one; never throws. */
-const pictureOffer = () => {
+const pictureOffer = async (brandId: string) => {
   try {
-    imagesReady();
-    return { available: true, perPicture: picturePrice(1) };
+    return { available: true, perPicture: picturePrice(1, await imagesFor(brandId)) };
   } catch {
     return { available: false, perPicture: null };
   }
@@ -83,7 +82,7 @@ export const routes = createRouter()
       return c.json({
         templates: templates.map((name) => ({ name, label: LABELS[name][0], description: LABELS[name][1] })),
         ratios: ratios.map((ratio) => ({ ratio, ...SIZES[ratio], label: RATIO_LABELS[ratio] })),
-        pictures: pictureOffer(),
+        pictures: await pictureOffer(brandId),
       }, 200);
     },
   )
