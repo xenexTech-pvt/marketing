@@ -10,3 +10,7 @@ export { listPublished } from './summary.ts';
 export { nextState, type JobState, type Outcome } from './state.ts';
 export { summary } from './summary.ts';
 export { liveReads } from './reads.ts';
+// For Results: the connector error kinds, the Graph API call and a channel's sealed login (opened only inside the step that uses it).
+export { ConnectorError } from './connectors/types.ts';
+export { graph } from './connectors/graph.ts';
+export { openChannelSecret } from './channel-secrets.ts';

@@ -8614,6 +8614,625 @@
         ],
         "description": "Creates or reconnects one channel per id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login."
       },
+      "ResultOverview": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer"
+          },
+          "from": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "to": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "metaConfigured": {
+            "type": "boolean",
+            "description": "False: the server cannot fetch numbers from Meta; the owner enters them by hand."
+          },
+          "sync": {
+            "$ref": "#/components/schemas/ResultSync"
+          },
+          "posts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultPost"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/ResultRollup"
+          },
+          "byChannel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultRollup"
+            }
+          },
+          "byCampaign": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultRollup"
+            }
+          },
+          "reliability": {
+            "type": "object",
+            "properties": {
+              "published": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "intended": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rate": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "published",
+              "intended",
+              "rate"
+            ],
+            "description": "Published and reconciled posts ÷ publish actions that ended (published, failed, unknown, blocked)."
+          }
+        },
+        "required": [
+          "days",
+          "from",
+          "to",
+          "metaConfigured",
+          "sync",
+          "posts",
+          "totals",
+          "byChannel",
+          "byCampaign",
+          "reliability"
+        ]
+      },
+      "ResultSync": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "lastAttemptAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "lastSuccessAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "lastAttemptAt",
+          "lastSuccessAt",
+          "lastError",
+          "fetched",
+          "skipped",
+          "failed"
+        ]
+      },
+      "ResultPost": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "draftId": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "accountName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "externalUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedAt": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "manual": {
+            "type": "boolean",
+            "description": "The post was made by hand, so it has no automatic numbers."
+          },
+          "campaignId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "campaignName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/ResultMetrics"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ResultSource"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measuredAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          }
+        },
+        "required": [
+          "jobId",
+          "draftId",
+          "title",
+          "kind",
+          "platform",
+          "accountName",
+          "externalUrl",
+          "publishedAt",
+          "manual",
+          "campaignId",
+          "campaignName",
+          "metrics",
+          "source",
+          "note",
+          "measuredAt"
+        ]
+      },
+      "ResultMetrics": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "reach": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "impressions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "engagement": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "clicks": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "saves": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "shares": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "comments": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          }
+        },
+        "required": [
+          "reach",
+          "impressions",
+          "engagement",
+          "clicks",
+          "saves",
+          "shares",
+          "comments"
+        ],
+        "description": "null: no numbers yet."
+      },
+      "ResultSource": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "meta",
+          "manual",
+          null
+        ]
+      },
+      "ResultRollup": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "posts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "withNumbers": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reach": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "impressions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "engagement": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "clicks": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "saves": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "shares": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "comments": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "null when the source did not report it. Never zero for \"unknown\"."
+          },
+          "engagementRate": {
+            "$ref": "#/components/schemas/ResultRate"
+          },
+          "ctr": {
+            "$ref": "#/components/schemas/ResultRate"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "posts",
+          "withNumbers",
+          "reach",
+          "impressions",
+          "engagement",
+          "clicks",
+          "saves",
+          "shares",
+          "comments",
+          "engagementRate",
+          "ctr"
+        ]
+      },
+      "ResultRate": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "numerator": {
+            "type": "number"
+          },
+          "denominator": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "value",
+          "numerator",
+          "denominator"
+        ],
+        "description": "numerator ÷ denominator over the posts that reported both; value is null when the denominator is 0."
+      },
+      "ResultManualMetrics": {
+        "type": "object",
+        "properties": {
+          "reach": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "impressions": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "engagement": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "clicks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "saves": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "shares": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "comments": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300,
+            "description": "Where the numbers came from, for example \"Meta Business Suite, 21 Dec\"."
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "ResultSyncResult": {
+        "type": "object",
+        "properties": {
+          "fetched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "fetched",
+          "skipped",
+          "failed",
+          "error"
+        ]
+      },
+      "Learning": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "batchId": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningEvidence"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "accepted",
+              "rejected"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-21T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          }
+        },
+        "required": [
+          "id",
+          "batchId",
+          "statement",
+          "action",
+          "evidence",
+          "status",
+          "decidedAt",
+          "createdAt"
+        ]
+      },
+      "LearningEvidence": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "metric": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "jobId",
+          "ref",
+          "label",
+          "metric",
+          "value"
+        ]
+      },
+      "LearnResult": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Learning"
+            }
+          },
+          "dropped": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "created",
+          "dropped"
+        ]
+      },
+      "LearningDecision": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "Home": {
         "type": "object",
         "properties": {
@@ -17637,6 +18256,372 @@
             }
           },
           "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 90,
+              "default": 30,
+              "description": "The last N days (default 30)."
+            },
+            "required": false,
+            "description": "The last N days (default 30).",
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultOverview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/jobs/{id}/metrics": {
+      "put": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The publish job"
+            },
+            "required": true,
+            "description": "The publish job",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResultManualMetrics"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultMetrics"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/sync": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSyncResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/learnings": {
+      "get": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "accepted",
+                "rejected"
+              ]
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Learning"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/learn": {
+      "post": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LearnResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/results/learnings/{id}": {
+      "patch": {
+        "tags": [
+          "results"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LearningDecision"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Learning"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error: `{ error: { code, message } }`",
             "content": {
               "application/json": {
