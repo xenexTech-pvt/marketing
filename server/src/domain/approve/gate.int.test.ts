@@ -1,3 +1,4 @@
+import { destinations } from './decisions.ts';
 // The design's six acceptance cases (section 6), through the exported gate and the routes.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
@@ -6,12 +7,13 @@ import { withBrand } from '../../db/tenant.ts';
 import { approvedFacts, enterFact } from '../knowledge/index.ts';
 import { validApproval, type Approval } from './index.ts';
 import { routeStudio } from './routes.ts';
-import { content, fakeStudio, fakeTenant, hashOf } from './studio.fake.ts';
+import { content, DEST, fakeStudio, fakeTenant, hashOf, fakeDestinations } from './studio.fake.ts';
 
 let t: TestDb;
 const studio = fakeStudio();
 const real = routeStudio.reads;
 beforeAll(async () => {
+  Object.assign(destinations, fakeDestinations);
   t = await testDb();
   fakeTenant.id = t.tenantId;
   routeStudio.reads = async () => studio.reads;
@@ -32,7 +34,7 @@ const gate = (brand: string, draftId: string): Promise<Approval | null> =>
   withBrand(brand, async (tx) => validApproval(tx, brand, draftId, await approvedFacts(tx, brand), studio.reads));
 const state = async (brand: string, draftId: string) => (await call('GET', `/brands/${brand}/approve/queue/${draftId}`)).body.state;
 const approveVia = (brand: string, draftId: string, payloadHash: string, reviewNote?: string) =>
-  call('POST', `/brands/${brand}/approve/queue/${draftId}/approve`, { payloadHash, reviewNote });
+  call('POST', `/brands/${brand}/approve/queue/${draftId}/approve`, { payloadHash, reviewNote, ...DEST });
 
 describe('approve acceptance (design section 6)', () => {
   it('1. refuses an approval whose hash no longer matches the draft', async () => {
@@ -75,7 +77,7 @@ describe('approve acceptance (design section 6)', () => {
     await call('GET', `/brands/${brand}/approve/queue/${d.id}`);
     expect(await approveVia(brand, d.id, hashOf(d))).toMatchObject({ status: 409, body: { error: { message: expect.stringMatching(/review note/) } } });
     expect(await approveVia(brand, d.id, hashOf(d), 'too short')).toMatchObject({ status: 409 });
-    expect((await call('POST', `/brands/${brand}/approve/bulk-approve`, { items: [{ draftId: d.id, payloadHash: hashOf(d) }] })).status).toBe(409);
+    expect((await call('POST', `/brands/${brand}/approve/bulk-approve`, { items: [{ draftId: d.id, payloadHash: hashOf(d), ...DEST }] })).status).toBe(409);
     expect(await gate(brand, d.id)).toBeNull();
     const ok = await approveVia(brand, d.id, hashOf(d), 'Pharmacist confirmed the dosage wording.');
     expect(ok).toMatchObject({ status: 200, body: { state: 'approved', history: [{ risk: 'high', reviewNote: 'Pharmacist confirmed the dosage wording.' }] } });

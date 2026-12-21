@@ -6262,7 +6262,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    /** @description Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused. */
+                    /** @description Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused. */
                     state?: components["schemas"]["ApproveState"];
                 };
                 header?: never;
@@ -6383,6 +6383,122 @@ export interface paths {
             };
             responses: {
                 /** @description Approved */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApprovePreview"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Refused. The code `changed` means the draft changed since you opened it: reload the preview. Any other refusal has the code `conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/approve/queue/{draftId}/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    draftId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApproveCompare"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/approve/queue/{draftId}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    draftId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApproveRequestChanges"];
+                };
+            };
+            responses: {
+                /** @description Sent back to Studio */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -9667,6 +9783,7 @@ export interface components {
             waiting: number;
             approved: number;
             rejected: number;
+            changes_requested: number;
             invalid: number;
             expired: number;
             paused: number;
@@ -9686,10 +9803,10 @@ export interface components {
             latest: components["schemas"]["ApproveDecision"] | null;
         };
         /**
-         * @description Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.
+         * @description Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.
          * @enum {string}
          */
-        ApproveState: "waiting" | "approved" | "rejected" | "invalid" | "expired" | "paused";
+        ApproveState: "waiting" | "approved" | "rejected" | "changes_requested" | "invalid" | "expired" | "paused";
         ApproveQueueDraft: {
             /** @description The current version. */
             version: number;
@@ -9718,6 +9835,11 @@ export interface components {
             /** @description Hash of the exact payload; null while the draft is not ready. */
             payloadHash: string | null;
             blockingCount: number;
+            /**
+             * @description The expiry an approval given now would get; null while it cannot be approved. An approved item shows latest.expiresAt instead.
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            expiresIfApproved: string | null;
             /** @description This exact payload has been opened in the preview. A bulk approval needs it. */
             viewed: boolean;
             canApprove: boolean;
@@ -9739,11 +9861,18 @@ export interface components {
             /** @description The draft version decided on. */
             version: number;
             /** @enum {string} */
-            decision: "approved" | "rejected";
+            decision: "approved" | "rejected" | "changes_requested";
             payloadHash: string;
             risk: components["schemas"]["ApproveRisk"];
-            /** @description The rejection reason; null for an approval. */
+            /** @description The rejection reason or the change request note; null for an approval. */
             reason: string | null;
+            /** @description The account an approval was given for; null on a rejection or change request. */
+            channelId: string | null;
+            /**
+             * @description The exact time an approval was given for; null on a rejection or change request.
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            scheduledAt: string | null;
             reviewNote: string | null;
             decidedBy: string;
             /**
@@ -9770,6 +9899,16 @@ export interface components {
             draft: components["schemas"]["ApprovePreviewDraft"] | null;
             /** @description Every decision on this draft, newest first. */
             history: components["schemas"]["ApproveDecision"][];
+            /** @description Set when the newest decision is an approval of an older version than the draft has now: that approval is void and can never publish this version. Approve the current version instead. */
+            voidedApproval: {
+                approvedVersion: number;
+                currentVersion: number;
+                /**
+                 * @description ISO 8601 timestamp
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                approvedAt: string;
+            } | null;
         };
         ApprovePreviewDraft: {
             version: number;
@@ -9813,6 +9952,8 @@ export interface components {
             cannotApproveReason: string | null;
             canReject: boolean;
             cannotRejectReason: string | null;
+            canRequestChanges: boolean;
+            cannotRequestChangesReason: string | null;
         };
         /** @description A cited fact that is approved today. */
         ApproveFactRef: {
@@ -9843,8 +9984,51 @@ export interface components {
         ApproveApprove: {
             /** @description The payloadHash the queue or the preview returned, sent back unchanged. */
             payloadHash: string;
+            /**
+             * Format: uuid
+             * @description The publish channel (account) the approval lets the draft go to.
+             */
+            channelId: string;
+            /**
+             * Format: date-time
+             * @description The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval.
+             * @example 2026-12-17T18:30:00+05:45
+             */
+            scheduledAt: string;
             /** @description Required for high risk: at least 20 characters, not counting spaces at the ends or invisible characters. */
             reviewNote?: string;
+        };
+        /** @description The current version's copy and cited facts next to the version before it. */
+        ApproveCompare: {
+            version: number;
+            /** @description null when this is the first version: nothing to compare with. */
+            previousVersion: number | null;
+            /** @description Every piece of copy in either version, in reading order. */
+            rows: components["schemas"]["ApproveCompareRow"][];
+            facts: components["schemas"]["ApproveCompareFact"][];
+            /** @description Rows that are not the same, plus facts added or removed. */
+            changed: number;
+        };
+        ApproveCompareRow: {
+            /** @example caption (en) */
+            where: string;
+            /** @enum {string} */
+            status: "same" | "changed" | "added" | "removed";
+            before: string | null;
+            after: string | null;
+        };
+        ApproveCompareFact: {
+            id: string;
+            /** @description null when the fact is not approved today. */
+            label: string | null;
+            /** @enum {string} */
+            status: "kept" | "added" | "removed";
+        };
+        /** @description Sends the draft back to Studio, still at this version, with the reviewer's note on record. Not a rejection: the draft is meant to be worked on. */
+        ApproveRequestChanges: {
+            /** @description The payloadHash the queue or the preview returned, sent back unchanged. */
+            payloadHash: string;
+            note: string;
         };
         ApproveReject: {
             /** @description The payloadHash the queue or the preview returned, sent back unchanged. */
@@ -9861,6 +10045,17 @@ export interface components {
                 draftId: string;
                 /** @description The payloadHash the queue or the preview returned, sent back unchanged. */
                 payloadHash: string;
+                /**
+                 * Format: uuid
+                 * @description The publish channel (account) the approval lets the draft go to.
+                 */
+                channelId: string;
+                /**
+                 * Format: date-time
+                 * @description The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval.
+                 * @example 2026-12-17T18:30:00+05:45
+                 */
+                scheduledAt: string;
             }[];
         };
         ApproveSettingsView: components["schemas"]["ApproveSettings"] & {

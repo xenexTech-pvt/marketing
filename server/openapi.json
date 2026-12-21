@@ -6510,6 +6510,9 @@
           "rejected": {
             "type": "integer"
           },
+          "changes_requested": {
+            "type": "integer"
+          },
           "invalid": {
             "type": "integer"
           },
@@ -6524,6 +6527,7 @@
           "waiting",
           "approved",
           "rejected",
+          "changes_requested",
           "invalid",
           "expired",
           "paused"
@@ -6607,11 +6611,12 @@
           "waiting",
           "approved",
           "rejected",
+          "changes_requested",
           "invalid",
           "expired",
           "paused"
         ],
-        "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused."
+        "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused."
       },
       "ApproveQueueDraft": {
         "type": "object",
@@ -6689,6 +6694,14 @@
           "blockingCount": {
             "type": "integer"
           },
+          "expiresIfApproved": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "The expiry an approval given now would get; null while it cannot be approved. An approved item shows latest.expiresAt instead."
+          },
           "viewed": {
             "type": "boolean",
             "description": "This exact payload has been opened in the preview. A bulk approval needs it."
@@ -6728,6 +6741,7 @@
           "riskReasons",
           "payloadHash",
           "blockingCount",
+          "expiresIfApproved",
           "viewed",
           "canApprove",
           "cannotApproveReason",
@@ -6761,7 +6775,8 @@
             "type": "string",
             "enum": [
               "approved",
-              "rejected"
+              "rejected",
+              "changes_requested"
             ]
           },
           "payloadHash": {
@@ -6775,7 +6790,22 @@
               "string",
               "null"
             ],
-            "description": "The rejection reason; null for an approval."
+            "description": "The rejection reason or the change request note; null for an approval."
+          },
+          "channelId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The account an approval was given for; null on a rejection or change request."
+          },
+          "scheduledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "The exact time an approval was given for; null on a rejection or change request."
           },
           "reviewNote": {
             "type": [
@@ -6815,6 +6845,8 @@
           "payloadHash",
           "risk",
           "reason",
+          "channelId",
+          "scheduledAt",
           "reviewNote",
           "decidedBy",
           "decidedAt",
@@ -6859,6 +6891,31 @@
               "$ref": "#/components/schemas/ApproveDecision"
             },
             "description": "Every decision on this draft, newest first."
+          },
+          "voidedApproval": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "approvedVersion": {
+                "type": "integer"
+              },
+              "currentVersion": {
+                "type": "integer"
+              },
+              "approvedAt": {
+                "type": "string",
+                "example": "2026-11-27T06:00:00.000Z",
+                "description": "ISO 8601 timestamp"
+              }
+            },
+            "required": [
+              "approvedVersion",
+              "currentVersion",
+              "approvedAt"
+            ],
+            "description": "Set when the newest decision is an approval of an older version than the draft has now: that approval is void and can never publish this version. Approve the current version instead."
           }
         },
         "required": [
@@ -6867,7 +6924,8 @@
           "stateReason",
           "paused",
           "draft",
-          "history"
+          "history",
+          "voidedApproval"
         ],
         "description": "The exact version that would go out. Reading it records that this payload was viewed."
       },
@@ -7011,6 +7069,15 @@
               "string",
               "null"
             ]
+          },
+          "canRequestChanges": {
+            "type": "boolean"
+          },
+          "cannotRequestChangesReason": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -7037,7 +7104,9 @@
           "canApprove",
           "cannotApproveReason",
           "canReject",
-          "cannotRejectReason"
+          "cannotRejectReason",
+          "canRequestChanges",
+          "cannotRequestChangesReason"
         ]
       },
       "ApproveFactRef": {
@@ -7133,6 +7202,17 @@
             "pattern": "^[0-9a-f]{64}$",
             "description": "The payloadHash the queue or the preview returned, sent back unchanged."
           },
+          "channelId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The publish channel (account) the approval lets the draft go to."
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-12-17T18:30:00+05:45",
+            "description": "The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval."
+          },
           "reviewNote": {
             "type": "string",
             "maxLength": 2000,
@@ -7140,8 +7220,134 @@
           }
         },
         "required": [
-          "payloadHash"
+          "payloadHash",
+          "channelId",
+          "scheduledAt"
         ]
+      },
+      "ApproveCompare": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer"
+          },
+          "previousVersion": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "null when this is the first version: nothing to compare with."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproveCompareRow"
+            },
+            "description": "Every piece of copy in either version, in reading order."
+          },
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApproveCompareFact"
+            }
+          },
+          "changed": {
+            "type": "integer",
+            "description": "Rows that are not the same, plus facts added or removed."
+          }
+        },
+        "required": [
+          "version",
+          "previousVersion",
+          "rows",
+          "facts",
+          "changed"
+        ],
+        "description": "The current version's copy and cited facts next to the version before it."
+      },
+      "ApproveCompareRow": {
+        "type": "object",
+        "properties": {
+          "where": {
+            "type": "string",
+            "example": "caption (en)"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "same",
+              "changed",
+              "added",
+              "removed"
+            ]
+          },
+          "before": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "after": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "where",
+          "status",
+          "before",
+          "after"
+        ]
+      },
+      "ApproveCompareFact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null when the fact is not approved today."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "kept",
+              "added",
+              "removed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status"
+        ]
+      },
+      "ApproveRequestChanges": {
+        "type": "object",
+        "properties": {
+          "payloadHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The payloadHash the queue or the preview returned, sent back unchanged."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "payloadHash",
+          "note"
+        ],
+        "description": "Sends the draft back to Studio, still at this version, with the reviewer's note on record. Not a rejection: the draft is meant to be worked on."
       },
       "ApproveReject": {
         "type": "object",
@@ -7195,11 +7401,24 @@
                   "type": "string",
                   "pattern": "^[0-9a-f]{64}$",
                   "description": "The payloadHash the queue or the preview returned, sent back unchanged."
+                },
+                "channelId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The publish channel (account) the approval lets the draft go to."
+                },
+                "scheduledAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "example": "2026-12-17T18:30:00+05:45",
+                  "description": "The exact time it may go out, with an offset. Publish sends only to this account at this instant: another account or time needs a new approval."
                 }
               },
               "required": [
                 "draftId",
-                "payloadHash"
+                "payloadHash",
+                "channelId",
+                "scheduledAt"
               ]
             },
             "minItems": 1,
@@ -15533,7 +15752,7 @@
               "$ref": "#/components/schemas/ApproveState"
             },
             "required": false,
-            "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.",
+            "description": "Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.",
             "name": "state",
             "in": "query"
           }
@@ -15657,6 +15876,132 @@
         "responses": {
           "200": {
             "description": "Approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Refused. The code `changed` means the draft changed since you opened it: reload the preview. Any other refusal has the code `conflict`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/approve/queue/{draftId}/compare": {
+      "get": {
+        "tags": [
+          "approve"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "draftId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApproveCompare"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/approve/queue/{draftId}/request-changes": {
+      "post": {
+        "tags": [
+          "approve"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "draftId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveRequestChanges"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sent back to Studio",
             "content": {
               "application/json": {
                 "schema": {

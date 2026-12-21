@@ -27,7 +27,7 @@ const draft = (over: Partial<ReadyDraft> = {}): ReadyDraft => ({
 const approval = (over: Partial<Approval> = {}): Approval => ({
   id: 'x', tenantId: 't', brandId: 'b', objectType: 'studio_draft', objectId: ID, objectVersion: 3, seq: 1, payloadHash: payloadHash(payloadOf(draft())!),
   decision: 'approved', reason: null, risk: 'low', reviewNote: null, decidedBy: 'operator', decidedAt: NOW,
-  expiresAt: new Date(NOW.getTime() + 14 * DAY), bulkId: null, createdAt: NOW, ...over,
+  expiresAt: new Date(NOW.getTime() + 14 * DAY), bulkId: null, channelId: null, scheduledAt: null, createdAt: NOW, ...over,
 });
 const state = (over: Partial<Parameters<typeof approvalState>[0]> = {}) =>
   approvalState({ latest: approval(), draft: draft(), now: NOW, paused: false, approvedFactIds: new Set([F1]), assetsWithRights: new Set([A1]), ...over });
@@ -145,6 +145,39 @@ describe('riskOf', () => {
   it('is low for plain copy, and does not match inside other words', () => {
     expect(r('Warm shawls woven in Kathmandu', { pillar: 'product', industry: 'Textiles' })).toEqual({ risk: 'low', reasons: [] });
     for (const t of ['We are guaranteeing nothing', 'They bestow warmth', 'Open 9 to 5 hours', 'Secure checkout', 'गुरु ५ जना', 'Room 101 is free']) expect(r(t).risk, t).toBe('low');
+  });
+});
+
+describe('an approval binds its destination', () => {
+  const CH = '11111111-1111-4111-8111-111111111111';
+  const AT = '2026-12-01T10:00:00.000Z';
+  const hashAt = (channelId: string, scheduledAt: string) => payloadHash(payloadOf(draft(), { channelId, scheduledAt })!);
+
+  it('changes the hash when the account or the instant changes, even by a minute within the same day', () => {
+    const h = hashAt(CH, AT);
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashAt('22222222-2222-4222-8222-222222222222', AT)).not.toBe(h);
+    expect(hashAt(CH, '2026-12-01T10:01:00.000Z')).not.toBe(h);
+    expect(hashAt(CH, '2026-12-01T18:30:00.000Z')).not.toBe(h);
+    expect(payloadHash(payloadOf(draft())!)).not.toBe(h);
+  });
+
+  it('reads one instant the same however it is written', () => {
+    expect(hashAt(CH, '2026-12-01T15:45:00+05:45')).toBe(hashAt(CH.toUpperCase(), AT));
+  });
+
+  it('is invalid when the stored destination no longer fits the stored hash', () => {
+    const a = approval({ payloadHash: hashAt(CH, AT), channelId: CH, scheduledAt: new Date(AT) });
+    expect(state({ latest: a })).toEqual({ state: 'approved' });
+    expect(state({ latest: { ...a, scheduledAt: new Date('2026-12-01T10:30:00.000Z') } })).toMatchObject({ state: 'invalid', reason: 'The draft changed after it was approved' });
+    expect(state({ latest: { ...a, channelId: '22222222-2222-4222-8222-222222222222' } })).toMatchObject({ state: 'invalid' });
+  });
+
+  it('is changes_requested for a change request of the current version, with its note', () => {
+    expect(state({ latest: approval({ decision: 'changes_requested', reason: 'Fix the price', expiresAt: null }), draft: draft({ status: 'draft', readyVersion: null }) }))
+      .toEqual({ state: 'changes_requested', reason: 'Fix the price' });
+    expect(state({ latest: approval({ objectVersion: 2, decision: 'changes_requested', reason: 'x' }) })).toEqual({ state: 'waiting' });
+    expect(state({ latest: approval({ decision: 'changes_requested', reason: 'Fix the price', expiresAt: null }) })).toEqual({ state: 'waiting' }); // ready again
   });
 });
 

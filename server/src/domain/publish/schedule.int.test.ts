@@ -126,6 +126,19 @@ describe('scheduling', () => {
     expect(await t.adminQuery(`select 1 from publish_jobs where brand_id in ($1, $2)`, [brand, other.brand])).toEqual([]);
   });
 
+  it('schedules and moves a job only to the account and time its approval was given for', async () => {
+    const { brand, channel } = await setup();
+    const other = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: 'facebook', accountName: '@second', connector: 'mock' }));
+    const [ten, eleven] = [new Date(at('10:00')), new Date(at('11:00'))];
+    const d = fake.add(brand, {}, { channelId: channel.id, scheduledAt: ten });
+    await expect(schedule(brand, { draftId: d.id, channelId: other.id, scheduledAt: at('10:00') })).rejects.toThrow(/another account or time/);
+    await expect(schedule(brand, { draftId: d.id, channelId: channel.id, scheduledAt: at('11:00') })).rejects.toThrow(/another account or time/);
+    const job = await schedule(brand, { draftId: d.id, channelId: channel.id, scheduledAt: at('10:00') });
+    expect(job.scheduledAt.getTime()).toBe(ten.getTime());
+    await expect(withBrand(brand, (tx) => rescheduleJob(tx, brand, job.id, eleven.toISOString(), fake.reads))).rejects.toThrow(/another account or time/);
+    expect(eleven.getTime()).not.toBe(ten.getTime());
+  });
+
   it('moves a scheduled job with the same checks, and refuses moving it once it is published or its approval changed', async () => {
     const { brand, channel } = await setup();
     const d = fake.add(brand);

@@ -126,6 +126,13 @@ Every comment of the form `shortcut:` in the code.
 | `server/scripts/e2e-control.ts` | The fetch guard checks addresses, not ports, so every port on 127.0.0.1 opens. Only the throwaway e2e process does this |
 | `server/src/domain/research/opportunities.ts` (`scanOpportunities`) | Two scans started at once each pay for a model call. The same title is stored once, the screen disables the button while a scan runs, and the monthly cap holds. Hold one scan per brand in a run table if it happens outside tests |
 
+Approve (S14 of the design canvas, closed 2026-12-17):
+
+- An approval binds to the destination: the publish channel and the exact time are in its hash and on its row. `validApproval(…, destination)` returns nothing for another account or another instant (an approval from before this has no destination and covers none). Rescheduling a job, even within its day, or switching its account, is refused by Publish until the draft is approved for the new destination (withdraw with Reject, then approve again). A moved job that already exists is blocked at send time. The preview picks the account (connected channels of the draft's platform) and the time in the brand's zone; a bulk approval takes one account and one time of day, each item on its own planned day.
+- Request changes is its own decision (`changes_requested`), not a rejection: the draft goes back to draft in Studio at the same version, the note is on the decision and in the audit trail, and the item is waiting again once it is marked ready.
+- The preview compares the current version with the one before (`GET …/queue/{draftId}/compare`: copy row by row, facts added and removed), the queue shows an Expires chip (the approval's expiry, or what an approval given now would get), and an approval of an older version shows a "void" banner pointing at the current version.
+- Not built: a banner for an approval voided by a reschedule or account change (Approve does not read Publish jobs; Publish refuses and says why), and approving an already-approved version again for another destination without withdrawing first.
+
 Limits the live run of 2026-11-30 found, which no check enforces:
 
 | Where | Limit |
