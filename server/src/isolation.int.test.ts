@@ -123,6 +123,14 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
   'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
   'PUT /api/brands/:brandId/roles': { role: 'copywriter', enabled: true },
+  'PUT /api/brands/:brandId/roles/prompt': { role: 'copywriter', system: 'You are the Copywriter. Draft post copy from the approved facts only.' },
+  'POST /api/brands/:brandId/roles/prompt/rollback': { role: 'copywriter', version: 0 },
+  'PUT /api/brands/:brandId/roles/budget': { role: 'copywriter', capNpr: null },
+  'PUT /api/brands/:brandId/workflows/schedules': { job: 'inbox-pull', paused: false },
+  'POST /api/brands/:brandId/workflows/schedules/run': { job: 'inbox-pull' },
+  'PUT /api/brands/:brandId/workflows/emergency': { paused: false },
+  'PUT /api/brands/:brandId/settings/cap': { capNpr: null },
+  'POST /api/brands/:brandId/settings/secrets/rotated': { name: 'SERPER_API_KEY' },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 

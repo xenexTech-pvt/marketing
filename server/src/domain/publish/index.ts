@@ -15,3 +15,4 @@ export { liveReads } from './reads.ts';
 export { ConnectorError, type ConnectorErrorKind } from './connectors/types.ts';
 export { graph } from './connectors/graph.ts';
 export { openChannelSecret } from './channel-secrets.ts';
+export { metaTokenInfo } from './meta/token.ts';

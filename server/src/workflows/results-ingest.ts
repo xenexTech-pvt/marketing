@@ -1,14 +1,14 @@
 // The daily fetch of post numbers (every brand, one step each) and its schedule.
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { logger } from '../log.ts';
 import { activeBrandIds, ingestBrand } from '../domain/results/index.ts';
+import { runGated } from '../domain/controls/schedules.ts';
 
 const dailyIngest = DBOS.registerWorkflow(
   async (scheduledAt: Date): Promise<void> => {
     void scheduledAt;
     for (const brandId of await DBOS.runStep(activeBrandIds, { name: 'brands' })) {
       // A step returns counts only; the channel's login is opened inside ingestBrand and goes no further. One brand failing never stops the others.
-      await DBOS.runStep(() => ingestBrand(brandId).catch((err) => { logger.error({ err, brandId }, 'results: fetch failed for one brand'); return null; }), { name: `ingest:${brandId}` });
+      await DBOS.runStep(() => runGated(brandId, 'results-ingest', () => ingestBrand(brandId)).then(() => null), { name: `ingest:${brandId}` });
     }
   },
   { name: 'resultsDailyIngest' },

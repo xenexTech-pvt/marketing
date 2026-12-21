@@ -56,6 +56,8 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 
 ## Phase 3: platform
 
+Built on `ui-platform` (migration 0013): S21 recurring jobs (cadence, last and next run, per-brand Pause, Resume, Skip next, Run now), Owner Emergency pause all and a dead-letter list; S22 versioned role prompts with roll back and per-role NPR budgets; S23 Owner-editable monthly cap and the key-missing fallback note; S24 secrets vault (names only) and Meta login end date and permissions per channel. Not built from those screens: "New workflow" and the workflow catalogue, Edit cadence, Mark as published / not published from the run panel (that stays in the Calendar), replay of a dead letter after a final failure, prompt diff between versions and test-run of a prompt, privacy tiers T0 to T4, local models, per-task caps, adding a provider, key rotation from the screen (the Owner changes the key on the server and marks it rotated), and OAuth for providers beyond Meta.
+
 Before the API is exposed or a second tenant exists (`docs/status.md` section 4):
 
 1. Sign-in, Account and People & roles implemented locally.

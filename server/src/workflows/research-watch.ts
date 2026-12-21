@@ -3,6 +3,7 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { ConflictError } from '../http/errors.ts';
 import { generateOpportunities } from '../domain/research/opportunities.ts';
+import { runGated } from '../domain/controls/schedules.ts';
 import { dueBrands, startRun } from '../domain/research/watch/run.ts';
 import { capture, estimateRun, extractPage, loadRun, setRunState, type Captured } from '../domain/research/watch/steps.ts';
 import { runError } from './index.ts';
@@ -59,7 +60,7 @@ const weeklyCheck = DBOS.registerWorkflow(
   async (scheduledAt: Date): Promise<void> => {
     for (const brandId of await DBOS.runStep(() => dueBrands(scheduledAt), { name: 'due' })) {
       await DBOS.runStep(
-        () => startRun(brandId, 'weekly').then(() => undefined, (e) => { if (!(e instanceof ConflictError)) throw e; }),
+        () => runGated(brandId, 'research-watch', () => startRun(brandId, 'weekly').then(() => undefined, (e) => { if (!(e instanceof ConflictError)) throw e; })).then(() => undefined),
         { name: `start:${brandId}` },
       );
     }

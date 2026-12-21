@@ -33,14 +33,18 @@ export const TaskChoice = z
     choice: z.string().nullable().openapi({ description: "The brand's pick (a ModelInfo id); null follows the server's model." }),
     effective: z.string().nullable().openapi({ description: 'The model a call of this task uses now; null when none can run (no image model set).' }),
     usingDefault: z.boolean(),
+    fallback: z.string().nullable().openapi({ description: "Why the brand's pick is not used now (its provider key is missing on the server, so the server's model runs instead); null when nothing was substituted." }),
   })
   .openapi('TaskChoice');
 
 export const ModelsView = z
   .object({
     tasks: z.array(TaskChoice), models: z.array(ModelInfo),
-    cap: z.object({ month: z.string(), cap: SettingsMoney, spent: SettingsMoney, remaining: SettingsMoney })
-      .openapi('ModelsCap', { description: "The tenant's monthly AI cap with this brand's spend this month; edit it on the Cost screen." }),
+    cap: z.object({
+      month: z.string(), cap: SettingsMoney, spent: SettingsMoney, remaining: SettingsMoney,
+      source: z.enum(['owner', 'server']).openapi({ description: "owner: set by an Owner here. server: AI_MONTHLY_CAP_NPR." }),
+      serverDefault: z.string().openapi({ description: 'AI_MONTHLY_CAP_NPR in NPR: what the cap returns to when the Owner clears theirs.' }),
+    }).openapi('ModelsCap', { description: "The tenant's monthly AI cap with this brand's spend this month. An Owner edits it here." }),
   })
   .openapi('ModelsView');
 
@@ -59,10 +63,24 @@ export const Integration = z
     canTest: z.boolean(),
     needsOauth: z.boolean().openapi({ description: 'Connecting it takes an OAuth login. Facebook and Instagram are connected on the Channels screen; the others are not built.' }),
     channelId: z.string().nullable(),
+    expiresAt: iso.nullable().openapi({ description: 'When the last Meta token check said the login ends; null when Meta reports no end or it has not been checked.' }),
+    scopes: z.array(z.string()).nullable().openapi({ description: 'The permissions the last Meta token check found; null until checked.' }),
   })
   .openapi('Integration');
 
 export const IntegrationsView = z.object({ integrations: z.array(Integration) }).openapi('IntegrationsView');
 
 export const TestBody = z.object({ key: z.string().min(1).max(200) }).openapi('TestIntegration');
-export const TestResult = z.object({ key: z.string(), ok: z.boolean(), message: z.string(), checkedAt: iso }).openapi('TestResult');
+export const TestResult = z.object({ key: z.string(), ok: z.boolean(), message: z.string(), checkedAt: iso, expiresAt: iso.nullable(), scopes: z.array(z.string()).nullable() }).openapi('TestResult');
+
+export const SetCap = z.object({ capNpr: z.string().regex(/^\d{1,10}(\.\d{1,2})?$/).nullable().openapi({ description: 'The monthly cap in NPR, or null to return to the server default.' }) }).openapi('SetCap');
+
+export const SecretInfo = z
+  .object({
+    name: z.string(), group: z.string(), usedBy: z.string(),
+    set: z.boolean().openapi({ description: 'Whether the server has a value. The value is never returned.' }),
+    lastRotatedAt: iso.nullable(), lastRotatedBy: z.string().nullable(),
+  })
+  .openapi('SecretInfo');
+export const SecretsView = z.object({ secrets: z.array(SecretInfo) }).openapi('SecretsView');
+export const SecretRotated = z.object({ name: z.string().min(1).max(100) }).openapi('SecretRotated');

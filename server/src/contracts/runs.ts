@@ -49,3 +49,29 @@ export const WorkflowList = z.array(WorkflowRun);
 export const WorkflowQuery = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(100),
 });
+
+export const ScheduleState = z.enum(['active', 'paused', 'skip_next', 'emergency']).openapi('ScheduleState', {
+  description: 'active: runs on its cadence. paused: this brand is left out of the job. skip_next: the next run leaves this brand out once. emergency: the tenant-wide Emergency pause is stopping it.',
+});
+
+export const Schedule = z
+  .object({
+    job: z.string(), name: z.string(), cadence: z.string(), what: z.string(),
+    state: ScheduleState, paused: z.boolean(), skipNext: z.boolean(),
+    canSkip: z.boolean(), paysForModels: z.boolean().openapi({ description: 'True when a run makes model or search calls (and so stops under Emergency pause).' }),
+    lastRunAt: orNull(z.string()), lastOk: z.boolean().nullable(), lastMessage: orNull(z.string()),
+    nextRunAt: orNull(z.string()).openapi({ description: 'The next clock run for the whole job (UTC); null while paused for this brand or under Emergency pause.' }),
+  })
+  .openapi('Schedule');
+
+export const Schedules = z
+  .object({
+    emergency: z.object({ paused: z.boolean(), since: orNull(z.string()), by: orNull(z.string()) }).openapi('EmergencyState'),
+    schedules: z.array(Schedule),
+  })
+  .openapi('Schedules');
+
+export const ScheduleSet = z.object({ job: z.string(), paused: z.boolean().optional(), skipNext: z.boolean().optional() }).openapi('ScheduleSet');
+export const ScheduleRunNow = z.object({ job: z.string() }).openapi('ScheduleRunNow');
+export const RunNowResult = z.object({ ok: z.boolean(), message: z.string(), schedules: Schedules }).openapi('RunNowResult');
+export const EmergencySet = z.object({ paused: z.boolean() }).openapi('EmergencySet');

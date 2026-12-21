@@ -41,3 +41,23 @@ export function badgeOf(r: Pick<WorkflowRun, 'kind' | 'state'>): { status: strin
 export const KIND_LABEL: Record<WorkflowRun['kind'], string> = {
   import: 'Brand', plan: 'Plan', studio: 'Studio', research_watch: 'Research', research_discovery: 'Research', publish: 'Publish',
 };
+
+export type Schedules = Schemas['Schedules'];
+export type Schedule = Schemas['Schedule'];
+
+const p = (brandId: string) => ({ params: { path: { brandId } } });
+export const useSchedules = (brandId: string) =>
+  useQuery({ queryKey: ['workflows', brandId, 'schedules'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/workflows/schedules', p(brandId))), refetchInterval: 30_000 });
+export const useDeadLetters = (brandId: string) =>
+  useQuery({ queryKey: ['workflows', brandId, 'dead'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/workflows/dead-letter', { params: { path: { brandId }, query: { limit: 50 } } })) });
+export const setSchedule = (brandId: string, body: { job: string; paused?: boolean; skipNext?: boolean }) =>
+  unwrap(api.PUT('/api/brands/{brandId}/workflows/schedules', { ...p(brandId), body }));
+export const runNow = (brandId: string, job: string) => unwrap(api.POST('/api/brands/{brandId}/workflows/schedules/run', { ...p(brandId), body: { job } }));
+export const setEmergency = (brandId: string, paused: boolean) => unwrap(api.PUT('/api/brands/{brandId}/workflows/emergency', { ...p(brandId), body: { paused } }));
+
+export const SCHEDULE_BADGE: Record<Schedule['state'], { status: string; label: string }> = {
+  active: { status: 'active', label: 'Running' },
+  paused: { status: 'paused', label: 'Paused' },
+  skip_next: { status: 'waiting', label: 'Skipping next run' },
+  emergency: { status: 'blocked', label: 'Stopped by emergency pause' },
+};

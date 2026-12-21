@@ -8,10 +8,14 @@ import { audit } from '../audit/index.ts';
 import { modelEntry } from '../../ai/registry.ts';
 import { ROLES, roleOf, type AiRoleKey } from './catalog.ts';
 import { currentActor } from '../../auth/context.ts';
+import { roleSpend } from './guard.ts';
+import { activePrompt } from './prompts.ts';
 
 export { routes } from './routes.ts';
 export { ROLES, roleOf, type AiRoleKey } from './catalog.ts';
-export { assertRoleOn, RoleOffError } from './guard.ts';
+export { assertRoleOn, assertAiAllowed, assertRoleBudget, RoleOffError } from './guard.ts';
+export { setBudget } from './budgets.ts';
+export { rolePrompt, promptVersions, savePrompt, rollbackPrompt, activePrompt, DATA_RULES, MAX_PROMPT } from './prompts.ts';
 
 export async function setRole(tx: Tx, brandId: string, role: AiRoleKey, enabled: boolean): Promise<void> {
   await tx
@@ -32,7 +36,7 @@ export async function listRoles(tx: Tx, brandId: string) {
     from cost_events
     where brand_id = ${brandId} and created_at >= date_trunc('month', now(), 'UTC')
     group by run_type`);
-  const roles = ROLES.map((r) => {
+  const roles = await Promise.all(ROLES.map(async (r) => {
     const mine = rows.filter((x) => roleOf(x.run_type)?.key === r.key);
     const cents = (f: 'usd' | 'npr', places: number) => (mine.reduce((t, x) => t + Math.round(Number(x[f]) * 10 ** places), 0) / 10 ** places).toFixed(places);
     return {
@@ -41,7 +45,9 @@ export async function listRoles(tx: Tx, brandId: string) {
       enabled: settings.find((s) => s.role === r.key)?.enabled ?? true,
       calls: mine.reduce((t, x) => t + x.calls, 0),
       spend: { usd: cents('usd', 4), npr: cents('npr', 2) },
+      budget: await roleSpend(tx, r.runTypes, r.key).then((b) => ({ capNpr: b.capNpr, spentNpr: b.spentNpr })),
+      promptVersion: (await activePrompt(tx, r.key)).version,
     };
-  });
+  }));
   return { month: new Date().toISOString().slice(0, 7), roles };
 }

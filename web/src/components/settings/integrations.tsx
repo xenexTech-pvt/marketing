@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Async, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
+import { Async, Can, MutationError, PageHeader, StateBlock, StatusBadge, Time, useAct, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
-import { root, useIntegrations, type Integration, type IntegrationStatus } from './lib';
+import { root, useIntegrations, useSecrets, type Integration, type IntegrationStatus } from './lib';
 
 const STATUS: Record<IntegrationStatus, { badge: string; label: string }> = {
   connected: { badge: 'active', label: 'Connected' },
@@ -38,6 +38,7 @@ function Body({ brandId, list }: { brandId: string; list: Integration[] }) {
           {i.lastCheckMessage ?? 'Its login needs to be renewed.'} Posts for it fall back to a manual package until it is reconnected.
         </StateBlock>
       ))}
+      <Vault brandId={brandId} />
       {GROUPS.map(([g, title]) => {
         const items = list.filter((i) => i.group === g);
         return items.length ? (
@@ -65,13 +66,51 @@ function Row({ brandId, i }: { brandId: string; i: Integration }) {
         <span>Last check: {i.lastCheckedAt ? <Time iso={i.lastCheckedAt} /> : 'never'}</span>
         {i.lastCheckMessage ? <span>{i.lastCheckMessage}</span> : null}
       </div>
+      {i.scopes ? (
+        <p className="text-xs text-muted" data-token={i.key}>
+          {i.expiresAt ? <>Login ends <Time iso={i.expiresAt} />.</> : 'Meta reports no end date for this login.'} Permissions: {i.scopes.length ? i.scopes.join(', ') : 'none reported'}.
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        {i.canTest ? <button type="button" className="btn btn-secondary" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending ? 'Testing…' : 'Test connection'}</button> : null}
+        {i.canTest ? <Can need="owner"><button type="button" className="btn btn-secondary" disabled={test.isPending} onClick={() => test.mutate()}>{test.isPending ? 'Testing…' : 'Test connection'}</button></Can> : null}
         {i.needsOauth && i.group === 'publish' ? <Link href={`/app/b/${brandId}/publish/channels`} className="btn btn-secondary">{i.channelId ? 'Reconnect' : 'Connect accounts'}</Link> : null}
         {i.group === 'planned' ? <button type="button" className="btn btn-secondary" disabled aria-describedby={`np-${i.key}`}>Connect</button> : null}
         {i.group === 'planned' ? <span id={`np-${i.key}`} className="text-xs text-muted">Needs an OAuth login, which is not built yet.</span> : null}
       </div>
       <MutationError error={test.error} />
     </div>
+  );
+}
+
+/** The secrets the server holds, by name: where each is used, whether it is set and when it was last rotated. A value is never shown. */
+function Vault({ brandId }: { brandId: string }) {
+  const q = useSecrets(brandId);
+  const rotated = useAct(root(brandId), (name: string) => unwrap(api.POST('/api/brands/{brandId}/settings/secrets/rotated', { params: { path: { brandId } }, body: { name } })));
+  return (
+    <section className="panel grid gap-2 p-4" aria-label="Secrets vault">
+      <h2 className="text-lg font-semibold">Secrets vault</h2>
+      <p className="text-sm text-muted">The keys the server holds. Values are never shown here: they are set and rotated on the server. Mark one rotated after you change it there.</p>
+      <MutationError error={rotated.error} />
+      <Async q={q} what="secrets" rows={3}>
+        {(v) => (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+              <thead><tr className="border-b border-line text-xs text-muted">{['Name', 'Used for', 'State', 'Last rotated', ''].map((h) => <th key={h || 'x'} scope="col" className="py-2 pr-3 font-semibold">{h}</th>)}</tr></thead>
+              <tbody>
+                {v.secrets.map((s) => (
+                  <tr key={s.name} data-secret={s.name} className="border-b border-line align-top last:border-0">
+                    <th scope="row" className="py-2 pr-3 text-left font-mono text-xs font-medium">{s.name}</th>
+                    <td className="py-2 pr-3 text-muted">{s.usedBy}</td>
+                    <td className="py-2 pr-3"><StatusBadge status={s.set ? 'active' : 'draft'} label={s.set ? 'Set' : 'Missing'} /></td>
+                    <td className="py-2 pr-3">{s.lastRotatedAt ? <><Time iso={s.lastRotatedAt} />{s.lastRotatedBy ? <span className="block text-xs text-muted">by {s.lastRotatedBy}</span> : null}</> : <span className="text-muted">Not recorded</span>}</td>
+                    <td className="py-2"><Can need="owner">{s.set ? <button type="button" className="btn btn-secondary" disabled={rotated.isPending} onClick={() => rotated.mutate(s.name)}>Mark rotated</button> : null}</Can></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Async>
+    </section>
   );
 }

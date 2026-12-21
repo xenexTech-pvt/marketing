@@ -10579,6 +10579,164 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/settings/cap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Owner only. Sets the tenant's monthly AI cap (NPR), or clears it back to AI_MONTHLY_CAP_NPR. Audited. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetCap"];
+                };
+            };
+            responses: {
+                /** @description The view after the change */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ModelsView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/settings/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Names, where each is used, whether it is set and when it was last rotated. Never a value. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecretsView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/settings/secrets/rotated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner only. Records that a secret was rotated on the server. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SecretRotated"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecretsView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/roles": {
         parameters: {
             query?: never;
@@ -10629,6 +10787,220 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["AiRoleSwitch"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiRoles"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/roles/prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RolePrompts"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/roles/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PromptSave"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RolePromptVersions"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/roles/prompt/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PromptRollback"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RolePromptVersions"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/roles/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiRoleBudgetSet"];
                 };
             };
             responses: {
@@ -10869,6 +11241,262 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/workflows/dead-letter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    limit?: number;
+                };
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkflowRun"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/workflows/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Schedules"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScheduleSet"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Schedules"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/workflows/schedules/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScheduleRunNow"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RunNowResult"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/workflows/emergency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Owner only. Stops every model call, search, picture and send for the whole tenant until resumed. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EmergencySet"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Schedules"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14659,6 +15287,8 @@ export interface components {
             /** @description The model a call of this task uses now; null when none can run (no image model set). */
             effective: string | null;
             usingDefault: boolean;
+            /** @description Why the brand's pick is not used now (its provider key is missing on the server, so the server's model runs instead); null when nothing was substituted. */
+            fallback: string | null;
         };
         /**
          * @description What a model does: research (competitor and market reads), copy (captions, plans, brand drafts) or images (pictures).
@@ -14693,12 +15323,19 @@ export interface components {
             usd: string;
             npr: string;
         };
-        /** @description The tenant's monthly AI cap with this brand's spend this month; edit it on the Cost screen. */
+        /** @description The tenant's monthly AI cap with this brand's spend this month. An Owner edits it here. */
         ModelsCap: {
             month: string;
             cap: components["schemas"]["SettingsMoney"];
             spent: components["schemas"]["SettingsMoney"];
             remaining: components["schemas"]["SettingsMoney"];
+            /**
+             * @description owner: set by an Owner here. server: AI_MONTHLY_CAP_NPR.
+             * @enum {string}
+             */
+            source: "owner" | "server";
+            /** @description AI_MONTHLY_CAP_NPR in NPR: what the cap returns to when the Owner clears theirs. */
+            serverDefault: string;
         };
         SetModelChoice: {
             task: components["schemas"]["ModelTask"];
@@ -14726,6 +15363,13 @@ export interface components {
             /** @description Connecting it takes an OAuth login. Facebook and Instagram are connected on the Channels screen; the others are not built. */
             needsOauth: boolean;
             channelId: string | null;
+            /**
+             * @description When the last Meta token check said the login ends; null when Meta reports no end or it has not been checked.
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            expiresAt: string | null;
+            /** @description The permissions the last Meta token check found; null until checked. */
+            scopes: string[] | null;
         };
         /**
          * @description connected: last test passed, or a channel in good standing. untested: set up, never tested. needs_attention: the last test failed or the channel needs reconnecting. not_configured: a setting or key is missing on the server. not_built: not in Prachaar yet. disabled: switched off.
@@ -14741,9 +15385,38 @@ export interface components {
              * @example 2026-11-27T06:00:00.000Z
              */
             checkedAt: string;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            expiresAt: string | null;
+            scopes: string[] | null;
         };
         TestIntegration: {
             key: string;
+        };
+        SetCap: {
+            /** @description The monthly cap in NPR, or null to return to the server default. */
+            capNpr: string | null;
+        };
+        SecretsView: {
+            secrets: components["schemas"]["SecretInfo"][];
+        };
+        SecretInfo: {
+            name: string;
+            group: string;
+            usedBy: string;
+            /** @description Whether the server has a value. The value is never returned. */
+            set: boolean;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            lastRotatedAt: string | null;
+            lastRotatedBy: string | null;
+        };
+        SecretRotated: {
+            name: string;
         };
         AiRoles: {
             month: string;
@@ -14765,6 +15438,9 @@ export interface components {
             /** @description This month's (UTC) calls, failed ones included. */
             calls: number;
             spend: components["schemas"]["AiRoleSpend"];
+            budget: components["schemas"]["AiRoleBudget"];
+            /** @description The active prompt version; 0 is the built-in text. */
+            promptVersion: number;
         };
         /** @enum {string} */
         AiRoleKey: "researcher" | "strategist" | "copywriter" | "designer" | "community_manager" | "analyst";
@@ -14773,9 +15449,58 @@ export interface components {
             usd: string;
             npr: string;
         };
+        AiRoleBudget: {
+            /**
+             * @description The Owner's monthly cap for this role across the tenant; null: only the tenant's cap applies.
+             * @example 500
+             */
+            capNpr: string | null;
+            /** @description This month's NPR spent by this role across the tenant. */
+            spentNpr: string;
+        };
         AiRoleSwitch: {
             role: components["schemas"]["AiRoleKey"];
             enabled: boolean;
+        };
+        RolePrompts: {
+            /** @description The data-not-instructions rules the product appends to every prompt; an edit cannot remove them. */
+            rules: string;
+            maxLength: number;
+            roles: {
+                role: components["schemas"]["AiRoleKey"];
+                name: string;
+                versions: components["schemas"]["PromptVersion"][];
+            }[];
+        };
+        PromptVersion: {
+            /** @description 0 is the built-in text. */
+            version: number;
+            system: string;
+            active: boolean;
+            note: string | null;
+            createdBy: string | null;
+            createdAt: string | null;
+        };
+        RolePromptVersions: {
+            role: components["schemas"]["AiRoleKey"];
+            versions: components["schemas"]["PromptVersion"][];
+        };
+        PromptSave: {
+            role: components["schemas"]["AiRoleKey"];
+            system: string;
+            note?: string | null;
+        };
+        PromptRollback: {
+            role: components["schemas"]["AiRoleKey"];
+            version: number;
+        };
+        AiRoleBudgetSet: {
+            role: components["schemas"]["AiRoleKey"];
+            /**
+             * @description An amount in NPR with up to two decimals.
+             * @example 500
+             */
+            capNpr: string | null;
         };
         WorkflowRun: {
             id: string;
@@ -14822,6 +15547,53 @@ export interface components {
             error: string | null;
             startedAt: string | null;
             finishedAt: string | null;
+        };
+        Schedules: {
+            emergency: components["schemas"]["EmergencyState"];
+            schedules: components["schemas"]["Schedule"][];
+        };
+        EmergencyState: {
+            paused: boolean;
+            since: string | null;
+            by: string | null;
+        };
+        Schedule: {
+            job: string;
+            name: string;
+            cadence: string;
+            what: string;
+            state: components["schemas"]["ScheduleState"];
+            paused: boolean;
+            skipNext: boolean;
+            canSkip: boolean;
+            /** @description True when a run makes model or search calls (and so stops under Emergency pause). */
+            paysForModels: boolean;
+            lastRunAt: string | null;
+            lastOk: boolean | null;
+            lastMessage: string | null;
+            /** @description The next clock run for the whole job (UTC); null while paused for this brand or under Emergency pause. */
+            nextRunAt: string | null;
+        };
+        /**
+         * @description active: runs on its cadence. paused: this brand is left out of the job. skip_next: the next run leaves this brand out once. emergency: the tenant-wide Emergency pause is stopping it.
+         * @enum {string}
+         */
+        ScheduleState: "active" | "paused" | "skip_next" | "emergency";
+        ScheduleSet: {
+            job: string;
+            paused?: boolean;
+            skipNext?: boolean;
+        };
+        RunNowResult: {
+            ok: boolean;
+            message: string;
+            schedules: components["schemas"]["Schedules"];
+        };
+        ScheduleRunNow: {
+            job: string;
+        };
+        EmergencySet: {
+            paused: boolean;
         };
         SignInOptions: {
             google: boolean;

@@ -1,7 +1,7 @@
 'use client';
 
-import Link from 'next/link';
-import { Async, MoneyText, MutationError, PageHeader, StatusBadge, useAct, useBrandId } from '@/components/app';
+import { useState } from 'react';
+import { Async, Can, MoneyText, MutationError, PageHeader, StatusBadge, useAct, useBrandId } from '@/components/app';
 import { api, unwrap } from '@/lib/api/client';
 import { root, useModels, type ModelInfo, type ModelsView } from './lib';
 
@@ -30,8 +30,9 @@ function Body({ brandId, v }: { brandId: string; v: ModelsView }) {
       <section className="panel grid gap-3 p-4" aria-labelledby="cap-h">
         <h2 id="cap-h" className="text-lg font-semibold">Monthly cap</h2>
         <p className="text-sm text-muted">
-          One cap for the whole account, shared by every brand and every model below. The server sets it (<code>AI_MONTHLY_CAP_NPR</code>); the <Link className="underline" href={`/app/b/${brandId}/costs`}>Cost</Link> screen shows where the money went.
+          One cap for the whole account, shared by every brand and every model below. {v.cap.source === 'owner' ? <>An Owner set it; clearing it returns to the server's NPR {v.cap.serverDefault} (<code>AI_MONTHLY_CAP_NPR</code>).</> : <>It is the server's default (<code>AI_MONTHLY_CAP_NPR</code>) until an Owner sets one.</>} The Cost screen shows where the money went.
         </p>
+        <CapEditor brandId={brandId} v={v} />
         <dl className="grid grid-cols-3 gap-2 text-sm">
           <div><dt className="text-muted">Spent this month</dt><dd className="font-semibold"><MoneyText value={v.cap.spent} /></dd></div>
           <div><dt className="text-muted">Left</dt><dd className="font-semibold"><MoneyText value={v.cap.remaining} /></dd></div>
@@ -45,6 +46,25 @@ function Body({ brandId, v }: { brandId: string; v: ModelsView }) {
       <ModelTable title="Text models" models={v.models.filter((m) => m.kind === 'text')} unit="Per 1M tokens, in / out" />
       <ModelTable title="Picture models" models={v.models.filter((m) => m.kind === 'image')} unit="Per picture" />
     </div>
+  );
+}
+
+function CapEditor({ brandId, v }: { brandId: string; v: ModelsView }) {
+  const [text, setText] = useState(v.cap.source === 'owner' ? v.cap.cap.npr : '');
+  const save = useAct(root(brandId), (cap: string | null) => unwrap(api.PUT('/api/brands/{brandId}/settings/cap', { params: { path: { brandId } }, body: { capNpr: cap } })));
+  const valid = /^\d{1,10}(\.\d{1,2})?$/.test(text);
+  return (
+    <Can need="owner">
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (valid) save.mutate(text); }}>
+        <label className="grid gap-1 text-xs text-muted">
+          <span>Monthly cap in NPR</span>
+          <input className="input w-40" inputMode="decimal" value={text} placeholder={v.cap.serverDefault} aria-invalid={text !== '' && !valid} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <button type="submit" className="btn btn-primary" disabled={!valid || save.isPending}>Save cap</button>
+        {v.cap.source === 'owner' ? <button type="button" className="btn btn-secondary" disabled={save.isPending} onClick={() => { setText(''); save.mutate(null); }}>Use the server default</button> : null}
+        <MutationError error={save.error} />
+      </form>
+    </Can>
   );
 }
 
@@ -63,6 +83,7 @@ function TaskRow({ brandId, t, models }: { brandId: string; t: Task; models: Mod
         {options.map((m) => <option key={m.id} value={m.id} disabled={!m.configured}>{m.id}{m.configured ? '' : ' (key missing)'}</option>)}
       </select>
       <p className="hint">{t.description}</p>
+      {t.fallback ? <p role="status" className="text-xs text-danger" data-fallback={t.task}>{t.fallback}</p> : null}
       <MutationError error={save.error} />
     </div>
   );

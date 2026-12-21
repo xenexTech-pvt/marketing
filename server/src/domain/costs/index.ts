@@ -4,6 +4,7 @@ import { config } from '../../config.ts';
 import type { Money } from '../../contracts/common.ts';
 import { costEvents } from '../../db/schema/core.ts';
 import type { Tx } from '../../db/tenant.ts';
+import { monthlyCapNpr } from '../controls/index.ts';
 
 // Money math in BigInt fixed point: a decimal string becomes an integer scaled by 10^scale.
 function units(decimal: string, scale: number): bigint {
@@ -35,8 +36,9 @@ export function estimateCost(model: string, inputTokens: number, maxOutputTokens
 
 /** What the tenant may still spend this calendar month (UTC), across all its brands. Never below zero. */
 export async function remainingMonthlyCap(tx: Tx): Promise<Money> {
+  const cap = (await monthlyCapNpr(tx)).npr;
   const { rows } = await tx.execute<{ npr: string }>(
-    sql`select greatest(0, ${config.AI_MONTHLY_CAP_NPR}::numeric - tenant_month_cost_npr())::numeric(14,2)::text as npr`,
+    sql`select greatest(0, ${cap}::numeric - tenant_month_cost_npr())::numeric(14,2)::text as npr`,
   );
   return nprMoney(rows[0]!.npr);
 }
@@ -122,7 +124,7 @@ export async function brandCosts(tx: Tx, brandId: string) {
   return {
     month: new Date().toISOString().slice(0, 7),
     total: { usd: sum('usd', 4, 4), npr: sum('npr', 2, 2) },
-    cap: nprMoney(config.AI_MONTHLY_CAP_NPR),
+    cap: nprMoney((await monthlyCapNpr(tx)).npr),
     remaining: await remainingMonthlyCap(tx),
     failed: { usd: format(units(failedRows[0]!.usd, 4), 4, 4), npr: format(units(failedRows[0]!.npr, 2), 2, 2) },
     models: modelRows.map((r) => ({
