@@ -10,6 +10,7 @@ import { approveBattlecard, generateBattlecard, getBattlecards, type Battlecard 
 import { getProfile, listObservations, type ObservationRow } from './observations.ts';
 import { decideOpportunity, listOpportunities, restoreOpportunity, scanOpportunities, type Opportunity } from './opportunities.ts';
 import { cancelRun, confirmRun, getRun, getSchedule, listRuns, retryRun, setSchedule, startRun, type Schedule, type WatchRun } from './watch/index.ts';
+import { cancelBrief, confirmBrief, createBrief, exportBrief, getBrief, listBriefs, retryBrief, turnIntoCampaign, type ResearchBrief } from './briefs.ts';
 import { addTarget, listTargets, removeTarget, setTargetStatus, suggestTargets, type WatchTarget } from './targets.ts';
 
 const tags = ['research'];
@@ -43,6 +44,12 @@ const toOpportunity = (o: Opportunity): z.infer<typeof C.Opportunity> => ({
 const toBattlecard = (b: Battlecard): z.infer<typeof C.Battlecard> => ({
   id: b.id, competitorId: b.competitorId, version: b.version, status: b.status, body: b.body as z.infer<typeof C.BattlecardBody>,
   leftOut: b.leftOut as { text: string; reason: string }[], approvedAt: iso(b.approvedAt), createdAt: b.createdAt.toISOString(),
+});
+
+const toBrief = (b: ResearchBrief): z.infer<typeof C.ResearchBrief> => ({
+  id: b.id, question: b.question, scope: b.scope, budgetCapNpr: b.budgetCapNpr, freshnessMonths: b.freshnessMonths, state: b.state, error: b.error,
+  startedAt: iso(b.startedAt), finishedAt: iso(b.finishedAt), estimate: b.estimate, actual: b.actual, findings: b.findings, sources: b.sources.map((s) => ({ ...s })),
+  assumptions: b.assumptions, limits: b.limits, counts: b.counts, campaignId: b.campaignId, createdAt: b.createdAt.toISOString(),
 });
 
 export const routes = createRouter()
@@ -291,5 +298,87 @@ export const routes = createRouter()
     async (c) => {
       const { brandId, competitorId } = c.req.valid('param');
       return c.json(toBattlecard(await withBrand(brandId, (tx) => approveBattlecard(tx, brandId, competitorId))), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/briefs`, tags, request: { params: BrandParams },
+      responses: { 200: json(z.array(C.ResearchBrief), 'Newest first'), 404: E },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json((await withBrand(brandId, (tx) => listBriefs(tx, brandId))).map(toBrief), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/briefs`, tags, request: { params: BrandParams, ...body(C.ResearchBriefCreate) },
+      responses: { 201: json(C.ResearchBrief, 'Waiting for the owner to confirm its estimate'), 400: E, 404: E },
+    }),
+    async (c) => {
+      const { brandId } = c.req.valid('param');
+      return c.json(toBrief(await withBrand(brandId, (tx) => createBrief(tx, brandId, c.req.valid('json')))), 201);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/briefs/{id}`, tags, request: { params: BrandItemParams },
+      responses: { 200: json(C.ResearchBrief), 404: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(toBrief(await withBrand(brandId, (tx) => getBrief(tx, brandId, id))), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/briefs/{id}/confirm`, tags, request: { params: BrandItemParams },
+      responses: { 200: json(C.ResearchBrief, 'Finished or failed; the model call runs within this request'), 402: E, 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(toBrief(await confirmBrief(brandId, id)), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/briefs/{id}/cancel`, tags, request: { params: BrandItemParams },
+      responses: { 200: json(C.ResearchBrief), 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(toBrief(await withBrand(brandId, (tx) => cancelBrief(tx, brandId, id))), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/briefs/{id}/retry`, tags, request: { params: BrandItemParams },
+      responses: { 200: json(C.ResearchBrief, 'Waiting for confirmation again'), 400: E, 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      return c.json(toBrief(await withBrand(brandId, (tx) => retryBrief(tx, brandId, id))), 200);
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'get', path: `${P}/briefs/{id}/export`, tags, request: { params: BrandItemParams },
+      responses: { 200: { description: 'The findings, sources, assumptions and limits as CSV', content: { 'text/csv': { schema: z.string() } } }, 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { filename, csv } = await withBrand(brandId, (tx) => exportBrief(tx, brandId, id));
+      return c.body(csv, 200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${filename}"` });
+    },
+  )
+  .openapi(
+    createRoute({
+      method: 'post', path: `${P}/briefs/{id}/campaign`, tags, request: { params: BrandItemParams, ...body(C.BriefToCampaign) },
+      responses: { 201: json(C.BriefToCampaignResult, 'A draft campaign carrying the findings'), 400: E, 404: E, 409: E },
+    }),
+    async (c) => {
+      const { brandId, id } = c.req.valid('param');
+      const { brief, campaign } = await withBrand(brandId, (tx) => turnIntoCampaign(tx, brandId, id, c.req.valid('json')));
+      return c.json({ brief: toBrief(brief), campaignId: campaign.id }, 201);
     },
   );

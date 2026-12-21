@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../test/helpers.ts';
 import { createApp } from '../../app.ts';
 import { withBrand } from '../../db/tenant.ts';
+import { mockAi } from '../../ai/index.ts';
 import { createCompetitor } from '../brands/index.ts';
 import { addTarget } from './targets.ts';
 
@@ -59,5 +60,26 @@ describe('research API', () => {
     expect((await call('GET', `/brands/${brand}/research/runs/${runId}`)).body.state).toBe('running');
     expect((await call('GET', `/brands/${brand}/research/schedule`)).body).toMatchObject({ enabled: false, weekday: 1, hour: 6 });
     expect((await call('PUT', `/brands/${brand}/research/schedule`, { enabled: true, weekday: 2, hour: 7 })).body).toMatchObject({ enabled: true, weekday: 2 });
+  });
+
+  it('runs a research brief over HTTP: priced, confirmed, exported as CSV and turned into a campaign', async () => {
+    const brand = await t.makeBrand();
+    expect((await call('POST', `/brands/${brand}/research/briefs`, { question: 'What do buyers want?', budgetCapNpr: 300 })).status).toBe(400);
+    const fact = await call('POST', `/brands/${brand}/knowledge/facts`, { section: 'positioning', field: 'proof', value: 'Hand-woven', language: 'en' });
+    expect(fact.status).toBe(201);
+    const created = await call('POST', `/brands/${brand}/research/briefs`, { question: 'What do buyers want?', budgetCapNpr: 300 });
+    expect(created.status).toBe(201);
+    expect(created.body).toMatchObject({ state: 'awaiting_approval', freshnessMonths: 6, budgetCapNpr: '300.00' });
+    mockAi.queue({ findings: [{ title: 'Craft', detail: 'd', confidence: 'medium', evidence: ['e1'] }], assumptions: [], limits: [] });
+    const done = await call('POST', `/brands/${brand}/research/briefs/${created.body.id}/confirm`);
+    expect(done.body).toMatchObject({ state: 'completed', findings: [{ id: 'F1', hypothesis: true, confidence: 'low' }] });
+    const csv = await app.request(`/api/brands/${brand}/research/briefs/${created.body.id}/export`);
+    expect(csv.headers.get('content-type')).toContain('text/csv');
+    expect(await csv.text()).toContain('"F1","Craft"');
+    const made = await call('POST', `/brands/${brand}/research/briefs/${created.body.id}/campaign`, { objective: 'awareness' });
+    expect(made.status).toBe(201);
+    expect((await call('GET', `/brands/${brand}/plan/campaigns/${made.body.campaignId}`)).body).toMatchObject({ name: 'What do buyers want?', status: 'draft' });
+    expect((await call('POST', `/brands/${brand}/research/briefs/${created.body.id}/campaign`, { objective: 'awareness' })).status).toBe(409);
+    mockAi.reset();
   });
 });

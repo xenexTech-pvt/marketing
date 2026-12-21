@@ -57,6 +57,8 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/research/schedule': { enabled: false, weekday: 1, hour: 9 },
   'POST /api/brands/:brandId/research/discoveries': { keywords: ['momo kathmandu'] },
   'POST /api/brands/:brandId/research/candidates/watch': { ids: ['$candidate'] },
+  'POST /api/brands/:brandId/research/briefs': { question: 'What do gift buyers worry about?', budgetCapNpr: 300 },
+  'POST /api/brands/:brandId/research/briefs/:id/campaign': { objective: 'awareness' },
   'PUT /api/brands/:brandId/plan/settings': { channels: [{ channel: 'instagram', postsPerWeek: 3 }], pillars: [], weekStarts: 0 },
   'POST /api/brands/:brandId/plan/campaigns': { name: 'Tihar', objective: 'awareness', segmentId: '$segment', opportunityId: '$opportunity' },
   'PATCH /api/brands/:brandId/plan/campaigns/:id': { segmentId: '$segment' },
@@ -100,7 +102,7 @@ const QUERY: Record<string, Record<string, string>> = {
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
   items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin', pictures: 'picture',
-  'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
+  'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
 
 type Ids = Record<string, string>;
@@ -185,6 +187,9 @@ async function seed(brand: string): Promise<Ids> {
   ids.opportunity = await one(
     `insert into opportunities (tenant_id, brand_id, title, hypothesis, suggested_action, why_it_matters, observation_ids, confidence, status)
      values ($1, $2, 'T', 'H', 'A', 'W', '{}', 'high', 'accepted') returning id`,
+  );
+  ids.researchBrief = await one(
+    `insert into research_briefs (tenant_id, brand_id, question, budget_cap_npr, state) values ($1, $2, 'Q?', 300, 'completed') returning id`,
   );
   ids.draft = await one(`insert into studio_drafts (tenant_id, brand_id, plan_item_id, kind) values ($1, $2, $3, 'static') returning id`, [ids.item]);
   await t.adminQuery(

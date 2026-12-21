@@ -11,7 +11,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Brands, sources, costs, audit (base) | `brands`, `sources`, `costs`, `audit` | 5 / 4 | brand list, new brand | `base.spec.ts` |
 | Search gateway (base) | `server/src/search/` (Serper, and a mock for tests) | 1 / 1 | none | none |
 | Brand | `knowledge` | 6 / 7 | `assets/` (the asset library: folders, search, filter by rights state, upload with rights and proof, archive) and `brand/` (facts, review, sources, visual identity, brand book with readiness answered in place and drafts of the hard fields; a JSON template of every field to download, fill in and upload) | `brand.spec.ts`, `brand.stub.spec.ts`, `assets.stub.spec.ts` |
-| Research | `research` (with `discovery/`) | 8 / 7 | `research/` (competitors, find competitors, opportunities, battlecards) | `research.spec.ts`, `research.stub.spec.ts`, `discover.stub.spec.ts` |
+| Research | `research` (with `discovery/`) | 9 / 8 | `research/` (competitors, find competitors, opportunities, battlecards, research briefs) | `research.spec.ts`, `research.stub.spec.ts`, `discover.stub.spec.ts`, `briefs.stub.spec.ts` |
 | Plan | `plan` | 2 / 5 | `plan/` (calendar, campaigns, settings) | `plan.spec.ts`, `plan.stub.spec.ts` |
 | Studio | `studio`, `render/` | 3 / 5, plus 1 render test | `studio/` (dashboard, draft editor, slide pictures) | `studio.spec.ts`, `studio.stub.spec.ts` |
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
@@ -44,6 +44,9 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Research | A schedule for competitor discovery or for opportunity scans | They would spend money without being asked; the owner starts each one |
 | Research | Reading a competitor's Facebook, Instagram or TikTok page | They need a login. A business found only there is described from its search results and its Maps listing |
 | Research | A step and a running count while a discovery run is in progress | The run shows its state; the counts appear when it ends |
+| Research | Research briefs that search the web, read reviews or pull search trends (S07) | A brief is answered only from what the brand already holds: approved facts, competitor changes, profiles and discovery rows. Its limits say so on every brief. Web research, the 120-review sample and search-trend sources of the design need the search gateway and review consent designed first |
+| Research | Research brief PDF export, a named requester and role, a denied state | Export is CSV only. The requester is always `operator` and there is no role while login is out |
+| Research | Cancelling or resuming a brief while it runs | The model call runs inside the confirm request. A brief can be cancelled while it waits for confirmation, and retried after a retryable failure; a process that dies mid-call leaves it `running` (fix by hand in `research_briefs`) |
 | Research | Review and voice-of-customer scan | Needs consent and PII handling |
 | Research | Social content scan | Platform APIs and policies vary by channel; it belongs with Publish |
 | Research | Email or push alerts | There is no user to notify; new observations show on the Research screen |

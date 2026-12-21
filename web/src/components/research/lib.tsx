@@ -8,6 +8,7 @@ export type Observation = Schemas['Observation'];
 export type Run = Schemas['WatchRun'];
 export type DiscoveryRun = Schemas['DiscoveryRun'];
 export type Candidate = Schemas['DiscoveryCandidate'];
+export type Brief = Schemas['ResearchBrief'];
 
 const root = (brandId: string) => ['research', brandId] as const;
 const p = (brandId: string) => ({ path: { brandId } });
@@ -102,3 +103,11 @@ export const useBattlecard = (b: string, competitorId: string) =>
 
 /** A write that refreshes everything the module caches for the brand, so no screen shows stale rows. */
 export const useAct = <V = void, R = unknown>(b: string, fn: (v: V) => Promise<R>) => useBrandAct(root(b), fn);
+
+/** The research briefs, newest first; polled while one runs (its confirm may have been sent from another tab). */
+export const useBriefs = (b: string) =>
+  useQuery({
+    queryKey: [...root(b), 'briefs'],
+    queryFn: async () => (await unwrap(api.GET('/api/brands/{brandId}/research/briefs', { params: p(b) }))).sort((x, y) => y.createdAt.localeCompare(x.createdAt)),
+    refetchInterval: (q) => (q.state.data?.some((x) => x.state === 'running') ? 3000 : false),
+  });
