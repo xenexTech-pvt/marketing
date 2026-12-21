@@ -11552,6 +11552,997 @@
           "status"
         ]
       },
+      "SeoOverview": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staleAfterDays": {
+            "type": "number"
+          },
+          "lastCompletedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-12-14T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "audit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scoreFormula": {
+            "type": "string"
+          },
+          "volumeSource": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The configured search-volume source. null: none, so every volume is unknown."
+          },
+          "prices": {
+            "type": "object",
+            "properties": {
+              "topics": {
+                "$ref": "#/components/schemas/SeoMoney"
+              },
+              "geo": {
+                "$ref": "#/components/schemas/SeoMoney"
+              },
+              "brief": {
+                "$ref": "#/components/schemas/SeoMoney"
+              }
+            },
+            "required": [
+              "topics",
+              "geo",
+              "brief"
+            ],
+            "description": "The most each priced action can cost, checked against the monthly cap"
+          },
+          "topics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoTopic"
+            }
+          },
+          "geo": {
+            "type": "object",
+            "properties": {
+              "check": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SeoGeoCheck"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "answers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SeoAnswer"
+                }
+              },
+              "shares": {
+                "$ref": "#/components/schemas/SeoShares"
+              }
+            },
+            "required": [
+              "check",
+              "answers",
+              "shares"
+            ]
+          }
+        },
+        "required": [
+          "site",
+          "staleAfterDays",
+          "lastCompletedAt",
+          "stale",
+          "audit",
+          "scoreFormula",
+          "volumeSource",
+          "prices",
+          "topics",
+          "geo"
+        ]
+      },
+      "SeoAudit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "siteUrl": {
+            "type": "string"
+          },
+          "pageCap": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "awaiting_approval",
+              "completed",
+              "failed_retryable",
+              "failed_final",
+              "cancelled"
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-12-14T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finishedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-12-14T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-14T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoMoney"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An audit makes no model call: its estimate is nil. The page cap bounds it."
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeoMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "counts": {
+            "$ref": "#/components/schemas/SeoAuditCounts"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoIssue"
+            }
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoPage"
+            }
+          },
+          "brokenLinks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "from",
+                "to",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "siteUrl",
+          "pageCap",
+          "state",
+          "error",
+          "startedAt",
+          "finishedAt",
+          "createdAt",
+          "estimate",
+          "actual",
+          "counts",
+          "issues",
+          "pages",
+          "brokenLinks"
+        ]
+      },
+      "SeoMoney": {
+        "type": "object",
+        "properties": {
+          "usd": {
+            "type": "string"
+          },
+          "npr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "usd",
+          "npr"
+        ],
+        "description": "Decimal strings: usd to 4 places, npr to 2."
+      },
+      "SeoAuditCounts": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "number"
+          },
+          "blocked": {
+            "type": "number"
+          },
+          "links": {
+            "type": "number"
+          },
+          "brokenLinks": {
+            "type": "number"
+          },
+          "issues": {
+            "type": "number"
+          },
+          "high": {
+            "type": "number"
+          },
+          "medium": {
+            "type": "number"
+          },
+          "low": {
+            "type": "number"
+          }
+        }
+      },
+      "SeoIssue": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "description": "Path on the brand site"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "issue": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string",
+            "description": "What was measured or read, e.g. \"1840 ms\" or the title text. Show as text."
+          },
+          "fix": {
+            "type": "string"
+          },
+          "owner": {
+            "type": "string",
+            "enum": [
+              "Content",
+              "Website"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "url",
+          "kind",
+          "severity",
+          "issue",
+          "evidence",
+          "fix",
+          "owner"
+        ]
+      },
+      "SeoPage": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "finalUrl": {
+            "type": "string"
+          },
+          "status": {
+            "type": "number"
+          },
+          "ms": {
+            "type": "number",
+            "description": "Milliseconds the server took to answer"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the page could not be read (robots.txt, a timeout, not HTML), else null"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "h1": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "headings": {
+            "type": "number"
+          },
+          "images": {
+            "type": "number"
+          },
+          "imagesWithoutAlt": {
+            "type": "number"
+          },
+          "imagesWithoutSize": {
+            "type": "number"
+          },
+          "blockingScripts": {
+            "type": "number"
+          },
+          "canonical": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "viewport": {
+            "type": "boolean"
+          },
+          "structuredData": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "url",
+          "finalUrl",
+          "status",
+          "ms",
+          "bytes",
+          "blocked",
+          "title",
+          "description",
+          "h1",
+          "headings",
+          "images",
+          "imagesWithoutAlt",
+          "imagesWithoutSize",
+          "blockingScripts",
+          "canonical",
+          "viewport",
+          "structuredData"
+        ]
+      },
+      "SeoTopic": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "topic": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string",
+            "enum": [
+              "informational",
+              "commercial",
+              "transactional",
+              "navigational"
+            ]
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "factIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "opportunity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "searchVolume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Monthly searches from a configured source. null is unknown, never an estimate."
+          },
+          "score": {
+            "$ref": "#/components/schemas/SeoScore"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "planned",
+              "dismissed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-14T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "audience": {
+                    "type": "string"
+                  },
+                  "sections": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string"
+                        },
+                        "points": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "heading",
+                        "points"
+                      ]
+                    }
+                  },
+                  "draftId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "audience",
+                  "sections",
+                  "draftId"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "topic",
+          "intent",
+          "rationale",
+          "factIds",
+          "opportunity",
+          "searchVolume",
+          "score",
+          "status",
+          "createdAt",
+          "brief"
+        ]
+      },
+      "SeoScore": {
+        "type": "object",
+        "properties": {
+          "relevance": {
+            "type": "number"
+          },
+          "intent": {
+            "type": "number"
+          },
+          "feasibility": {
+            "type": "number"
+          },
+          "conversion": {
+            "type": "number"
+          },
+          "evidence": {
+            "type": "number"
+          },
+          "effort": {
+            "type": "string",
+            "enum": [
+              "S",
+              "M",
+              "L"
+            ]
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "relevance",
+          "intent",
+          "feasibility",
+          "conversion",
+          "evidence",
+          "effort",
+          "score"
+        ],
+        "description": "Ratings 1 to 5, stored with the topic; `score` is the formula in the overview applied to them."
+      },
+      "SeoGeoCheck": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-14T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SeoGeoItem"
+            }
+          },
+          "cost": {
+            "$ref": "#/components/schemas/SeoMoney"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "pages",
+          "items",
+          "cost"
+        ]
+      },
+      "SeoGeoItem": {
+        "type": "object",
+        "properties": {
+          "factId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "found": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "partly",
+              "no"
+            ]
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Words found on the page; verified against its text"
+          }
+        },
+        "required": [
+          "factId",
+          "label",
+          "found",
+          "url",
+          "quote"
+        ]
+      },
+      "SeoAnswer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "description": "Text pasted from an AI engine. Show as text, never as markup or a link."
+          },
+          "mentioned": {
+            "type": "boolean"
+          },
+          "citedUrls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "accurate": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answeredOn": {
+            "type": "string",
+            "example": "2026-12-14"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-14T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "id",
+          "engine",
+          "prompt",
+          "answer",
+          "mentioned",
+          "citedUrls",
+          "accurate",
+          "note",
+          "answeredOn",
+          "author",
+          "createdAt"
+        ]
+      },
+      "SeoShares": {
+        "type": "object",
+        "properties": {
+          "answers": {
+            "type": "number"
+          },
+          "mentioned": {
+            "type": "number"
+          },
+          "cited": {
+            "type": "number"
+          },
+          "judged": {
+            "type": "number",
+            "description": "Answers that mention the brand and were judged"
+          },
+          "accurate": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "answers",
+          "mentioned",
+          "cited",
+          "judged",
+          "accurate"
+        ],
+        "description": "Counts, not percentages: mention share = mentioned of answers, citation share = cited of answers, accuracy = accurate of judged. Reported apart; no claim of cause."
+      },
+      "SeoTopicSet": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "planned",
+              "dismissed"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "SeoBrief": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "topicId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "heading": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "heading",
+                "points"
+              ]
+            }
+          },
+          "factIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draftId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-14T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "id",
+          "topicId",
+          "title",
+          "audience",
+          "sections",
+          "factIds",
+          "draftId",
+          "createdAt"
+        ]
+      },
+      "SeoStudioHandoff": {
+        "type": "object",
+        "properties": {
+          "brief": {
+            "$ref": "#/components/schemas/SeoBrief"
+          },
+          "draftId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brief",
+          "draftId"
+        ]
+      },
+      "SeoAnswerCreate": {
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "answer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          },
+          "mentioned": {
+            "type": "boolean"
+          },
+          "citedUrls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "maxItems": 20,
+            "default": []
+          },
+          "accurate": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "default": "unknown"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "answeredOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": [
+          "engine",
+          "prompt",
+          "answer",
+          "mentioned",
+          "answeredOn"
+        ]
+      },
       "Home": {
         "type": "object",
         "properties": {
@@ -24389,6 +25380,708 @@
                 }
               }
             }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo": {
+      "get": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The latest audit, the topic plan and the GEO view",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoOverview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/audits": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Running. Free: no model is called; at most 25 pages and 30 links are read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAudit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/audits/{id}": {
+      "get": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAudit"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/audits/{id}/cancel": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAudit"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/audits/{id}/retry": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAudit"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/topics/generate": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The new topics. Paid: one model call, checked against the monthly cap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeoTopic"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/topics/{id}/status": {
+      "put": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeoTopicSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoTopic"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/topics/{id}/brief": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Paid: one model call, written from the approved facts the topic cites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoBrief"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/briefs/{id}/studio": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A Studio draft on the website channel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoStudioHandoff"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/geo/check": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paid: one model call over up to 5 pages of the brand site",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoGeoCheck"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/answers": {
+      "post": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeoAnswerCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Logged. Nothing is sent to any engine.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/seo/answers/{id}": {
+      "delete": {
+        "tags": [
+          "seo"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
           },
           "404": {
             "description": "Error: `{ error: { code, message } }`",

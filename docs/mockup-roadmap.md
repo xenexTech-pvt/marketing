@@ -65,7 +65,7 @@ Before the API is exposed or a second tenant exists (`docs/status.md` section 4)
 
 ## Phase 4: growth modules
 
-Each needs its own design before code: CRM and leads (S16), Journeys with consent (S17), SEO and GEO (S18), Paid media with spend limits (S19). Analytics (S20) grows beyond Results here.
+Each needs its own design before code: CRM and leads (S16), Journeys with consent (S17), SEO and GEO (S18, built on `ui-seo`: audit, topic plan, GEO check and answer log, briefs to Studio; what is left is in docs/status.md), Paid media with spend limits (S19). Analytics (S20) grows beyond Results here.
 
 ## Decisions the canvas leaves open
 
