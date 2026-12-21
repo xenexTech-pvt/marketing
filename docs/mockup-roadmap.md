@@ -10,7 +10,7 @@ The owner opted out of login for now. Not planned until they say so: S01 Sign-in
 
 ## Progress
 
-Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. Still to do in Phase 1: Meta live, Results, Learn, comment inbox, S07 Research workspace, S08 Strategy, the claim, alt-text and voice checks.
+Built and merged to the working branch: S25 Cost, S26 Audit, S11 Asset library, S14 approval bound to account and time with Request changes and compare, S13 Pause all, spacing, quiet days and month view, DeepSeek and OpenAI providers. S15 comment inbox (comments and messages, AI reply drafts from approved facts, human-only topics, approval before any reply; not yet run against live Meta). Still to do in Phase 1: Meta live, Results, Learn, S07 Research workspace, S08 Strategy, the claim, alt-text and voice checks.
 
 ## Phase 1: close the MVP loop
 

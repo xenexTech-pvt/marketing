@@ -10,3 +10,7 @@ export { listPublished } from './summary.ts';
 export { nextState, type JobState, type Outcome } from './state.ts';
 export { summary } from './summary.ts';
 export { liveReads } from './reads.ts';
+// What Inbox reads: the channel login, the Graph API call and its typed errors.
+export { openChannelSecret } from './channel-secrets.ts';
+export { graph } from './connectors/graph.ts';
+export { ConnectorError, type ConnectorErrorKind } from './connectors/types.ts';

@@ -85,6 +85,13 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
   'POST /api/brands/:brandId/publish/pause': { paused: true },
+  'POST /api/brands/:brandId/inbox/items/:id/assign': { assignee: 'Sita' },
+  'POST /api/brands/:brandId/inbox/items/:id/status': { status: 'done' },
+  'POST /api/brands/:brandId/inbox/items/:id/hide': { hidden: true, onPlatform: false },
+  'POST /api/brands/:brandId/inbox/items/:id/escalate': { reason: 'Please look' },
+  'PUT /api/brands/:brandId/inbox/items/:id/reply': { text: 'Thanks' },
+  'POST /api/brands/:brandId/inbox/items/:id/reply/approve': { revision: 1, payloadHash: HASH },
+  'POST /api/brands/:brandId/inbox/items/:id/reply/resolve-unknown': { posted: false },
   'POST /api/brands/:brandId/publish/meta/connect': {},
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
@@ -99,7 +106,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin', pictures: 'picture',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
   'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate',
 };
 
@@ -196,6 +203,11 @@ async function seed(brand: string): Promise<Ids> {
     `insert into studio_pictures (tenant_id, brand_id, draft_id, slide, run_id, brief, prompt, provider, model, object_key, sha256, width, height, mime)
      values ($1, $2, $3, 0, $4, 'B', 'P', 'mock', 'mock', 'k.png', 'x', 8, 8, 'image/png') returning id`,
     [ids.draft, ids.studioRun],
+  );
+  ids.inboxItem = await one(
+    `insert into inbox_items (tenant_id, brand_id, channel_id, platform, kind, external_id, author_name, body, received_at)
+     values ($1, $2, $3, 'instagram', 'comment', $4, 'Anita', 'Is it in stock?', now()) returning id`,
+    [ids.channel, randomUUID()],
   );
   ids.job = await one(
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)

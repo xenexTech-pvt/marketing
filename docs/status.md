@@ -17,6 +17,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Approve | `approve` | 1 / 4 | `approve/` (queue, version preview, settings) | `approve.spec.ts`, `approve.stub.spec.ts` |
 | Publish | `publish` | 2 / 5 | `publish/` (week and month calendar, channels, jobs, settings with spacing and quiet days, Pause all) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
+| Inbox (S15) | `inbox` | 1 / 2 (plus `approve/reply`) | `inbox/`: the queue with filters (open, waiting, done, spam), conversation, AI reply draft with flags, approve and send, assign, status, hand to human, hide on the platform | `inbox.stub.spec.ts` |
 | Cost and usage (S25) | `costs` (`brandCosts`) | in the base row | `costs/`: month spent, projected, left of the shared cap, failed calls, daily spend, by task, model and run, cap thresholds, CSV report | `costs.stub.spec.ts` |
 | Audit (S26) | `audit` (`listAudit` filters, `verifyBrandChain`) | in the base row | `audit/`: the log with filters (who, what, decision, UTC dates), a check of the brand's whole hash chain, CSV export | `audit.stub.spec.ts` |
 
@@ -63,7 +64,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Publish | Connectors other than Meta | Meta (Facebook and Instagram) is built; the rest need their own app credentials and review |
 | Publish | A daily token health check | A send that Meta refuses with an `auth` error flags the channel `needs_reconnect` instead |
 | Publish | Metrics and delete through Meta | No analytics, and no deleting a post or revoking access from Prachaar |
-| Publish | Inbox: comments, messages, reply drafts | Needs real connections and has its own privacy rules |
+| Inbox | Lead creation from a lead comment, consent, case and ticket records, auto-reply to approved FAQs, reviews, mentions, Instagram messages, a settings screen for the answer times, people to assign to | Leads and consent have no module; the answer times are constants in `inbox/triage.ts`; Instagram message access needs its own Meta review; assignee is free text until login exists |
 | Publish | Platform analytics | They come with real connectors and Results |
 | Publish | Evergreen recycling | Needs performance data |
 | Publish | Reddit, Pinterest | Plan does not offer them |
@@ -91,7 +92,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Leads module | No code, table, route or screen |
 | Results module | No code, table, route or screen |
 | Platform connectors beyond Meta | `manual`, `mock` and `meta` exist in `domain/publish/connectors/`; no route creates a mock channel. Meta has never run against Meta's real API (no app yet), and its app is not through review |
-| Inbox | No code |
+| Inbox against live Meta | `domain/inbox/meta.ts` is tested against a stubbed `fetch` only. Reading comments and Facebook messages and replying through the Graph API follow Meta's documentation; no call has reached Meta. Needs the permissions `pages_read_user_content`, `pages_manage_engagement` and, for messages, `pages_messaging` on the login configuration, and Meta's review for the last. Without Meta settings, or for a channel with no login, the fake source pulls nothing and the screen says so |
 | A live run on the production model | `ai/registry.ts` lists `anthropic:claude-opus-5-5` and two models through OpenRouter's Anthropic-compatible endpoint. Only the free OpenRouter model has been run live (section 1); the Anthropic key path has never been called. `vitest.config.ts` and the e2e server force `AI_MODEL=mock`, so no test makes a paid call |
 | A live picture from an image model | `ai/openrouter-images.ts` is tested against a stubbed `fetch` only; `vitest.config.ts` and the e2e server force `IMAGE_MODEL=mock`. No picture has been made through OpenRouter. The price of `openrouter:qwen/qwen-image-3` in `ai/registry.ts` (USD 0.03 a picture) was read from OpenRouter on 2026-12-13, and whether the answer's `usage.cost` is in USD is unverified. OpenRouter leaves the rights in an output to each model's own terms; Alibaba Cloud's terms for this model have not been read, so a picked picture's licence line does not claim commercial use. Read them before the pilot posts one |
 | DeepSeek and OpenAI image providers | `ai/index.ts` (DeepSeek, through `@ai-sdk/deepseek`) and `ai/openai-images.ts` are written but have never been called with a real key; the image call is tested against a stubbed `fetch` only. Prices in `ai/registry.ts` (USD 0.14 / 0.28 per million for `deepseek-chat`, USD 0.042 a medium `gpt-image-1` picture) were read from search results on 2026-12-17 and sources disagreed on DeepSeek's peak-hour rates. OpenAI picks only three sizes, so 4:5 and 9:16 ask for 1024x1536 and the renderer crops. The output rights of both providers' terms have not been read, so a picked picture's licence line does not claim commercial use. Nepali quality from `deepseek-chat` is untested |
@@ -190,6 +191,8 @@ Read from `server/.env.example` and `server/src/config.ts`. With `NODE_ENV=produ
 | `PUBLIC_URL` | Where the web app is reached. The redirect URI to register in the Meta app is `${PUBLIC_URL}/api/publish/meta/callback` | Needed with the Meta settings |
 | `SECRETS_KEY` | Base64 of 32 bytes (see `server/.env.example`). Seals the stored Page tokens | Needed with the Meta settings. Changing it makes every stored token unreadable, so every Meta channel must be reconnected |
 | `LOG_LEVEL` | pino level; default `info` | Optional |
+
+**Inbox.** Comments and messages are read every ten minutes by the `inbox-pull` schedule, which pays nothing; "Sync and classify" on the Inbox screen reads and then classifies new items (one model call per 20, checked against the monthly cap). A reply is one model call when drafted. Add the permissions above to the Meta login configuration and reconnect the channel for them to apply.
 
 **Meta.** Meta fetches media from presigned storage links (valid 15 minutes), so production storage must answer presigned GETs from the internet. Instagram images are converted to JPEG next to the render (`<key>.ig.jpg`). A send waits at most 5 minutes in total for Meta to process a video. The Graph API version is pinned in `server/src/domain/publish/connectors/graph.ts` (`GRAPH_VERSION`).
 
