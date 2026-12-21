@@ -9,3 +9,5 @@ export { queue } from './queue.ts';
 // The gate for an inbox reply.
 export { approveReply, validReplyApproval, replyHash, type ReplyTarget } from './reply.ts';
 export { factUsage } from './usage.ts';
+// The gate for a journey's email template.
+export { approveTemplate, validTemplateApproval, templateHash, type TemplateTarget } from './template.ts';

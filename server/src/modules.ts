@@ -12,6 +12,7 @@ import { routes as inbox } from './domain/inbox/index.ts';
 import { routes as home } from './domain/home/index.ts';
 import { routes as settings } from './domain/settings/index.ts';
 import { routes as roles } from './domain/roles/index.ts';
+import { routes as journeys } from './domain/journeys/index.ts';
 import { routes as people } from './domain/people/index.ts';
 import { routes as runs } from './domain/runs/index.ts';
 import './workflows/brand-import.ts';
@@ -22,5 +23,6 @@ import './workflows/studio-run.ts';
 import './workflows/publish-run.ts';
 import './workflows/results-ingest.ts';
 import './workflows/inbox-sync.ts';
+import './workflows/journey-run.ts';
 
-export const moduleRoutes = [knowledge, research, discoveryRoutes, plan, studio, approve, publish, inbox, results, home, settings, roles, runs, people];
+export const moduleRoutes = [knowledge, research, discoveryRoutes, plan, studio, approve, publish, inbox, results, home, settings, roles, runs, people, journeys];

@@ -21,6 +21,10 @@ const RULES: Rule[] = [
   { method: W, path: /^\/research\/(runs|briefs|discoveries)\/[^/]+\/confirm$/, role: 'owner' },
   { method: /^(POST|DELETE)$/, path: /^\/archive$/, role: 'owner' },
   { method: /^PATCH$/, path: /^\/?$/, role: 'owner' },
+  // Journeys: removing a suppression lets email go to an address again (Owner); starting a journey and approving its emails (Approver).
+  { method: /^DELETE$/, path: /^\/journeys\/suppressions\/[^/]+$/, role: 'owner' },
+  { method: W, path: /^\/journeys\/[^/]+\/start$/, role: 'approver' },
+  { method: W, path: /^\/journeys\/[^/]+\/templates\/[^/]+\/approve$/, role: 'approver' },
   // Approving and publishing: Approver.
   { method: W, path: /^\/approve\//, role: 'approver' },
   { method: W, path: /^\/publish\//, role: 'approver' },
