@@ -17,6 +17,8 @@
 @source "../../components/costs";
 @source "../../components/settings";
 @source "../../components/audit";
+@source "../../components/workflows";
+@source "../../components/roles";
 
 @theme inline {
   --font-sans: var(--font-geist), var(--font-devanagari), system-ui, sans-serif;

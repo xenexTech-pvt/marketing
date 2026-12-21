@@ -8,6 +8,7 @@ import { config } from '../config.ts';
 import type { Money } from '../contracts/common.ts';
 import { tenantOf, withBrand } from '../db/tenant.ts';
 import { estimateCost, recordCost, remainingMonthlyCap } from '../domain/costs/index.ts';
+import { assertRoleOn } from '../domain/roles/guard.ts';
 import { BudgetError } from '../http/errors.ts';
 import { estimateTokens, type AiPart } from './estimate.ts';
 import { AiError } from './errors.ts';
@@ -112,6 +113,7 @@ export async function extract<T>(o: {
     // The check and a cost row reserving the estimate commit together, one tenant transaction at a
     // time, so concurrent calls cannot each spend the same remainder. The row gets the real usage below.
     await withBrand(o.brandId, async (tx) => {
+      await assertRoleOn(tx, o.brandId, o.runType);
       await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`ai-cap:${await tenantOf(tx)}`}, 0))`);
       const remaining = await remainingMonthlyCap(tx);
       if (Number(estimate.npr) > Number(remaining.npr))
