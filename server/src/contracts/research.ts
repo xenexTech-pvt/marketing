@@ -1,5 +1,6 @@
 // Request and response schemas of /api/brands/{brandId}/research/…
 import { z } from '@hono/zod-openapi';
+import { objectives } from '../domain/plan/enums.ts';
 import { namedMoney, orNull } from './common.ts';
 
 const iso = z.string().openapi({ example: '2026-11-27T06:00:00.000Z', description: 'ISO 8601 timestamp' });
@@ -193,3 +194,34 @@ export const Battlecard = z
 export const BattlecardPair = z
   .object({ approved: orNull(Battlecard), draft: orNull(Battlecard) })
   .openapi('BattlecardPair');
+
+export const BriefFinding = z
+  .object({
+    id: z.string(), title: z.string(), detail: z.string(), confidence: Confidence,
+    hypothesis: z.boolean().openapi({ description: 'True for a finding that rests on fewer than two sources, or that the model marked as inference. Its confidence is low.' }),
+    stale: z.boolean().openapi({ description: 'True when a source it cites is older than the brief\'s freshness rule.' }),
+    sourceIds: z.array(z.string()),
+  })
+  .openapi('ResearchFinding');
+export const BriefSource = z
+  .object({ id: z.string(), name: z.string(), type: z.string(), capturedAt: iso.nullable(), trust: Confidence, stale: z.boolean(), url: z.string().nullable() })
+  .openapi('ResearchSource');
+export const ResearchBrief = z
+  .object({
+    id: z.string(), question: z.string(), scope: z.string(), budgetCapNpr: z.string(), freshnessMonths: z.number().int(), state: RunState,
+    error: z.string().nullable(), startedAt: iso.nullable(), finishedAt: iso.nullable(), estimate: orNull(RunMoney), actual: orNull(RunMoney),
+    findings: z.array(BriefFinding), sources: z.array(BriefSource), assumptions: z.array(z.string()), limits: z.array(z.string()),
+    counts: z.object({ evidence: z.number().int().optional(), findings: z.number().int().optional(), dropped: z.number().int().optional() }).openapi('ResearchBriefCounts'),
+    campaignId: z.string().nullable(), createdAt: iso,
+  })
+  .openapi('ResearchBrief');
+export const ResearchBriefCreate = z
+  .object({
+    question: z.string().trim().min(5).max(1000), scope: z.string().max(1000).default(''),
+    budgetCapNpr: z.number().positive().max(1_000_000), freshnessMonths: z.number().int().min(1).max(36).default(6),
+  })
+  .openapi('ResearchBriefCreate', { description: 'Priced first: the brief waits at awaiting_approval with its estimate, and 400 if the estimate is above budgetCapNpr.' });
+export const BriefToCampaign = z
+  .object({ name: z.string().trim().min(1).max(200).optional(), objective: z.enum(objectives).default('awareness') })
+  .openapi('ResearchBriefToCampaign');
+export const BriefToCampaignResult = z.object({ brief: ResearchBrief, campaignId: z.string() }).openapi('ResearchBriefToCampaignResult');
