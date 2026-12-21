@@ -1252,6 +1252,8 @@ export interface paths {
                     /** @description `expired` is computed: approved, with expiresAt in the past. */
                     status?: components["schemas"]["FactStatus"];
                     subjectId?: string;
+                    /** @description Only approved facts that end within 30 days. */
+                    expiring?: "true";
                     cursor?: string;
                     /** @description Default 100. */
                     limit?: number;
@@ -1575,6 +1577,239 @@ export interface paths {
             };
             responses: {
                 /** @description The new, rejected version */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Fact"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/facts/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FactCounts"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/facts/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The last 100 changes to any fact, newest first, from the audit log. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FactChange"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/facts/{id}/expire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Ends an approved fact now. Drafts that cite it lose their approval. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["FactExpire"];
+                };
+            };
+            responses: {
+                /** @description The new version, expired */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Fact"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/knowledge/facts/{id}/reverify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The verifier confirms the source is still true and the fact gets a new end date. Works on an expired fact too. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FactReverify"];
+                };
+            };
+            responses: {
+                /** @description The new version */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7140,6 +7375,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/approve/facts/{factId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The drafts whose current version cites the fact, with their approval state today. Another brand's fact id is a 404. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    factId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApproveFactUsage"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/approve/queue": {
         parameters: {
             query?: never;
@@ -9918,6 +10201,52 @@ export interface components {
         FactReject: {
             reason?: string;
         };
+        /** @description Current facts by state. `approved` leaves out expired facts. */
+        FactCounts: {
+            all: number;
+            approved: number;
+            unverified: number;
+            inferred: number;
+            conflicting: number;
+            rejected: number;
+            expired: number;
+            /** @description Approved facts that end within 30 days. */
+            expiringSoon: number;
+        };
+        FactChange: {
+            id: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-31T18:15:00Z
+             */
+            at: string;
+            actor: string;
+            /** @example fact.reverify */
+            action: string;
+            reason: string | null;
+            factId: string;
+            version: number | null;
+            label: string;
+            value: components["schemas"]["FactValue"];
+        };
+        FactExpire: {
+            reason?: string;
+        };
+        FactReverify: {
+            /** @description Who confirmed that the source is still true. */
+            verifier: string;
+            /**
+             * @description Must be true: the verifier has confirmed the source.
+             * @enum {boolean}
+             */
+            confirmed: true;
+            /**
+             * Format: date-time
+             * @description The new end date; in the future.
+             * @example 2026-12-31T18:15:00Z
+             */
+            expiresAt: string;
+        };
         /** @description Keep one fact, or type the right value. Every other current fact on that subject and field is rejected. */
         ConflictResolve: components["schemas"]["ConflictKeep"] | components["schemas"]["ConflictTypeValue"];
         ConflictKeep: {
@@ -11523,6 +11852,30 @@ export interface components {
             expired: number;
             paused: number;
         };
+        ApproveFactUsage: {
+            factId: string;
+            /** @description The drafts whose current version cites the fact, whether or not the fact is approved today. Soonest day first. */
+            drafts: {
+                draftId: string;
+                kind: components["schemas"]["StudioKind"] & unknown;
+                channel: string;
+                /**
+                 * @description A calendar date, YYYY-MM-DD
+                 * @example 2026-11-29
+                 */
+                day: string;
+                /** @enum {string} */
+                status: "draft" | "ready";
+                excerpt: string;
+                state: components["schemas"]["ApproveState"] | null;
+                stateReason: string | null;
+            }[];
+        };
+        /**
+         * @description Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.
+         * @enum {string}
+         */
+        ApproveState: "waiting" | "approved" | "rejected" | "changes_requested" | "invalid" | "expired" | "paused";
         ApproveQueue: {
             summary: components["schemas"]["ApproveSummary"] & unknown;
             /** @description Ready drafts and drafts with a decision, by day, then risk (high first). Drafts Studio no longer has come last. */
@@ -11537,11 +11890,6 @@ export interface components {
             /** @description The newest decision, of any version. */
             latest: components["schemas"]["ApproveDecision"] | null;
         };
-        /**
-         * @description Worked out on every read, never stored. waiting: ready, no decision for its current version. approved: valid now. rejected: rejected for its current version. invalid: approved, but the payload changed, the draft is no longer ready or gone, a cited fact is no longer approved, a used asset lost its rights, Studio now reports a blocking issue, or the draft turned high risk after a bulk or note-less approval. changes_requested: a reviewer sent the draft back to Studio with a note; it is waiting again once marked ready again or edited. expired: approved, past its expiry. paused: approved and otherwise valid while the brand is paused.
-         * @enum {string}
-         */
-        ApproveState: "waiting" | "approved" | "rejected" | "changes_requested" | "invalid" | "expired" | "paused";
         ApproveQueueDraft: {
             /** @description The current version. */
             version: number;
@@ -12369,6 +12717,43 @@ export interface components {
                 status: string | null;
                 href: string;
             }[];
+            kpis: components["schemas"]["HomeKpis"];
+            /** @description Null when Brand did not answer. */
+            readiness: {
+                score: number;
+                /** @enum {string} */
+                band: "blocked" | "draft_only" | "limited_pilot" | "automation";
+                gates: string[];
+                /** @description The labels of the criteria that do not pass, at most five. */
+                missing: string[];
+                missingCount: number;
+                href: string;
+            } | null;
+            /** @description Publish jobs whose outcome is unknown. They are never retried until the owner says whether the post went out; href is the job. */
+            unresolved: {
+                id: string;
+                title: string;
+                /**
+                 * @description ISO 8601 timestamp
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                since: string;
+                href: string;
+            }[];
+            /** @description The latest audit events of the brand, newest first, at most 8; href is the Audit screen. */
+            activity: {
+                id: string;
+                /**
+                 * @description ISO 8601 timestamp
+                 * @example 2026-11-27T06:00:00.000Z
+                 */
+                at: string;
+                actor: string;
+                summary: string;
+                /** @enum {string} */
+                result: "ok" | "denied" | "failed";
+                href: string;
+            }[];
             /** @description This month (UTC). Null when the costs could not be read. */
             costs: {
                 month: string;
@@ -12405,6 +12790,27 @@ export interface components {
         HomeModule: "publish" | "approve" | "studio" | "plan" | "research" | "brand";
         /** @enum {string} */
         HomeUrgency: "now" | "today" | "soon" | "later";
+        /** @description There is no leads figure: the product has no leads source yet. */
+        HomeKpis: {
+            /** @description Null when Approve did not answer. */
+            approvals: {
+                waiting: number;
+                /** @description Approved drafts whose approval ends within 24 hours. */
+                expiringSoon: number;
+            } | null;
+            /** @description The brand's spend this month (UTC) against the tenant's monthly cap, which every brand shares. Null when the costs could not be read. */
+            spend: {
+                month: string;
+                spent: components["schemas"]["HomeMoney"];
+                cap: components["schemas"]["HomeMoney"];
+                /** @description Spent as a share of the cap, rounded; may pass 100. */
+                percent: number;
+                day: number;
+                daysInMonth: number;
+            } | null;
+            /** @description Publish jobs in `unknown`: sent, outcome not known. Null when Publish did not answer. */
+            unresolved: number | null;
+        };
         /** @description Decimal strings: usd to 4 places, npr to 2. */
         HomeMoney: {
             usd: string;

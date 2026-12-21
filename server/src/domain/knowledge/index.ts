@@ -4,8 +4,8 @@
 export { routes } from './routes.ts';
 export { CATALOGUE, fieldDef, sectionDef, type FieldDef, type SectionDef, type SectionKey } from './catalogue.ts';
 export {
-  approveBatch, approvedFacts, approveFact, editFact, enterFact, factHistory, findOrCreateSubject, listFacts, listSubjects,
-  proposeFacts, rejectFact, resolveConflict, type Fact, type ProposedFact, type Subject,
+  approveBatch, approvedFacts, approveFact, editFact, enterFact, expireFact, factChanges, factCounts, factHistory, reverifyFact, findOrCreateSubject, listFacts, listSubjects,
+  proposeFacts, rejectFact, resolveConflict, type Fact, type FactChange, type ProposedFact, type Subject,
 } from './facts/index.ts';
 export { attachProof, createAsset, getAsset, libraryAssets, listAssets, setArchived, usableAssets } from './assets.ts';
 export { EXPIRING_DAYS, rightsOf, type RightsState, type RightsView } from './rights.ts';

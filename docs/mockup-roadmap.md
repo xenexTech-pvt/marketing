@@ -47,8 +47,8 @@ Done when: one post goes brief, draft, check, approve, publish on a real Meta pa
 
 | Screen | Gap |
 |---|---|
-| S03 Today | KPI strip, readiness score, unresolved external actions card, recent activity, per-item cost and owner |
-| S05 Knowledge | Fact table, Expiring soon and Conflicting filters, "used in" panel, re-verify, mark expired, voice rules and history tabs |
+| S03 Today | Built 2026-12-21: KPI strip, readiness, unresolved external actions, recent activity. Left: per-item cost and owner, campaign health, leads tile (no source) |
+| S05 Knowledge | Built 2026-12-21: fact table, filters, used in, re-verify, mark expired, change history. Left: voice rules tab inside this screen, stable fact numbers |
 | S09 Campaign | Assets, Timeline, Audience, Approvals and Results tabs, task graph, cost panel with cap enforcement, pause and resume |
 | S10 Studio | Master copy with per-channel variants, inline claim highlighting, Regenerate, Shorter, Warmer, Translate, brief panel |
 | S02, S04 | Readiness score with gates, onboarding wizard, product and price table, audience segments, standard error and empty states |

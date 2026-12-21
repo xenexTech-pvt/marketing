@@ -5,6 +5,7 @@ import { withBrand, type Tx } from '../../db/tenant.ts';
 import { queue } from '../approve/index.ts';
 import { getBrand } from '../brands/index.ts';
 import { todayIn } from '../plan/index.ts';
+import { listAudit } from '../audit/index.ts';
 import { brandCosts } from '../costs/index.ts';
 import { liveReads, summary as publishSummary } from '../publish/index.ts';
 import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
@@ -37,8 +38,26 @@ const fixed = (v: bigint, places: number) => {
   return `${s.slice(0, -places)}.${s.slice(-places)}`;
 };
 
-async function costs(brandId: string): Promise<HomeView['costs']> {
-  const c = await withBrand(brandId, (tx) => brandCosts(tx, brandId));
+type Cost = Awaited<ReturnType<typeof brandCosts>>;
+
+function spendKpi(c: Cost, now: Date): HomeView['kpis']['spend'] {
+  const cap = scaled(c.cap.npr, 2);
+  const spent = scaled(c.total.npr, 2);
+  return {
+    month: c.month, spent: c.total, cap: c.cap, percent: cap > 0n ? Number((spent * 100n + cap / 2n) / cap) : 0,
+    day: now.getUTCDate(), daysInMonth: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate(),
+  };
+}
+
+const VERB: Record<string, string> = { ok: '', denied: ' (refused)', failed: ' (failed)' };
+/** "fact.reverify" on a fact reads "Fact reverify". Plain words from the stored action, for a feed. */
+function summaryOf(e: { action: string; objectType: string; result: string }): string {
+  const [what, ...rest] = e.action.split('.');
+  const words = [what, ...rest].join(' ').replace(/[_-]/g, ' ');
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}${VERB[e.result] ?? ''}`;
+}
+
+function costs(c: Cost): HomeView['costs'] {
   const sum = (prefix: string) => {
     const rows = c.runs.filter((r) => r.runType.startsWith(prefix));
     return { usd: fixed(rows.reduce((t, r) => t + scaled(r.cost.usd, 4), 0n), 4), npr: fixed(rows.reduce((t, r) => t + scaled(r.cost.npr, 2), 0n), 2) };
@@ -64,6 +83,11 @@ export async function home(brandId: string, now = new Date()): Promise<HomeView>
   const got = modules.map((m, i) => [m, answers[i]] as const);
   const upcoming = (got.find(([m]) => m === 'publish')?.[1]?.extra?.upcoming ?? []) as HomeView['upcoming'];
   const paused = (got.find(([m]) => m === 'approve')?.[1]?.extra?.paused ?? null) as HomeView['paused'];
+  const extra = (m: (typeof modules)[number]) => got.find(([x]) => x === m)?.[1]?.extra;
+  const cost = await withBrand(brandId, (tx) => brandCosts(tx, brandId)).catch((e) => (console.error('home: costs unreadable', e), null));
+  const unresolved = (extra('publish')?.unresolved ?? null) as HomeView['unresolved'] | null;
+  const approvals = (extra('approve')?.approvals ?? null) as HomeView['kpis']['approvals'];
+  const audit = await withBrand(brandId, (tx) => listAudit(tx, brandId, 8)).catch((e) => (console.error('home: audit unreadable', e), []));
   return {
     brand: { id: brand.id, name: brand.name, timezone: brand.timezone },
     now: now.toISOString(),
@@ -72,6 +96,10 @@ export async function home(brandId: string, now = new Date()): Promise<HomeView>
     partial: got.filter(([, a]) => !a).map(([m]) => m),
     paused,
     modules: got.map(([module, a]) => ({ module, status: a?.status ?? null, href: `/app/b/${brandId}/${PATH[module]}` })),
-    costs: await costs(brandId).catch((e) => (console.error('home: costs unreadable', e), null)),
+    kpis: { approvals, spend: cost ? spendKpi(cost, now) : null, unresolved: got.find(([m]) => m === 'publish')?.[1] ? (unresolved ?? []).length : null },
+    readiness: (extra('brand')?.readiness ?? null) as HomeView['readiness'],
+    unresolved: unresolved ?? [],
+    activity: audit.map((e) => ({ id: e.id, at: e.createdAt.toISOString(), actor: e.actor, summary: summaryOf(e), result: e.result as 'ok' | 'denied' | 'failed', href: `/app/b/${brandId}/audit` })),
+    costs: cost ? costs(cost) : null,
   };
 }
