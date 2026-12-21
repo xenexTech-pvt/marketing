@@ -593,6 +593,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Error: `{ error: { code, message } }` */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -6580,6 +6589,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/studio/drafts/own": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StudioOwnCreate"];
+                };
+            };
+            responses: {
+                /** @description The new own post, version 1. No model was called. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioDraftView"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/studio/drafts/{id}": {
         parameters: {
             query?: never;
@@ -11319,11 +11387,16 @@ export interface components {
                 filename: string;
                 downloadUrl: string;
             } | null;
+            /** @description A video's poster frame (JPEG, short-lived URL); null for anything else. */
+            posterUrl: string | null;
             archivedAt: string | null;
             createdAt: string;
         };
-        /** @enum {string} */
-        AssetKind: "logo" | "font" | "photo" | "other";
+        /**
+         * @description video: an MP4 or MOV (H.264). Its source meta carries `video` {seconds, width, height, codec, audioCodec}; a photo of PNG, JPEG or WebP has `image` {width, height}.
+         * @enum {string}
+         */
+        AssetKind: "logo" | "font" | "photo" | "video" | "other";
         AssetRights: {
             /** @description Creator or owner. */
             owner?: string;
@@ -12485,6 +12558,8 @@ export interface components {
             planApproved: boolean;
             /** @description The approved plan items, by day then position. */
             items: components["schemas"]["StudioOverviewItem"][];
+            /** @description The brand's own posts (photos or a video made outside Prachaar), newest first. They belong to no week. */
+            own: components["schemas"]["StudioOwnCard"][];
             ready: components["schemas"]["StudioReady"];
             /** @description The newest generate run that touched one of these items, so a screen can resume RunProgress. */
             latestRun: components["schemas"]["StudioRun"] | null;
@@ -12513,7 +12588,7 @@ export interface components {
          * @description The kind of draft this item gets.
          * @enum {string}
          */
-        StudioKind: "post" | "static" | "carousel" | "video";
+        StudioKind: "post" | "static" | "carousel" | "video" | "own";
         StudioDraftCard: {
             id: string;
             kind: components["schemas"]["StudioKind"] & unknown;
@@ -12526,6 +12601,18 @@ export interface components {
         };
         /** @enum {string} */
         StudioDraftStatus: "draft" | "ready";
+        StudioOwnCard: components["schemas"]["StudioDraftCard"] & {
+            channels: string[];
+            /** @description The first language's caption, cut to a line. */
+            excerpt: string;
+            mediaCount: number;
+            hasVideo: boolean;
+            /**
+             * @description ISO 8601 timestamp
+             * @example 2026-11-27T06:00:00.000Z
+             */
+            createdAt: string;
+        };
         StudioReady: {
             /** @description The brand has an approved fact. Drafting needs it. */
             facts: boolean;
@@ -12621,7 +12708,8 @@ export interface components {
         StudioDraftView: {
             draft: {
                 id: string;
-                planItemId: string;
+                /** @description null for an own post. */
+                planItemId: string | null;
                 kind: components["schemas"]["StudioKind"] & unknown;
                 status: components["schemas"]["StudioDraftStatus"];
                 currentVersion: number;
@@ -12665,6 +12753,8 @@ export interface components {
             /** @description The first day of the plan item's week, so a screen can link back to it; null when the item was deleted. */
             weekStart: string | null;
             channel: string;
+            /** @description The platforms the draft may go to: its plan item's channel, or an own post's picks. */
+            channels: string[];
             /** @description The brand languages. */
             languages: string[];
             /** @description Brand languages with no copy in this version. */
@@ -12695,6 +12785,10 @@ export interface components {
             scenes: components["schemas"]["StudioScene"][];
             template: components["schemas"]["StudioTemplate"];
             ratios: components["schemas"]["StudioRatio"][];
+            /** @description own drafts: the library assets posted, in order. */
+            media?: components["schemas"]["StudioOwnMedia"][];
+            /** @description own drafts: the platforms picked. */
+            channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
         };
         StudioCopy: {
             /** @description One of the brand languages. */
@@ -12740,6 +12834,11 @@ export interface components {
             claim?: boolean;
             factIds?: string[];
         };
+        StudioOwnMedia: {
+            assetId: string;
+            /** @description Alt text of a photo; every photo needs it before the post can be marked ready. A video has none. */
+            alt?: string;
+        };
         StudioLeftOut: {
             language: string;
             text: string;
@@ -12765,7 +12864,7 @@ export interface components {
             message: string;
         };
         /** @enum {string} */
-        StudioCheck: "unverified_number" | "prohibited_word" | "too_long" | "missing_cta" | "expired_fact" | "no_rights" | "text_overflow" | "not_rendered" | "low_contrast" | "many_hashtags" | "ai_picture" | "unbacked_claim" | "missing_alt";
+        StudioCheck: "unverified_number" | "prohibited_word" | "too_long" | "missing_cta" | "expired_fact" | "no_rights" | "text_overflow" | "not_rendered" | "low_contrast" | "many_hashtags" | "ai_picture" | "unbacked_claim" | "missing_alt" | "platform_fit";
         StudioClaim: {
             /** @example caption en */
             where: string;
@@ -12791,6 +12890,31 @@ export interface components {
             /** @description Presigned download URL, valid for about 15 minutes. Images open inline; a video is an attachment. */
             url: string;
         };
+        /** @description Makes a draft of kind `own` with no plan item and no model call. The media go out as uploaded. */
+        StudioOwnCreate: {
+            /** @description Library assets: 1 to 10 photos (PNG, JPEG, WebP) or exactly one video (MP4, MOV). Each must have usable rights. */
+            media: components["schemas"]["StudioOwnMedia"][];
+            channels: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
+            copies: components["schemas"]["StudioOwnCopy"][];
+        };
+        StudioOwnCopy: {
+            /** @description One of the brand languages. */
+            language: string;
+            /** @default  */
+            caption: string;
+            /**
+             * @description Without the leading #.
+             * @default []
+             */
+            hashtags: string[];
+            /** @default  */
+            cta: string;
+            /**
+             * @description Approved facts the caption relies on: a number or claim in it passes its check only if one of them says it.
+             * @default []
+             */
+            factIds: string[];
+        };
         /** @description Every change makes a new version (origin owner), clears the renders of the new version and sets a ready draft back to draft. Claims citing no approved fact move to leftOut. */
         StudioContentPatch: {
             /** @description Replaces the copy of each language listed; languages not listed are kept. */
@@ -12802,6 +12926,10 @@ export interface components {
             scenes?: components["schemas"]["StudioScene"][];
             template?: components["schemas"]["StudioTemplate"];
             ratios?: components["schemas"]["StudioRatio"][];
+            /** @description own drafts only: replaces the media and their order. One video, or 1 to 10 photos. */
+            media?: components["schemas"]["StudioOwnMedia"][];
+            /** @description own drafts only: replaces the platforms. */
+            channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
             /** @description The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one. */
             baseVersion?: number;
         };
@@ -13019,6 +13147,8 @@ export interface components {
             /** @enum {string} */
             status: "draft" | "ready";
             channel: string;
+            /** @description The platforms the draft may be approved for: its channel, or an own post's picks. */
+            channels: string[];
             /**
              * @description A calendar date, YYYY-MM-DD
              * @example 2026-11-29

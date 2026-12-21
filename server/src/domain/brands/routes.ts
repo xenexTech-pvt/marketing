@@ -156,7 +156,7 @@ export const routes = createRouter()
     createRoute({
       method: 'post', path: '/brands/{brandId}/sources/{id}/complete', tags: ['sources'],
       request: { params: BrandItemParams },
-      responses: { 200: json(SourceOut), 400: errorResponse, 404: errorResponse },
+      responses: { 200: json(SourceOut), 400: errorResponse, 404: errorResponse, 503: errorResponse },
     }),
     async (c) => {
       const { brandId, id } = c.req.valid('param');

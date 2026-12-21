@@ -204,7 +204,7 @@ function Decision({ brandId, draftId, p, d, onChanged, onDecided }: { brandId: s
   });
   const [asking, setAsking] = useState(false);
   const [changes, setChanges] = useState('');
-  const where = useDestination(brandId, d.channel, d.day);
+  const where = useDestination(brandId, d.channel, d.day, d.channels);
   const hash = d.payloadHash;
   const noteOk = !d.noteRequired || note.trim().length >= NOTE_MIN;
   const send = (v: Sent) =>

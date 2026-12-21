@@ -258,3 +258,7 @@ Also needed on the host: `ffmpeg` on the PATH for video drafts (without it a vid
 **Executor IDs.** Production runs the API as more than one process, and DBOS recovers unfinished workflows by executor ID, so two processes must never share one: each would recover, and run again, the workflows the other is running. `executorId()` in `server/src/workflows/index.ts` gives `api-<NODE_APP_INSTANCE>` when the variable is set and `local` when it is not. pm2 sets `NODE_APP_INSTANCE` (0, 1, …) for each cluster instance, so under pm2 cluster mode nothing more is needed; any other way of running two processes must set it by hand. `config.ts` accepts digits only. After lowering the instance count, recover the removed IDs' workflows with `DBOS.recoverWorkflows`. `APPLICATION_VERSION` is fixed at `'1'` so a restarted process recovers its predecessor's runs; bump it only with a deliberate migration of in-flight runs.
 
 Migrations: run `pnpm db:migrate` as the owner role (it applies `src/db/migrations`, creates the app role from the password in `DATABASE_URL`, and applies the grants in `src/db/setup.ts`). Deploy `server/` before `web/` when the API changes (`docs/stack.md`).
+
+## Posts from uploaded media
+
+Studio → New post or Assets → Make a post starts an own draft. Pick up to ten photos or one H.264 MP4 or MOV (300 MB maximum). Both ffprobe and ffmpeg must be installed. Approval and publishing use the uploaded files. Live Meta verification is pending.

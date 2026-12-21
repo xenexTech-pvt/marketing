@@ -182,7 +182,7 @@ export const SubjectQuery = z.object({ type: z.enum(['product', 'segment']).opti
 
 // ── Assets ─────────────────────────────────────────────────────────────────
 
-export const AssetKind = z.enum(['logo', 'font', 'photo', 'other']).openapi('AssetKind');
+export const AssetKind = z.enum(['logo', 'font', 'photo', 'video', 'other']).openapi('AssetKind', { description: 'video: an MP4 or MOV (H.264). Its source meta carries `video` {seconds, width, height, codec, audioCodec}; a photo of PNG, JPEG or WebP has `image` {width, height}.' });
 export const AssetRights = z
   .object({
     owner: z.string().max(200).optional().openapi({ description: 'Creator or owner.' }),
@@ -232,6 +232,7 @@ export const Asset = z
     source: FactSource,
     /** The consent or licence file backing the rights, if one is attached. */
     proof: z.object({ id: z.string(), filename: z.string(), downloadUrl: z.string() }).nullable(),
+    posterUrl: z.string().nullable().openapi({ description: "A video's poster frame (JPEG, short-lived URL); null for anything else." }),
     archivedAt: z.string().nullable(),
     createdAt: z.string(),
   })

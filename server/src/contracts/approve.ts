@@ -102,7 +102,8 @@ export const Render = z
   .openapi('ApproveRender');
 export const PreviewDraft = z
   .object({
-    version: z.number().int(), kind: Kind, status: z.enum(['draft', 'ready']), channel: z.string(), day, weekStart: day,
+    version: z.number().int(), kind: Kind, status: z.enum(['draft', 'ready']), channel: z.string(),
+    channels: z.array(z.string()).openapi({ description: 'The platforms the draft may be approved for: its channel, or an own post\'s picks.' }), day, weekStart: day,
     pillar: z.string().nullable(), campaignId: z.string().nullable(),
     content: Content.openapi({ description: "The current version's copy in each language, slide text or scenes, template and ratios." }),
     leftOut: z.array(LeftOut), findings: z.array(Finding).openapi({ description: 'Blocking first.' }), blockingCount: z.number().int(),

@@ -122,7 +122,7 @@ export async function preview(
     if (x.hash && opts.record) await recordView(tx, brandId, d.id, d.currentVersion, x.hash);
     const cited = new Set(d.factIds);
     draft = {
-      version: d.currentVersion, kind: d.kind as Kind, status: d.status, channel: d.channel, day: d.day,
+      version: d.currentVersion, kind: d.kind as Kind, status: d.status, channel: d.channel, channels: d.channels ?? [d.channel], day: d.day,
       weekStart: weekStartOf(d.day, (await getPlanSettings(tx, brandId)).weekStarts), pillar: d.pillar, campaignId: d.campaignId,
       content: d.content as z.infer<typeof C.PreviewDraft>['content'], leftOut: d.leftOut as z.infer<typeof C.PreviewDraft>['leftOut'],
       findings: [...d.findings, ...(foreignRenders(ctx, d).length ? [{ check: 'render_location', blocking: true, where: 'renders', message: 'A rendered file is not stored under this brand, so it is left out of this preview.' }] : [])].sort((a, b) => Number(b.blocking) - Number(a.blocking)) as z.infer<typeof C.PreviewDraft>['findings'],

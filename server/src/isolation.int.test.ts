@@ -78,6 +78,7 @@ const BODY: Record<string, unknown> = {
   'PATCH /api/brands/:brandId/plan/items/:id': { segmentId: '$segment', campaignId: '$campaign', factIds: ['cite:fact'] },
   'POST /api/brands/:brandId/studio/drafts/estimate': { planItemIds: ['$item'] },
   'POST /api/brands/:brandId/studio/drafts': { planItemIds: ['$item'] },
+  'POST /api/brands/:brandId/studio/drafts/own': { media: [{ assetId: '$asset', alt: 'x' }], channels: ['facebook'], copies: [{ language: 'en', caption: 'x' }] },
   'PATCH /api/brands/:brandId/studio/drafts/:id': { slides: [{ headline: 'New', photoAssetId: '$asset' }] },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures/estimate': { slide: 0 },
   'POST /api/brands/:brandId/studio/drafts/:id/pictures': { slide: 0 },

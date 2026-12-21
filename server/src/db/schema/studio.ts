@@ -5,7 +5,8 @@ import { brandColumns, brandPolicies, runColumns } from './core.ts';
 const id = () => uuid('id').primaryKey().default(sql`uuidv7()`);
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 
-export const draftKinds = ['post', 'static', 'carousel', 'video'] as const;
+/** own: the owner's own media (photos or one video made outside Prachaar) posted as uploaded; no plan item, no model. */
+export const draftKinds = ['post', 'static', 'carousel', 'video', 'own'] as const;
 export const ratios = ['1:1', '4:5', '9:16', '16:9'] as const;
 export const templates = ['headline', 'offer', 'quote'] as const;
 export type DraftKind = (typeof draftKinds)[number];
@@ -18,15 +19,21 @@ export type StoredCopy = { language: string; sentences: StoredSentence[]; hashta
 // picture is the brief an image model is given for the slide's picture; it is never published.
 export type StoredSlide = { headline: string; subline?: string; badge?: string; photoAssetId?: string; /** What a screen reader says for the photograph. */ alt?: string; picture?: string; claim?: boolean; factIds?: string[] };
 export type StoredScene = { onScreenText: string; voiceover: string; shot: string; seconds: number; claim?: boolean; factIds?: string[] };
+/** One medium of an own post: a library asset (photo or video) and, for a photo, its alt text. */
+export type StoredMedia = { assetId: string; alt?: string };
 export type DraftContent = {
   copies: StoredCopy[]; slides: StoredSlide[]; scenes: StoredScene[]; template: TemplateName; ratios: Ratio[];
   /** The plan item's channel when the draft was made, used if the item is later deleted. */
   channel: string;
+  /** An own post: the media in posting order, as uploaded. */
+  media?: StoredMedia[];
+  /** An own post: the platforms the owner picked; `channel` is the first. */
+  channels?: string[];
 };
 /** `where` is the slide or scene a left-out card was ("slide 2"); a caption sentence has none. */
 export type LeftOut = { language: string; text: string; reason: string; where?: string };
 /** One rendered file. `index` is the slide or scene number; a video is index 0 with type 'video'. `logoAssetId` is the logo drawn into it. */
-export type RenderRecord = { ratio: Ratio; key: string; sha256: string; width: number; height: number; overflow: boolean; index: number; type: 'image' | 'video'; logoAssetId?: string };
+export type RenderRecord = { ratio: Ratio; key: string; sha256: string; width: number; height: number; overflow: boolean; index: number; type: 'image' | 'video'; logoAssetId?: string; /** A video's length; set on the media of an own post. */ seconds?: number };
 export type StudioCounts = {
   drafted?: number;
   failed?: number;
@@ -44,7 +51,8 @@ export const studioDrafts = pgTable(
   {
     id: id(),
     ...brandColumns,
-    planItemId: uuid('plan_item_id').notNull(),
+    /** Null for an own post, which has no plan item. */
+    planItemId: uuid('plan_item_id'),
     kind: text('kind', { enum: draftKinds }).notNull(),
     status: text('status', { enum: ['draft', 'ready'] }).notNull().default('draft'),
     currentVersion: integer('current_version').notNull().default(1),

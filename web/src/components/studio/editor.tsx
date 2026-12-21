@@ -50,7 +50,7 @@ const toPatch = (f: Form, baseVersion: number): Schemas['StudioContentPatch'] =>
   ...(f.slides.length ? { slides: f.slides } : {}),
   ...(f.scenes.length ? { scenes: f.scenes } : {}),
   template: f.template,
-  ratios: f.ratios,
+  ...(f.ratios.length ? {ratios:f.ratios}:{}),
   baseVersion,
 });
 
@@ -68,7 +68,7 @@ function Screen({ brandId, v }: { brandId: string; v: DraftView }) {
   const render = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/render', { params: { path: { brandId, id } } })));
   const ready = useAct(brandId, () => unwrap(api.POST('/api/brands/{brandId}/studio/drafts/{id}/ready', { params: { path: { brandId, id } } })));
   const [renderRun, setRenderRun] = useState<string | null>(v.latestRun?.kind === 'render' && v.latestRun.state === 'running' ? v.latestRun.id : null);
-  const visual = v.draft.kind !== 'post';
+  const visual = v.draft.kind !== 'post' && v.draft.kind !== 'own';
   const isReady = v.draft.status === 'ready';
   const reason = dirty ? 'Save your changes first: Ready applies to a saved version.' : v.cannotMarkReadyReason ?? 'Something still blocks this draft.';
   const canReady = !dirty && v.canMarkReady && !isReady;
@@ -228,7 +228,7 @@ function EditForm({ brandId, v, onDirty, save }: { brandId: string; v: DraftView
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   save.current = submit;
   const factFor = (id: string) => v.facts.find((x) => x.id === id);
-  const visual = v.draft.kind !== 'post';
+  const visual = v.draft.kind !== 'post' && v.draft.kind !== 'own';
   const set = <K extends keyof Form>(k: K, val: Form[K]) => setF((s) => ({ ...s, [k]: val }));
   const upd = <T,>(list: T[], i: number, part: Partial<T>) => list.map((x, j) => (j === i ? { ...x, ...part } : x));
   const tpl = templates.data?.templates ?? (['headline', 'offer', 'quote'] as const).map((name) => ({ name, label: name[0]!.toUpperCase() + name.slice(1), description: '' }));

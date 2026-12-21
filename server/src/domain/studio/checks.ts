@@ -3,9 +3,10 @@ import type { DraftContent, DraftKind, RenderRecord } from '../../db/schema/stud
 import { foldText, WORD_END, WORD_START } from '../../text/normalise.ts';
 import { contrast } from '../knowledge/index.ts';
 import type { BrandKit } from '../../render/index.ts';
+import { mediaProblem } from '../../platforms/media.ts';
 
 export type Finding = {
-  check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags' | 'ai_picture' | 'unbacked_claim' | 'missing_alt';
+  check: 'unverified_number' | 'prohibited_word' | 'too_long' | 'missing_cta' | 'expired_fact' | 'no_rights' | 'text_overflow' | 'not_rendered' | 'low_contrast' | 'many_hashtags' | 'ai_picture' | 'unbacked_claim' | 'missing_alt' | 'platform_fit';
   blocking: boolean; where: string; message: string;
 };
 
@@ -167,10 +168,13 @@ export function checkDraft(i: {
     for (const w of i.prohibited)
       if (where.startsWith('hashtags') ? inTags(text, w) : containsWord(text, w)) add('prohibited_word', true, where, `Uses "${w}", which the brand prohibits`);
 
-  const limit = CAPTION_LIMITS[i.channel];
+  // An own post goes to every channel the owner picked, so the tightest limit counts.
+  const channels = i.kind === 'own' && c.channels?.length ? c.channels : [i.channel];
+  const limits = channels.flatMap((ch) => (CAPTION_LIMITS[ch] === undefined ? [] : [[ch, CAPTION_LIMITS[ch]!] as const]));
+  const [limitChannel, limit] = limits.length ? limits.reduce((a, b) => (b[1] < a[1] ? b : a)) : [i.channel, undefined];
   for (const x of c.copies) {
     const n = len(captionOf(x));
-    if (limit !== undefined && n > limit) add('too_long', true, `caption ${x.language}`, `${n} characters; ${i.channel} allows ${limit}`);
+    if (limit !== undefined && n > limit) add('too_long', true, `caption ${x.language}`, `${n} characters; ${limitChannel} allows ${limit}`);
     if (!x.cta.trim()) add('missing_cta', true, `cta ${x.language}`, 'No call to action');
     if (x.hashtags.length > 10) add('many_hashtags', false, `hashtags ${x.language}`, `${x.hashtags.length} hashtags; 10 or fewer read better`);
   }
@@ -181,13 +185,26 @@ export function checkDraft(i: {
     if (s.photoAssetId && !s.alt?.trim()) add('missing_alt', true, `slide ${n + 1}`, `Slide ${n + 1} has a photograph and no alt text`);
     if (s.photoAssetId && i.generatedAssets?.has(s.photoAssetId)) add('ai_picture', false, `slide ${n + 1}`, `Slide ${n + 1} has an AI-generated picture`);
   });
+  if (i.kind === 'own') {
+    (c.media ?? []).forEach((m, n) => {
+      const photo = i.renders.find((r) => r.index === n)?.type !== 'video';
+      if (!i.assetsWithRights.has(m.assetId)) add('no_rights', true, `media ${n + 1}`, 'This file cannot be used: no licence is recorded, consent is missing, the licence has expired or it was archived');
+      if (photo && !m.alt?.trim()) add('missing_alt', true, `media ${n + 1}`, `Photo ${n + 1} has no alt text`);
+    });
+    if (!i.renders.length) add('platform_fit', true, 'media', 'An own post needs 1 to 10 photos or one video');
+    for (const ch of channels) {
+      const problem = mediaProblem(ch, i.renders.map((r) => ({ kind: r.type, width: r.width, height: r.height, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}) })));
+      if (problem && i.renders.length) add('platform_fit', true, `media ${ch}`, `${ch}: ${problem}`);
+    }
+  }
+
   for (const id of new Set(i.renders.flatMap((r) => (r.logoAssetId ? [r.logoAssetId] : []))))
     if (!i.assetsWithRights.has(id)) add('no_rights', true, 'renders', 'The logo in the renders cannot be used: no licence is recorded, the licence has expired or it was archived');
 
   for (const r of i.renders)
     if (r.overflow) add('text_overflow', true, `${r.type === 'video' ? 'video' : `card ${r.index + 1}`} ${r.ratio}`, 'The text does not fit its template at this size');
 
-  if (i.kind !== 'post') {
+  if (i.kind !== 'post' && i.kind !== 'own') {
     const cards = cardsOf(i.kind, c);
     if (!cards.length) add('not_rendered', true, 'cards', 'There is no slide or scene text to render');
     else {

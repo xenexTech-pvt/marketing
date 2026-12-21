@@ -21,4 +21,5 @@ export type Slide = {
 };
 export type Renderer = { renderSlide: typeof renderSlide; renderVideo: typeof renderVideo };
 
+export { probeVideo, posterFrame, type VideoInfo } from './probe.ts';
 export { renderSlide, renderVideo, RenderUnavailable };

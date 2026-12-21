@@ -1,5 +1,8 @@
 'use client';
 
+import { useBrand } from '@/components/app';
+import { useLibrary, NO_FILTERS } from '../assets/data';
+import type { Schemas } from '@/lib/api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, FileText, ImageOff, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -15,12 +18,14 @@ export function Dashboard() {
   const brandId = useBrandId()!;
   const router = useRouter();
   const week = useSearchParams().get('week') ?? undefined;
+  const media = useSearchParams().get('media');
   const overview = useOverview(brandId, week);
   const go = (w?: string) => router.push(`/app/b/${brandId}/studio${w ? `?week=${w}` : ''}`);
   return (
     <>
-      <PageHeader title="Studio" description="Each approved plan item becomes a draft: the copy, and the picture or video where the format needs one." />
-      <Async q={overview} what="studio week">{(o) => <Week brandId={brandId} o={o} onWeek={go} />}</Async>
+      <PageHeader actions={<Link className="btn btn-primary" href={'/app/b/'+brandId+'/studio?media='}>New post</Link>} title="Studio" description="Each approved plan item becomes a draft: the copy, and the picture or video where the format needs one." />
+      {media!==null && <Composer key={media} brandId={brandId} initial={media.split(',').filter(Boolean)}/>}
+      <Async q={overview} what="studio week">{(o) => <>{o.own?.map(d=><Link className="block border-b border-line py-3" key={d.id} href={'/app/b/'+brandId+'/studio/drafts/'+d.id}>{d.excerpt || 'Own post'} · {d.channels.join(', ')} · {d.status}</Link>)}<Week brandId={brandId} o={o} onWeek={go} /></>}</Async>
     </>
   );
 }
@@ -188,4 +193,35 @@ function Thumb({ url, drafted, textOnly, alt }: { url: string | null; drafted: b
       )}
     </div>
   );
+}
+
+function Composer({brandId,initial}:{brandId:string;initial:string[]}) {
+ const router=useRouter();
+ const brand=useBrand(brandId);
+ const lib=useLibrary(brandId,NO_FILTERS);
+ const [ids,setIds]=useState(initial);
+ const save=useAct(brandId,async(form:FormData)=>{
+  const read=(name:string)=>String(form.get(name)??'').trim();
+  const body:Schemas['StudioOwnCreate']={
+   media:ids.map(assetId=>({assetId,alt:read(assetId)})),
+   channels:form.getAll('platform') as Schemas['StudioOwnCreate']['channels'],
+   copies:(brand.data?.languages??[]).map(language=>({language,factIds:[],caption:read(language+'caption'),hashtags:read(language+'hashtags').split(/[\s,]+/).filter(Boolean),cta:read(language+'cta')}))
+  };
+  const v=await unwrap(api.POST('/api/brands/{brandId}/studio/drafts/own',{params:{path:{brandId}},body}));
+  router.push('/app/b/'+brandId+'/studio/drafts/'+v.draft.id);
+ });
+ return <form className="panel mb-6 grid gap-5 p-5" onSubmit={e=>{e.preventDefault();save.mutate(new FormData(e.currentTarget))}}>
+ <h2 className="text-lg font-semibold">Choose up to ten photos or one video</h2>
+ <Async q={lib} what="library">{data=><div className="grid gap-3 sm:grid-cols-3">
+ {data.items.filter(a=>!a.rightsView.blocked && a.kind!=='font').map(a=><div key={a.id}>
+ <label className="flex items-center gap-2"><input type="checkbox" checked={ids.includes(a.id)} onChange={e=>setIds(e.target.checked?[...ids,a.id]:ids.filter(id=>id!==a.id))}/>
+ {a.kind!=='video' && <img className="size-14 object-cover" alt="" src={a.source.downloadUrl}/>}{a.name}</label>
+ {ids.includes(a.id)&&<label>Alt text<input className="input" name={a.id}/></label>}</div>)}
+ <Link className="underline" href={'/app/b/'+brandId+'/assets'}>Upload in Assets</Link></div>}</Async>
+ <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 font-semibold">Channels</legend>{['facebook','instagram','tiktok','youtube','linkedin','x','whatsapp','email','website'].map(p=><label key={p}><input type="checkbox" name="platform" value={p}/> {label(p)}</label>)}</fieldset>
+ <Async q={brand} what="brand">{b=><>{b.languages.map(l=><fieldset key={l} className="grid gap-3"><legend className="font-semibold">{l}</legend>
+ <label>Caption<textarea className="input" rows={4} name={l+'caption'}/></label>
+ <label>Hashtags<input className="input" name={l+'hashtags'}/></label>
+ <label>Call to action<input className="input" name={l+'cta'}/></label></fieldset>)}</>}</Async>
+ <MutationError error={save.error}/><button className="btn btn-primary" disabled={save.isPending||!ids.length||!brand.data}>Save draft</button></form>
 }

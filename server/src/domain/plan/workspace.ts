@@ -73,8 +73,8 @@ export async function workspace(tx: Tx, brandId: string, campaignId: string, fac
     .where(and(eq(planItems.brandId, brandId), eq(planItems.campaignId, campaignId), ne(weekPlans.status, 'replaced')))
     .orderBy(planItems.day, planItems.position).then((r) => r.map((x) => x.i));
   const itemIds = new Set(items.map((i) => i.id));
-  const drafts = itemIds.size ? (await listDrafts(tx, brandId, facts)).filter((d) => itemIds.has(d.planItemId)) : [];
-  const draftOf = new Map(drafts.map((d) => [d.planItemId, d]));
+  const drafts = itemIds.size ? (await listDrafts(tx, brandId, facts)).filter((d) => !!d.planItemId && itemIds.has(d.planItemId)) : [];
+  const draftOf = new Map(drafts.map((d) => [d.planItemId!, d]));
 
   // Approval and publishing, per draft.
   const approvedIds = new Set<string>();

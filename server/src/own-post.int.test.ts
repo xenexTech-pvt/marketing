@@ -1,0 +1,250 @@
+// Your own post, from an upload to a connector, through the real Brand, Studio, Approve and Publish modules: photos and a
+// video made outside Prachaar, no model call, the files posted as uploaded. Video tests skip without ffmpeg.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import sharp from 'sharp';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { launchTestWorkflows, testDb, type TestDb } from '../test/helpers.ts';
+import { createApp } from './app.ts';
+import { withBrand } from './db/tenant.ts';
+import { MockConnector } from './domain/publish/connectors/index.ts';
+import { createChannel, sendJob } from './domain/publish/index.ts';
+
+let t: TestDb;
+let stop: () => Promise<void>;
+beforeAll(async () => {
+  t = await testDb();
+  stop = await launchTestWorkflows(t);
+});
+afterAll(async () => {
+  await stop();
+  await t.close();
+});
+
+const have = (cmd: string) => { try { execFileSync(cmd, ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } };
+const ffmpegHere = have('ffmpeg') && have('ffprobe');
+
+const app = createApp();
+const call = async (method: string, path: string, body?: unknown) => {
+  const res = await app.request(`/api${path}`, {
+    method, headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.status, body: (await res.json()) as any };
+};
+const AT = `${new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10)}T10:00:00+05:45`;
+const RIGHTS = { owner: 'Studio Karki', licence: 'Own work' };
+
+const png = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: '#335577' } }).png().toBuffer();
+function mp4(o: { codec?: string; seconds?: number; size?: string; audio?: string | null } = {}): Uint8Array {
+  const dir = mkdtempSync(join(tmpdir(), 'own-'));
+  try {
+    const out = join(dir, 'v.mp4');
+    const seconds = o.seconds ?? 4;
+    const audio = o.audio === null ? ['-an'] : ['-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`, '-c:a', o.audio ?? 'aac'];
+    execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `testsrc=duration=${seconds}:size=${o.size ?? '320x568'}:rate=25`, ...audio, '-c:v', o.codec ?? 'libx264', '-pix_fmt', 'yuv420p', '-y', out]);
+    return readFileSync(out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** The presigned flow, as the browser does it: register, PUT, complete. */
+async function upload(brand: string, filename: string, mime: string, bytes: Uint8Array) {
+  const made = await call('POST', `/brands/${brand}/sources/uploads`, { filename, mime, bytes: bytes.byteLength });
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  const put = await fetch(made.body.uploadUrl, { method: 'PUT', headers: { 'content-type': mime }, body: bytes });
+  expect(put.ok).toBe(true);
+  return { id: made.body.source.id as string, done: await call('POST', `/brands/${brand}/sources/${made.body.source.id}/complete`) };
+}
+async function asset(brand: string, filename: string, mime: string, bytes: Uint8Array, rights: object = RIGHTS) {
+  const u = await upload(brand, filename, mime, bytes);
+  expect(u.done.status, JSON.stringify(u.done.body)).toBe(200);
+  const kind = mime.startsWith('video/') ? 'video' : 'photo';
+  const a = await call('POST', `/brands/${brand}/knowledge/assets`, { sourceId: u.id, kind, rights });
+  expect(a.status, JSON.stringify(a.body)).toBe(201);
+  return a.body;
+}
+
+const post = (brand: string, o: { media: { assetId: string; alt?: string }[]; channels?: string[]; caption?: string; factIds?: string[] }) =>
+  call('POST', `/brands/${brand}/studio/drafts/own`, {
+    media: o.media, channels: o.channels ?? ['facebook'],
+    copies: [{ language: 'en', caption: o.caption ?? 'Our new shawl is here.', hashtags: ['pashmina'], cta: 'Visit the shop', factIds: o.factIds ?? [] }],
+  });
+const checksOf = (d: any) => d.body.findings.map((f: any) => `${f.check}${f.blocking ? '!' : ''}:${f.where}`);
+
+/** Ready, approved for a mock channel at AT, scheduled; sends through a mock connector and answers what it was asked to post. */
+async function publishOwn(brand: string, draftId: string, platform: string) {
+  const channel = await withBrand(brand, (tx) => createChannel(tx, brand, { platform: platform as never, accountName: `@${platform}`, connector: 'mock' }));
+  expect((await call('POST', `/brands/${brand}/studio/drafts/${draftId}/ready`)).status).toBe(200);
+  const preview = (await call('GET', `/brands/${brand}/approve/queue/${draftId}`)).body;
+  expect(preview.draft).toMatchObject({ canApprove: true });
+  const approved = await call('POST', `/brands/${brand}/approve/queue/${draftId}/approve`, { payloadHash: preview.draft.payloadHash, channelId: channel.id, scheduledAt: AT });
+  expect(approved.body.state, JSON.stringify(approved.body)).toBe('approved');
+  const job = await call('POST', `/brands/${brand}/publish/jobs`, { draftId, channelId: channel.id, scheduledAt: AT });
+  expect(job.status, JSON.stringify(job.body)).toBe(201);
+  const connector = new MockConnector();
+  const sent = await sendJob(brand, job.body.id, { connector, now: () => new Date(Date.parse(AT) + 60_000), sleep: async () => {} });
+  return { sent, calls: connector.calls, jobId: job.body.id as string };
+}
+
+describe('uploading media', () => {
+  it('records a photo\'s size', async () => {
+    const b = await t.makeBrand();
+    const a = await asset(b, 'shawl.png', 'image/png', await png(1080, 1350));
+    expect(a.source.meta.image).toEqual({ width: 1080, height: 1350 });
+  });
+
+  it.skipIf(!ffmpegHere)('probes a video, keeps a poster frame next to it and shows both in the library', async () => {
+    const b = await t.makeBrand();
+    const a = await asset(b, 'reel.mp4', 'video/mp4', mp4());
+    expect(a.kind).toBe('video');
+    expect(a.source.meta.video).toMatchObject({ width: 320, height: 568, codec: 'h264', audioCodec: 'aac', poster: true });
+    expect(a.source.meta.video.seconds).toBeGreaterThan(3.5);
+    expect(a.source.meta.video.seconds).toBeLessThan(4.5);
+    const poster = await fetch(a.posterUrl);
+    expect(poster.ok).toBe(true);
+    expect(poster.headers.get('content-type')).toBe('image/jpeg');
+    const lib = await call('GET', `/brands/${b}/knowledge/library`);
+    expect(lib.body.items[0]).toMatchObject({ kind: 'video', posterUrl: expect.stringContaining('.poster.jpg') });
+  });
+
+  it.skipIf(!ffmpegHere)('takes a video without audio, and refuses what Meta cannot take', async () => {
+    const b = await t.makeBrand();
+    expect((await upload(b, 'silent.mp4', 'video/mp4', mp4({ audio: null }))).done.status).toBe(200);
+    const mpeg4 = await upload(b, 'old.mp4', 'video/mp4', mp4({ codec: 'mpeg4' }));
+    expect(mpeg4.done.status).toBe(400);
+    expect(mpeg4.done.body.error.message).toMatch(/H\.264/);
+    const mp3 = await upload(b, 'mp3.mp4', 'video/mp4', mp4({ audio: 'libmp3lame' }));
+    expect(mp3.done.status).toBe(400);
+    expect(mp3.done.body.error.message).toMatch(/AAC/);
+  });
+
+  it.skipIf(!ffmpegHere)('refuses a video upload with a clear 503, and keeps the file, when ffprobe is not on the PATH', async () => {
+    const b = await t.makeBrand();
+    const bytes = mp4();
+    const made = await call('POST', `/brands/${b}/sources/uploads`, { filename: 'reel.mp4', mime: 'video/mp4', bytes: bytes.byteLength });
+    await fetch(made.body.uploadUrl, { method: 'PUT', headers: { 'content-type': 'video/mp4' }, body: bytes });
+    const path = process.env.PATH;
+    process.env.PATH = '';
+    try {
+      const done = await call('POST', `/brands/${b}/sources/${made.body.source.id}/complete`);
+      expect(done.status).toBe(503);
+      expect(done.body.error.message).toMatch(/ffprobe is not installed/);
+    } finally {
+      process.env.PATH = path;
+    }
+    expect((await call('POST', `/brands/${b}/sources/${made.body.source.id}/complete`)).status).toBe(200); // the same upload completes once it is installed
+  });
+
+  it('checks a video by its bytes, and a video file is only a video asset', async () => {
+    const b = await t.makeBrand();
+    const fake = await upload(b, 'x.mp4', 'video/mp4', new TextEncoder().encode('this is not a video at all'));
+    expect(fake.done.status).toBe(400);
+    expect(fake.done.body.error.message).toMatch(/contents are not video\/mp4/);
+    const tooBig = await call('POST', `/brands/${b}/sources/uploads`, { filename: 'big.mp4', mime: 'video/mp4', bytes: 301 * 1024 * 1024 });
+    expect(tooBig.status).toBe(400);
+    expect(tooBig.body.error.message).toMatch(/300 MB/);
+    const img = await upload(b, 'a.png', 'image/png', await png(10, 10));
+    expect((await call('POST', `/brands/${b}/knowledge/assets`, { sourceId: img.id, kind: 'video', rights: RIGHTS })).status).toBe(400);
+  });
+});
+
+describe('your own post', () => {
+  it('is made without a plan item or a model call, posts the photos as uploaded, and goes out through the gate', async () => {
+    const b = await t.makeBrand();
+    const a1 = await asset(b, 'one.png', 'image/png', await png(1080, 1350));
+    const a2 = await asset(b, 'two.png', 'image/png', await png(1080, 1080));
+    const made = await post(b, { media: [{ assetId: a2.id, alt: 'Shawl, folded' }, { assetId: a1.id }], channels: ['instagram', 'facebook'] });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const id = made.body.draft.id;
+    expect(made.body.draft).toMatchObject({ kind: 'own', planItemId: null, status: 'draft', currentVersion: 1 });
+    expect(made.body.channels).toEqual(['instagram', 'facebook']);
+    expect(made.body.content.media.map((m: any) => m.assetId)).toEqual([a2.id, a1.id]);
+    expect(made.body.renders.map((r: any) => [r.index, r.width, r.height, r.type])).toEqual([[0, 1080, 1080, 'image'], [1, 1080, 1350, 'image']]);
+    expect(await t.adminQuery(`select 1 from cost_events where brand_id = $1`, [b])).toHaveLength(0); // no model, no money
+
+    // Every photo needs alt text before the post can be ready.
+    expect(checksOf(made)).toContain('missing_alt!:media 2');
+    expect(made.body.canMarkReady).toBe(false);
+    expect((await call('POST', `/brands/${b}/studio/drafts/${id}/render`)).status).toBe(409); // nothing to render
+
+    // An edit makes a new version with the files untouched.
+    const fixed = await call('PATCH', `/brands/${b}/studio/drafts/${id}`, { media: [{ assetId: a2.id, alt: 'Shawl, folded' }, { assetId: a1.id, alt: 'Shawl, worn' }] });
+    expect(fixed.status, JSON.stringify(fixed.body)).toBe(200);
+    expect(fixed.body.draft.currentVersion).toBe(2);
+    expect(fixed.body.findings.filter((f: any) => f.blocking)).toEqual([]);
+    const reply = await call('PATCH', `/brands/${b}/studio/drafts/${id}`, { copies: [{ language: 'en', sentences: [{ text: 'Our new shawl is here, in two sizes.', claim: false, factIds: [] }], hashtags: ['pashmina'], cta: 'Visit the shop' }] });
+    expect(reply.body.draft.currentVersion).toBe(3);
+    expect(reply.body.renders).toHaveLength(2);
+
+    const { sent, calls } = await publishOwn(b, id, 'instagram');
+    expect(sent.state).toBe('published');
+    expect(calls).toHaveLength(1);
+    const keys = await t.adminQuery<{ object_key: string }>(`select s.object_key from assets a join sources s on s.id = a.source_id where a.id = any($1)`, [[a2.id, a1.id]]);
+    expect(new Set(calls[0]!.req.media.map((m: any) => m.key))).toEqual(new Set(keys.map((k) => k.object_key)));
+    expect(calls[0]!.req.media.map((m: any) => m.kind)).toEqual(['image', 'image']);
+    expect(calls[0]!.req.caption).toBe('Our new shawl is here, in two sizes.\n\nVisit the shop');
+  });
+
+  it.skipIf(!ffmpegHere)('posts one video as a video, and shows it to the owner who posts by hand', async () => {
+    const b = await t.makeBrand();
+    const v = await asset(b, 'reel.mp4', 'video/mp4', mp4());
+    const made = await post(b, { media: [{ assetId: v.id }], channels: ['instagram', 'facebook'] });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    expect(made.body.renders[0]).toMatchObject({ type: 'video', width: 320, height: 568 });
+    expect(made.body.findings.filter((f: any) => f.blocking)).toEqual([]); // a video needs no alt text
+    const { sent, calls, jobId } = await publishOwn(b, made.body.draft.id, 'instagram');
+    expect(sent.state).toBe('published');
+    expect(calls[0]!.req.media).toMatchObject([{ kind: 'video' }]);
+    const shown = (await call('GET', `/brands/${b}/publish/jobs/${jobId}`)).body;
+    expect(shown.job.state).toBe('published');
+  });
+
+  it('refuses what the platform cannot take, when it is saved and when it is checked again', async () => {
+    const b = await t.makeBrand();
+    const tall = await asset(b, 'story.png', 'image/png', await png(1080, 1920));
+    const sq = await asset(b, 'sq.png', 'image/png', await png(1080, 1080));
+    const made = await post(b, { media: [{ assetId: tall.id, alt: 'x' }], channels: ['instagram', 'facebook'] });
+    expect(made.status).toBe(201);
+    expect(checksOf(made)).toContain('platform_fit!:media instagram');
+    expect(made.body.canMarkReady).toBe(false);
+    expect((await call('POST', `/brands/${b}/studio/drafts/${made.body.draft.id}/ready`)).status).toBe(409);
+    // Dropping Instagram clears it: Facebook takes any shape.
+    const fb = await call('PATCH', `/brands/${b}/studio/drafts/${made.body.draft.id}`, { channels: ['facebook'] });
+    expect(fb.body.findings.filter((f: any) => f.blocking)).toEqual([]);
+
+    const eleven = Array.from({ length: 11 }, () => ({ assetId: sq.id, alt: 'x' }));
+    expect((await post(b, { media: eleven })).status).toBe(400);
+    expect((await post(b, { media: [{ assetId: sq.id, alt: 'x' }, { assetId: sq.id, alt: 'x' }] })).status).toBe(400); // listed twice
+    expect((await post(b, { media: [] })).status).toBe(400);
+  });
+
+  it('uses only assets whose rights allow it, and stops when they stop allowing it', async () => {
+    const b = await t.makeBrand();
+    const none = await asset(b, 'nolicence.png', 'image/png', await png(500, 500), {});
+    const ok = await asset(b, 'ok.png', 'image/png', await png(500, 500));
+    const refused = await post(b, { media: [{ assetId: none.id, alt: 'x' }] });
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toMatch(/cannot be used/);
+    const made = await post(b, { media: [{ assetId: ok.id, alt: 'x' }] });
+    expect(made.body.canMarkReady).toBe(true);
+    expect((await call('POST', `/brands/${b}/knowledge/assets/${ok.id}/archive`)).status).toBe(200);
+    const after = await call('GET', `/brands/${b}/studio/drafts/${made.body.draft.id}`);
+    expect(checksOf(after)).toContain('no_rights!:media 1');
+  });
+
+  it('runs the same checks as every post: an unverified number, a prohibited word, a claim with no fact', async () => {
+    const b = await t.makeBrand();
+    const a = await asset(b, 'ok.png', 'image/png', await png(500, 500));
+    const made = await post(b, { media: [{ assetId: a.id, alt: 'x' }], caption: 'Only 4000 rupees, the best shawl, guaranteed.' });
+    const c = checksOf(made);
+    expect(c).toContain('unverified_number!:caption en');
+    expect(c).toContain('unbacked_claim!:caption en');
+    expect(made.body.canMarkReady).toBe(false);
+    const long = await post(b, { media: [{ assetId: a.id, alt: 'x' }], caption: 'word '.repeat(500) });
+    expect(checksOf(long)).toContain('too_long!:caption en');
+    expect(long.body.captionLimit).toBe(2000);
+  });
+});

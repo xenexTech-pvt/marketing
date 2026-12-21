@@ -19,6 +19,7 @@ export const NO_COST: Money = { npr: '0.00', usd: '0.0000' };
 
 export const LANGUAGE_LABEL: Record<string, string> = { en: 'English', ne: 'नेपाली (Nepali)' };
 export const CHECK_LABEL: Record<Schemas['StudioCheck'], string> = {
+  platform_fit: 'Platform fit',
   unverified_number: 'Number not in a cited fact', prohibited_word: 'Prohibited word', too_long: 'Caption too long', missing_cta: 'No call to action',
   expired_fact: 'Cited fact expired', no_rights: 'No licence for an asset', text_overflow: 'Text does not fit', not_rendered: 'Not rendered',
   low_contrast: 'Low contrast', many_hashtags: 'Many hashtags', ai_picture: 'AI-generated picture', unbacked_claim: 'Claim with no approved fact', missing_alt: 'Alt text missing',

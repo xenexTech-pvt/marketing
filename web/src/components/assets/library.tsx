@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FileImage, Search } from 'lucide-react';
 import { useState } from 'react';
 import { Async, PageHeader, StateBlock, useBrandId } from '@/components/app';
@@ -14,6 +15,7 @@ import { UploadPanel } from './upload';
 /** The brand's creative assets with their rights. Approvals and Studio read the same record this screen edits. */
 export function AssetLibrary() {
   const brandId = useBrandId()!;
+  const [picked,pick]=useState<string[]>([]);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [uploading, setUploading] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -34,6 +36,7 @@ export function AssetLibrary() {
         <Async q={lib} what="asset library" rows={4}>
           {(data) => (
             <>
+              {picked.length>0 && <Link className="btn btn-primary" href={'/app/b/'+brandId+'/studio?media='+picked.join(',')}>Make a post ({picked.length})</Link>}
               <Alerts data={data} filters={filters} onShow={(state) => set({ state, archived: false })} />
               {data.counts.total === 0 && data.counts.archived === 0 ? (
                 <StateBlock
@@ -65,7 +68,7 @@ export function AssetLibrary() {
                           </StateBlock>
                         ) : (
                           <ul className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-                            {data.items.map((a) => <Card key={a.id} asset={a} selected={a.id === openId} onOpen={() => { setOpenId(a.id); setUploading(false); }} />)}
+                            {data.items.map((a) => <div key={a.id}>{!a.rightsView.blocked && <label className="flex gap-2 py-2 text-sm"><input type="checkbox" checked={picked.includes(a.id)} aria-label={'Select '+a.name} onChange={e=>pick(e.target.checked?[...picked,a.id]:picked.filter(id=>id!==a.id))}/>Select</label>}<Card asset={a} selected={a.id === openId} onOpen={() => { setOpenId(a.id); setUploading(false); }} /></div>)}
                           </ul>
                         )}
                       </section>

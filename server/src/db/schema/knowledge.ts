@@ -10,7 +10,7 @@ const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 /** Stored statuses. `expired` is computed on read: approved with expires_at in the past. */
 export const storedFactStatuses = ['approved', 'unverified', 'inferred', 'conflicting', 'rejected'] as const;
 export const factOrigins = ['stated', 'inferred', 'owner'] as const;
-export const assetKinds = ['logo', 'font', 'photo', 'other'] as const;
+export const assetKinds = ['logo', 'font', 'photo', 'video', 'other'] as const;
 export const assetFolders = ['brand_kit', 'product', 'campaigns', 'customer_content', 'licensed'] as const;
 export const paletteRoles = ['primary', 'secondary', 'accent', 'text', 'background'] as const;
 export const paletteOrigins = ['logo', 'site', 'guide', 'owner'] as const;

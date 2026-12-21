@@ -67,3 +67,28 @@ describe('fits', () => {
     expect(fit(draft({ kind: 'static', renders: [r('9:16', 0)] }), 'facebook')).toEqual({ ok: true });
   });
 });
+
+describe('an own post', () => {
+  const m = (index: number, width: number, height: number, type: 'image' | 'video' = 'image', seconds?: number): Render => ({
+    ratio: '1:1', index, type, key: `k/${index}.${type === 'video' ? 'mp4' : 'jpg'}`, width, height, sha256: 's', ...(seconds ? { seconds } : {}),
+  });
+  const own = (renders: Render[]) => draft({ kind: 'own', channel: 'instagram', renders });
+
+  it('posts the media as uploaded, in the owner\'s order, with no shape chosen', () => {
+    const d = own([m(1, 1080, 1350), m(0, 1080, 1080)]);
+    expect(mediaFor(d, 'instagram').items.map((x) => x.index)).toEqual([0, 1]);
+    expect(mediaFor(d, 'facebook').items).toHaveLength(2);
+  });
+  it('posts a video alone', () => {
+    expect(mediaFor(own([m(0, 1080, 1920, 'video', 20)]), 'instagram').items).toHaveLength(1);
+  });
+  it('judges by the real size and length of each file, again at scheduling', () => {
+    expect(fit(own([m(0, 1080, 1350)]), 'instagram')).toEqual({ ok: true });
+    expect(fit(own([m(0, 1080, 1920)]), 'instagram')).toEqual({ ok: false, reason: expect.stringMatching(/4:5/) });
+    expect(fit(own([m(0, 1080, 1920)]), 'facebook')).toEqual({ ok: true });
+    expect(fit(own([m(0, 1080, 1920, 'video', 2)]), 'instagram')).toEqual({ ok: false, reason: expect.stringMatching(/at least 3/) });
+    expect(fit(own([m(0, 1080, 1920, 'video', 30)]), 'instagram')).toEqual({ ok: true });
+    expect(fit(own([]), 'instagram')).toEqual({ ok: false, reason: expect.stringMatching(/needs/) });
+    expect(fit(own([]), 'facebook')).toEqual({ ok: false, reason: expect.stringMatching(/no photo or video/) });
+  });
+});

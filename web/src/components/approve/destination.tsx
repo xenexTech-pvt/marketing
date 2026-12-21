@@ -10,10 +10,10 @@ import { dayKey, wallToIso } from '@/lib/time';
 export type Destination = { channelId: string; scheduledAt: string };
 
 /** The account and the exact time an approval is given for. Publish sends nowhere else and at no other time. */
-export function useDestination(brandId: string, platform: string, day: string) {
+export function useDestination(brandId: string, platform: string, day: string, platforms = [platform]) {
   const tz = useBrand(brandId).data?.timezone ?? 'UTC';
   const channels = useChannels(brandId);
-  const usable = (channels.data ?? []).filter((c) => c.platform === platform && c.status === 'connected');
+  const usable = (channels.data ?? []).filter((c) => platforms.includes(c.platform) && c.status === 'connected');
   const [channelId, setChannel] = useState<string>('');
   const [date, setDate] = useState(() => { const today = dayKey(new Date(), tz); return day >= today ? day : today; });
   const [time, setTime] = useState('10:00');
