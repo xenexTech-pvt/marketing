@@ -78,13 +78,6 @@
       "when": 1797820236681,
       "tag": "0010_cool_shen",
       "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1797826976984,
-      "tag": "0011_redundant_mystique",
-      "breakpoints": true
     }
   ]
 }
