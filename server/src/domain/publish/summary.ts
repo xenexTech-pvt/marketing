@@ -97,14 +97,13 @@ export async function schedulable(tx: Tx, brandId: string, r: Reads, facts: Appr
       (await tx.select({ channelId: publishJobs.channelId }).from(publishJobs)
         .where(and(eq(publishJobs.brandId, brandId), eq(publishJobs.draftId, d.id), notInArray(publishJobs.state, [...INACTIVE])))).map((x) => x.channelId),
     );
-    const length = captionLength(d);
     const thumb = d.renders.filter((x) => !isVideo(x) && underPrefix(prefix, x.key)).sort((a, b) => (a.index ?? 0) - (b.index ?? 0))[0];
     drafts.push({
       draftId: d.id, version: d.currentVersion, kind: d.kind, day: d.day, plannedChannel: d.channel, excerpt: excerptOf(d) ?? '',
       thumbnailUrl: thumb ? await presignDownload(thumb.key) : null, approvalExpiresAt: iso(new Date(approval.expiresAt)),
       approvedFor: approval.channelId && approval.scheduledAt ? { channelId: approval.channelId, scheduledAt: new Date(approval.scheduledAt).toISOString() } : null,
       channels: channels.map((c) => {
-        const fit = fits({ draft: d, captionLength: length, platform: c.platform });
+        const fit = fits({ draft: d, captionLength: captionLength(d, c.platform), platform: c.platform });
         const reason = active.has(c.id) ? 'Already scheduled to this channel'
           : c.status !== 'connected' ? (c.status === 'disabled' ? 'The channel is disabled' : 'The channel needs reconnecting')
           : fit.ok ? null : fit.reason;

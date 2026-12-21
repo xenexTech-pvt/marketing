@@ -19,6 +19,12 @@ const sentence = (text: string, claim = false, factIds: string[] = []) => ({ tex
 const fact = { id: 'f-1', section: 'products', subjectName: 'Pashmina shawl', field: 'price', value: 4500, unit: 'NPR' };
 const NEPALI = 'हिमालयको चिसोमा न्यानो पश्मिना, हातले बुनेको र नेपालमै बनाइएको';
 
+const briefOf = () => ({
+  item: { idea: 'Winter shawl post', cta: 'Visit the shop', day: WEEK, channel: 'instagram', format: 'text', pillar: 'product', funnel: 'unaware', intent: 'teach' },
+  campaign: { id: 'c-1', name: 'Winter warmth', objective: 'consideration' },
+  brief: { version: 2, status: 'approved', sections: [{ section: 'message', statements: [{ text: 'Hand-woven pashmina keeps Kathmandu warm.', factIds: ['f-1'] }] }] },
+});
+
 const overview = (o: object = {}) => ({
   weekStart: WEEK, planApproved: true, ready: { facts: true }, latestRun: null, monthCost: money('38.5'), own: [],
   items: [
@@ -35,7 +41,7 @@ const view = (o: Record<string, any> = {}) => ({
   version: { version: 1, origin: 'model', createdAt: NOW },
   versions: [{ version: 1, origin: 'model', createdAt: NOW }],
   planItem: planItem('pi-1', { kind: 'post', format: 'text', idea: 'Winter shawl post' }),
-  planApproved: true, weekStart: WEEK, channel: 'instagram', languages: ['en', 'ne'], missingLanguages: [],
+  planApproved: true, weekStart: WEEK, channel: 'instagram', channels: ['instagram'], limits: [{ channel: 'instagram', captionLimit: 2200, hashtagLimit: 30 }], brief: briefOf(), languages: ['en', 'ne'], missingLanguages: [],
   content: {
     copies: [
       { language: 'en', sentences: [sentence('Hand-woven in Patan.'), sentence('Priced at NPR 4,500.', true, ['f-1'])], hashtags: ['pashmina'], cta: 'Visit the shop' },
@@ -105,6 +111,15 @@ async function stub(page: Page, init: Partial<World> & { failOverview?: boolean;
         w.draft = { ...w.draft, draft: { ...w.draft.draft, status: 'draft', currentVersion: w.draft.version.version + 1 }, version: { version: w.draft.version.version + 1, origin: 'owner', createdAt: NOW }, content: { ...c, ...body, copies: c.copies.map((k: any) => body.copies?.find((n: any) => n.language === k.language) ?? k) }, renders: [], canMarkReady: true, cannotMarkReadyReason: null, findings: [], blockingCount: 0 };
       }
       return send(w.draft);
+    }
+    if (path === '/studio/drafts/d-1/rewrite') {
+      return send({
+        action: body.action, baseVersion: w.draft.version.version, channel: body.channel ?? null, language: body.language,
+        proposal: { language: body.language, sentences: [sentence('Warm pashmina, NPR 4,500.', true, ['f-1'])], hashtags: ['pashmina'], cta: 'Visit the shop' },
+        before: null, leftOut: [{ text: 'The softest in Nepal', reason: 'no approved fact' }],
+        claims: [{ where: 'caption en', kind: 'price', text: '4500', sentence: 'Warm pashmina, NPR 4,500.', backed: true, factId: 'f-1' }],
+        captionLimit: 2200, hashtagLimit: 30, cost: money('0.9'),
+      });
     }
     if (path === '/studio/drafts/d-1/render') {
       w.runs = [run({ id: 'run-r', kind: 'render', targets: ['d-1'] })];
@@ -296,3 +311,45 @@ test('generates pictures for a slide: price first, then options, and the chosen 
 
 const claim = (o: object = {}) => ({ where: 'caption en', kind: 'superlative', text: 'best', sentence: 'The best shawl in town.', backed: false, factId: null, ...o });
 
+
+test('the editor shows the brief, marks claims inside the caption, keeps a channel variant, and a rewrite is a proposal the owner accepts', async ({ page }) => {
+  const sentences = [sentence('Hand-woven in Patan.'), sentence('Priced at NPR 4,500.', true, ['f-1']), sentence('Certified organic.')];
+  const base = view();
+  const w = await stub(page, {
+    draft: view({
+      content: { ...base.content, copies: [{ ...base.content.copies[0], sentences }, base.content.copies[1]] },
+      claims: [
+        { where: 'caption en', kind: 'price', text: '4500', sentence: 'Priced at NPR 4,500.', backed: true, factId: 'f-1' },
+        { where: 'caption en', kind: 'credential', text: 'organic', sentence: 'Certified organic.', backed: false, factId: null },
+      ],
+    }),
+  });
+  await page.goto(`/app/b/${B}/studio/drafts/d-1`);
+  // The brief the draft came from.
+  const brief = page.getByRole('region', { name: 'Brief for this piece' });
+  await expect(brief).toContainText('Winter warmth');
+  await expect(brief).toContainText('Hand-woven pashmina keeps Kathmandu warm.');
+  // Claims are marked inside the caption: backed and unbacked.
+  const marked = page.getByRole('group', { name: 'Claims marked in English caption' });
+  await expect(marked.locator('mark').nth(0)).toContainText('4,500');
+  await expect(marked.locator('mark').nth(1)).toContainText('organic');
+  await expect(marked.locator('mark').nth(1)).toContainText('unverified claim, blocked');
+  // A variant for Instagram, with its own box and limit.
+  await page.getByRole('tab', { name: 'Instagram' }).click();
+  await page.getByRole('button', { name: 'Write a Instagram variant in English' }).click();
+  await page.getByLabel('Sentence 1 in English (Instagram variant)').fill('Hand-woven in Patan, for cold days.');
+  await expect(page.getByText(/of 2200 characters on Instagram/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  await expect.poll(() => w.bodies.find((b) => b.m === 'PATCH')?.body.variants?.[0]).toMatchObject({ channel: 'instagram', language: 'en', cta: 'Visit the shop' });
+  // Shorter is a proposal: nothing is saved until it is accepted.
+  await page.getByRole('tab', { name: 'Master' }).click();
+  await page.getByRole('button', { name: /^Shorter/ }).first().click();
+  const proposal = page.getByRole('region', { name: /Proposed version: Shorter, English/ });
+  await expect(proposal).toContainText('Warm pashmina, NPR 4,500');
+  await expect(proposal).toContainText('The softest in Nepal');
+  await expect(proposal).toContainText('Every claim is backed by an approved fact.');
+  expect(w.bodies.filter((b) => b.m === 'PATCH')).toHaveLength(1);
+  await proposal.getByRole('button', { name: /^Accept as version/ }).click();
+  await expect.poll(() => w.bodies.filter((b) => b.m === 'PATCH').length).toBe(2);
+  expect(w.bodies.filter((b) => b.m === 'PATCH')[1]!.body.copies[0]).toMatchObject({ language: 'en', cta: 'Visit the shop' });
+});

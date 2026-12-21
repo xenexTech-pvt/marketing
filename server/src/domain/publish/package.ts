@@ -34,5 +34,5 @@ export async function jobPackage(tx: Tx, brandId: string, job: Job, channel: Cha
       };
     }),
   );
-  return { available: true, reason: null, ratio, captions: copiesOf(draft.content), media };
+  return { available: true, reason: null, ratio, captions: copiesOf(draft.content, platform), media };
 }

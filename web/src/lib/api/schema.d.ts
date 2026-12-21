@@ -7786,6 +7786,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/studio/drafts/{id}/rewrite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StudioRewriteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudioRewriteProposal"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                402: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/approve/summary": {
         parameters: {
             query?: never;
@@ -17112,6 +17190,42 @@ export interface components {
             claims: components["schemas"]["StudioClaim"][];
             /** @description The channel's caption limit in characters; null when it has none. */
             captionLimit: number | null;
+            /** @description Each channel the draft may go to with its own limits, from Publish's capabilities. */
+            limits: {
+                channel: string;
+                captionLimit: number | null;
+                hashtagLimit: number | null;
+            }[];
+            /** @description What the draft came from: its plan item and the campaign brief (the approved one, else the newest draft). null for an own post. */
+            brief: {
+                item: {
+                    idea: string;
+                    cta: string;
+                    day: string;
+                    channel: string;
+                    format: string | null;
+                    pillar: string | null;
+                    funnel: string | null;
+                    intent: string | null;
+                };
+                campaign: {
+                    id: string;
+                    name: string;
+                    objective: string | null;
+                } | null;
+                brief: {
+                    version: number;
+                    /** @enum {string} */
+                    status: "approved" | "draft";
+                    sections: {
+                        section: string;
+                        statements: {
+                            text: string;
+                            factIds: string[];
+                        }[];
+                    }[];
+                } | null;
+            } | null;
             blockingCount: number;
             /** @description Of the current version only. */
             renders: components["schemas"]["StudioRender"][];
@@ -17132,6 +17246,8 @@ export interface components {
             media?: components["schemas"]["StudioOwnMedia"][];
             /** @description own drafts: the platforms picked. */
             channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
+            /** @description Per-channel variants of the master copies. */
+            variants?: components["schemas"]["StudioVariant"][];
         };
         StudioCopy: {
             /** @description One of the brand languages. */
@@ -17182,6 +17298,14 @@ export interface components {
             /** @description Alt text of a photo; every photo needs it before the post can be marked ready. A video has none. */
             alt?: string;
         };
+        /** @description A copy written for one channel, under that channel's limits. At most one per channel and language. */
+        StudioVariant: components["schemas"]["StudioCopy"] & {
+            /**
+             * @description A channel of the draft. The variant replaces the master copy of its language when the draft goes there.
+             * @enum {string}
+             */
+            channel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+        };
         StudioLeftOut: {
             language: string;
             text: string;
@@ -17198,6 +17322,7 @@ export interface components {
             field: string;
             value?: unknown;
             unit: string | null;
+            expiresAt?: string | null;
         };
         StudioFinding: {
             check: components["schemas"]["StudioCheck"];
@@ -17273,6 +17398,8 @@ export interface components {
             media?: components["schemas"]["StudioOwnMedia"][];
             /** @description own drafts only: replaces the platforms. */
             channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
+            /** @description Replaces the whole set of per-channel variants (an empty list removes them). Each channel must be one of the draft's channels. */
+            variants?: components["schemas"]["StudioVariant"][];
             /** @description The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one. */
             baseVersion?: number;
         };
@@ -17340,6 +17467,42 @@ export interface components {
             /** @description Why no model call was made (no approved voice rules, or no text yet); null when it ran. */
             skipped: string | null;
             cost: components["schemas"]["StudioMoney"] | null;
+        };
+        /** @description Nothing is saved. The owner accepts a proposal by sending it as a PATCH (copies, or variants for a channel) and discards it by doing nothing; accepting makes a new version through the same claim rules as any edit. */
+        StudioRewriteProposal: {
+            /** @enum {string} */
+            action: "regenerate" | "shorter" | "warmer" | "translate";
+            /** @description The version the proposal was made from. Accepting it is a PATCH on that version; a newer current version answers 409. */
+            baseVersion: number;
+            channel: string | null;
+            language: string;
+            proposal: components["schemas"]["StudioCopy"];
+            /** @description The copy it would replace, if there is one. */
+            before: components["schemas"]["StudioCopy"] | null;
+            /** @description Claims the model wrote with no approved fact behind them; they are not in the proposal. */
+            leftOut: {
+                text: string;
+                reason: string;
+            }[];
+            /** @description The claims of the proposed text, backed or not, judged as the draft would be. */
+            claims: components["schemas"]["StudioClaim"][];
+            captionLimit: number | null;
+            hashtagLimit: number | null;
+            cost: components["schemas"]["StudioMoney"];
+        };
+        StudioRewriteRequest: {
+            /** @enum {string} */
+            action: "regenerate" | "shorter" | "warmer" | "translate";
+            /** @description The brand language of the copy to rewrite; for translate, the language to translate into. */
+            language: string;
+            /**
+             * @description Rewrite the variant for this channel; leave out for the master copy.
+             * @enum {string}
+             */
+            channel?: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+            /** @description translate only: the language to translate from. Default: the first other language with a copy. */
+            from?: string;
+            baseVersion?: number;
         };
         ApproveSummary: {
             counts: components["schemas"]["ApproveCounts"];
