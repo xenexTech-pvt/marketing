@@ -90,6 +90,8 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/publish/settings': { windowStart: 7, windowEnd: 21, maxAttempts: 3 },
   'POST /api/brands/:brandId/publish/pause': { paused: true },
   'POST /api/brands/:brandId/publish/meta/connect': {},
+  'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
+  'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
 };
 
@@ -103,7 +105,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', logins: 'metaLogin', pictures: 'picture',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', logins: 'metaLogin', pictures: 'picture',
   'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
 
@@ -208,6 +210,10 @@ async function seed(brand: string): Promise<Ids> {
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,
     [ids.draft, HASH, ids.channel, randomUUID()],
+  );
+  ids.learning = await one(
+    `insert into learnings (tenant_id, brand_id, batch_id, statement, action) values ($1, $2, $3, 'S', 'A') returning id`,
+    [randomUUID()],
   );
   // An authorized Facebook login, as the callback leaves it: its granted Pages sealed with its id.
   const login = randomUUID();

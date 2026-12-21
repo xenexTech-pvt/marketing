@@ -47,6 +47,7 @@ server/
 | Studio | `studio` | `studio_drafts`, `studio_versions`, `studio_runs` (`studio.ts`) | `/brands/{brandId}/studio` | `studio-run.ts` |
 | Approve | `approve` | `approvals`, `approval_views`, `approve_settings` (`approve.ts`) | `/brands/{brandId}/approve` | none |
 | Publish | `publish` | `channels`, `publish_jobs`, `publish_settings` (`publish.ts`) | `/brands/{brandId}/publish` | `publish-run.ts` (every-minute schedule) |
+| Results | `results` | `result_metrics`, `result_syncs`, `learnings` (`results.ts`) | `/brands/{brandId}/results` | `results-ingest.ts` (daily schedule) |
 | Home | `home` | none | `/brands/{brandId}/home` | none |
 | Settings | `settings` | `model_choices`, `integration_checks` (`settings.ts`) | `/brands/{brandId}/settings` (`/models`, `/integrations`, `/integrations/test`) | none |
 
@@ -63,6 +64,7 @@ What each module's folder holds beyond `routes.ts` and `index.ts`:
 | `approve` | `hash.ts` (payload hash, with the destination), `risk.ts`, `state.ts`, `decisions.ts` (the gate, request changes), `queue.ts`, `compare.ts`, `settings.ts`, `studio.ts` (the one read of Studio) |
 | `publish` | `capabilities.ts`, `fit.ts`, `schedule.ts`, `state.ts` (the job state machine), `send.ts`, `manual.ts`, `channels.ts`, `connectors/` (`types.ts`, `manual.ts`, `mock.ts`), `reads.ts` (the one read of Approve and Studio), `summary.ts` |
 | `settings` | `models.ts` (the model list with price and key presence, the per-task choice), `integrations.ts` (the connection list and the checks `checkers` runs; tests swap them) |
+| `results` | `metrics.ts` (`MetricsSource`, the fake), `meta-source.ts`, `ingest.ts` (the fetch), `manual.ts`, `overview.ts` (roll-ups), `learn.ts` (Learn, `acceptedLearnings`); reads Publish only through its `index.ts` |
 | `home` | `collect.ts` (one reader per module), `rank.ts`; `readers` is where tests swap Studio and Publish |
 
 Rules of the layout:
