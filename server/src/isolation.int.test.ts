@@ -119,6 +119,16 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/inbox/items/:id/reply': { text: 'Thanks' },
   'POST /api/brands/:brandId/inbox/items/:id/reply/approve': { revision: 1, payloadHash: HASH },
   'POST /api/brands/:brandId/inbox/items/:id/reply/resolve-unknown': { posted: false },
+  'PUT /api/brands/:brandId/paid/settings': { capNpr: 1000, dailyCapNpr: 100, campaignCapNpr: 500 },
+  'POST /api/brands/:brandId/paid/campaigns': {
+    name: 'Gift box', objective: 'leads', audience: { segmentId: '$segment', locations: 'Kathmandu', ageMin: 25, ageMax: 44, languages: ['en'] },
+    creativeDraftIds: ['$draft'], dailyBudgetNpr: 100, totalBudgetNpr: 700, startsOn: '2026-12-22', endsOn: '2026-12-28', allowedCostNpr: 180,
+  },
+  'PATCH /api/brands/:brandId/paid/campaigns/:id': { name: 'Renamed', creativeDraftIds: ['$draft'] },
+  'POST /api/brands/:brandId/paid/campaigns/:id/approve': { payloadHash: HASH },
+  'POST /api/brands/:brandId/paid/campaigns/:id/launch': { platformCampaignId: 'platform-1' },
+  'POST /api/brands/:brandId/paid/campaigns/:id/pause': { reason: 'Hold it' },
+  'PUT /api/brands/:brandId/paid/campaigns/:id/results': { day: '2026-12-23', spendNpr: 50, note: 'Meta Ads Manager' },
   'POST /api/brands/:brandId/publish/meta/connect': {},
   'PUT /api/brands/:brandId/results/jobs/:id/metrics': { reach: 10, note: 'Meta Business Suite' },
   'PATCH /api/brands/:brandId/results/learnings/:id': { status: 'accepted' },
@@ -140,7 +150,7 @@ const QUERY: Record<string, Record<string, string>> = {
 
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
-  competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign',
+  competitors: 'competitor', sources: 'source', facts: 'fact', assets: 'asset', imports: 'importRun', campaigns: 'campaign', 'paid/campaigns': 'adCampaign',
   items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', logins: 'metaLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
 };
@@ -261,6 +271,10 @@ async function seed(brand: string): Promise<Ids> {
     `insert into publish_jobs (tenant_id, brand_id, draft_id, draft_version, payload_hash, channel_id, scheduled_at, idempotency_key)
      values ($1, $2, $3, 1, $4, $5, now() + interval '2 days', $6) returning id`,
     [ids.draft, HASH, ids.channel, randomUUID()],
+  );
+  ids.adCampaign = await one(
+    `insert into ad_campaigns (tenant_id, brand_id, name, objective, audience, daily_budget_npr, total_budget_npr, starts_on, ends_on, edited_by)
+     values ($1, $2, 'Seed', 'leads', '{"segmentId":null,"segmentName":null,"locations":"Kathmandu","ageMin":null,"ageMax":null,"languages":[]}', 100, 700, '2026-12-22', '2026-12-28', 'seed') returning id`,
   );
   ids.learning = await one(
     `insert into learnings (tenant_id, brand_id, batch_id, statement, action) values ($1, $2, $3, 'S', 'A') returning id`,

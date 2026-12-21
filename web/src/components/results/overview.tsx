@@ -58,6 +58,14 @@ function Body({ o, brandId }: { o: Overview; brandId: string }) {
           {o.reliability.rate == null ? '–' : `${Math.round(o.reliability.rate * 100)}%`}
         </Stat>
       </dl>
+      {o.paid ? (
+        <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="Paid media">
+          <Stat term="Ad spend" note={`${o.paid.campaigns} campaign${o.paid.campaigns === 1 ? '' : 's'}, from Paid media`}>NPR {o.paid.spendNpr.toLocaleString('en')}</Stat>
+          <Stat term="Ad clicks" note="a dash means not reported">{count(o.paid.clicks)}</Stat>
+          <Stat term="Cost per lead" note={o.paid.leads ? `${o.paid.leads} leads` : 'no leads reported'}>{o.paid.costPerLeadNpr == null ? '–' : `NPR ${o.paid.costPerLeadNpr.toLocaleString('en')}`}</Stat>
+          <Stat term="Cost per conversion" note={o.paid.conversions ? `${o.paid.conversions} conversions` : 'none reported'}>{o.paid.costPerConversionNpr == null ? '–' : `NPR ${o.paid.costPerConversionNpr.toLocaleString('en')}`}</Stat>
+        </dl>
+      ) : null}
       {noNumbers ? (
         <StateBlock state="partial" size="inline" title="No numbers for these posts yet">
           Open a post below and enter its numbers, or wait for the daily fetch. Totals stay empty until a number exists.

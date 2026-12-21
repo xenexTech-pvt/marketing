@@ -17,7 +17,8 @@ const overview = (o: object = {}) => ({
   totals: rollup({ reach: 400, engagement: 20, engagementRate: { value: 0.05, numerator: 20, denominator: 400 } }),
   byChannel: [rollup({ key: 'facebook', label: 'facebook', reach: 400, engagement: 20, engagementRate: { value: 0.05, numerator: 20, denominator: 400 } })],
   byCampaign: [rollup({ key: '', label: 'No campaign' })],
-  reliability: { published: 2, intended: 3, rate: 2 / 3 }, ...o,
+  reliability: { published: 2, intended: 3, rate: 2 / 3 },
+  paid: { spendNpr: 1500, impressions: 9000, clicks: 120, leads: 5, conversions: null, costPerLeadNpr: 300, costPerConversionNpr: null, days: 2, campaigns: 1 }, ...o,
 });
 const learning = (o: object = {}) => ({
   id: 'l1', batchId: 'b1', statement: 'The shawl care post reached 400, more than the offer post.', action: 'Post a care tip each week.', status: 'proposed', decidedAt: null, createdAt: NOW,
@@ -76,6 +77,7 @@ test.describe('results', () => {
     await expect(stats).toContainText('400');
     await expect(stats).toContainText('5.0%');
     await expect(stats).toContainText('2 of 3 publish actions reconciled');
+    await expect(page.locator('dl[aria-label="Paid media"]')).toContainText('NPR 1,500');
     const posts = page.getByRole('region', { name: 'Posts' });
     await expect(posts.getByRole('row', { name: /Shawl care tips/ })).toContainText('Fetched');
     await expect(posts.getByRole('row', { name: /Eid offer/ })).toContainText('Posted by hand');

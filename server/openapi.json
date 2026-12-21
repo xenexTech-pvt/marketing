@@ -11038,6 +11038,791 @@
           "reason"
         ]
       },
+      "PaidOverview": {
+        "type": "object",
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/AdConnection"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/PaidLimits"
+          },
+          "committedNpr": {
+            "type": "number",
+            "description": "Budgets of launched and paused campaigns plus what ended ones really spent."
+          },
+          "remainingNpr": {
+            "type": "number"
+          },
+          "campaigns": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdCampaignSummary"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdTotals"
+          },
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ]
+            }
+          },
+          "creatives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "draftId": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "number"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "draftId",
+                "version",
+                "title",
+                "channel"
+              ]
+            },
+            "description": "Approved drafts that can be used as ad creatives."
+          }
+        },
+        "required": [
+          "connection",
+          "limits",
+          "committedNpr",
+          "remainingNpr",
+          "campaigns",
+          "totals",
+          "segments",
+          "creatives"
+        ]
+      },
+      "AdConnection": {
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "connected",
+          "platform",
+          "note"
+        ],
+        "description": "Whether an ad platform is connected. None is yet: launches are recorded by hand."
+      },
+      "PaidLimits": {
+        "type": "object",
+        "properties": {
+          "capNpr": {
+            "type": "number"
+          },
+          "dailyCapNpr": {
+            "type": "number"
+          },
+          "campaignCapNpr": {
+            "type": "number"
+          },
+          "ceilingNpr": {
+            "type": "number"
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "capNpr",
+          "dailyCapNpr",
+          "campaignCapNpr",
+          "ceilingNpr",
+          "updatedBy"
+        ],
+        "description": "Whole NPR. A cap of 0 means nothing may be launched. ceilingNpr is the deployment's hard ceiling for the account cap."
+      },
+      "AdCampaignSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/AdObjective"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdStatus"
+          },
+          "dailyBudgetNpr": {
+            "type": "number"
+          },
+          "totalBudgetNpr": {
+            "type": "number"
+          },
+          "startsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "endsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "spendNpr": {
+            "type": "number"
+          },
+          "capReached": {
+            "type": "boolean"
+          },
+          "approved": {
+            "type": "boolean"
+          },
+          "platformCampaignId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "objective",
+          "status",
+          "dailyBudgetNpr",
+          "totalBudgetNpr",
+          "startsOn",
+          "endsOn",
+          "spendNpr",
+          "capReached",
+          "approved",
+          "platformCampaignId"
+        ]
+      },
+      "AdObjective": {
+        "type": "string",
+        "enum": [
+          "leads",
+          "sales",
+          "traffic",
+          "awareness"
+        ]
+      },
+      "AdStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "launched",
+          "paused",
+          "ended"
+        ]
+      },
+      "AdTotals": {
+        "type": "object",
+        "properties": {
+          "spendNpr": {
+            "type": "number"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leads": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costPerLeadNpr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "costPerConversionNpr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "days": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "spendNpr",
+          "impressions",
+          "clicks",
+          "leads",
+          "conversions",
+          "costPerLeadNpr",
+          "costPerConversionNpr",
+          "days"
+        ],
+        "description": "Sums of what was reported. A count nobody reported is null, not zero; a cost per lead needs at least one lead."
+      },
+      "AdCampaign": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "objective": {
+            "$ref": "#/components/schemas/AdObjective"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdStatus"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/AdAudience"
+          },
+          "creatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdCreative"
+            }
+          },
+          "dailyBudgetNpr": {
+            "type": "number"
+          },
+          "totalBudgetNpr": {
+            "type": "number"
+          },
+          "startsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "endsOn": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "allowedCostNpr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "type": "number"
+          },
+          "platformCampaignId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "launchMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "manual",
+                  "connector"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "launchedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "launchedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-12-01T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pausedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "editedBy": {
+            "type": "string"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "payloadHash": {
+            "type": "string",
+            "description": "What an approval binds to; send it back to approve."
+          },
+          "approved": {
+            "type": "boolean",
+            "description": "An approval of exactly this revision is valid now."
+          },
+          "approvalExpiresAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-12-01T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "checklist": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdChecklistItem"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Why it cannot be approved or launched now."
+          },
+          "committedNpr": {
+            "type": "number"
+          },
+          "remainingNpr": {
+            "type": "number"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdResultRow"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdTotals"
+          },
+          "capReached": {
+            "type": "boolean"
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdAdvice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "objective",
+          "status",
+          "platform",
+          "audience",
+          "creatives",
+          "dailyBudgetNpr",
+          "totalBudgetNpr",
+          "startsOn",
+          "endsOn",
+          "allowedCostNpr",
+          "revision",
+          "platformCampaignId",
+          "launchMode",
+          "launchedBy",
+          "launchedAt",
+          "pausedReason",
+          "editedBy",
+          "canEdit",
+          "payloadHash",
+          "approved",
+          "approvalExpiresAt",
+          "approvedBy",
+          "checklist",
+          "problems",
+          "committedNpr",
+          "remainingNpr",
+          "results",
+          "totals",
+          "capReached",
+          "advice"
+        ]
+      },
+      "AdAudience": {
+        "type": "object",
+        "properties": {
+          "segmentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "segmentName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locations": {
+            "type": "string"
+          },
+          "ageMin": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ageMax": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "segmentId",
+          "segmentName",
+          "locations",
+          "ageMin",
+          "ageMax",
+          "languages"
+        ]
+      },
+      "AdCreative": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string"
+          },
+          "renders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ratio": {
+                  "type": "string"
+                },
+                "sha256": {
+                  "type": "string"
+                },
+                "index": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "ratio",
+                "sha256"
+              ]
+            }
+          }
+        },
+        "required": [
+          "draftId",
+          "version",
+          "title",
+          "renders"
+        ]
+      },
+      "AdChecklistItem": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "blocked",
+              "waiting"
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "state",
+          "detail"
+        ]
+      },
+      "AdResultRow": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "example": "2026-12-21",
+            "description": "A calendar day, YYYY-MM-DD"
+          },
+          "spendNpr": {
+            "type": "number"
+          },
+          "impressions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leads": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conversions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "manual"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "spendNpr",
+          "impressions",
+          "clicks",
+          "leads",
+          "conversions",
+          "source",
+          "note"
+        ]
+      },
+      "AdAdvice": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "stop"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message"
+        ]
+      },
+      "AdSyncResult": {
+        "type": "object",
+        "properties": {
+          "fetched": {
+            "type": "number"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fetched",
+          "connected",
+          "message"
+        ]
+      },
       "ResultOverview": {
         "type": "object",
         "properties": {
@@ -11106,6 +11891,9 @@
               "rate"
             ],
             "description": "Published and reconciled posts ÷ publish actions that ended (published, failed, unknown, blocked)."
+          },
+          "paid": {
+            "$ref": "#/components/schemas/ResultPaidSpend"
           }
         },
         "required": [
@@ -11118,7 +11906,8 @@
           "totals",
           "byChannel",
           "byCampaign",
-          "reliability"
+          "reliability",
+          "paid"
         ]
       },
       "ResultSync": {
@@ -11470,6 +12259,71 @@
           "denominator"
         ],
         "description": "numerator ÷ denominator over the posts that reported both; value is null when the denominator is 0."
+      },
+      "ResultPaidSpend": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "spendNpr": {
+            "type": "number"
+          },
+          "impressions": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "clicks": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "leads": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "conversions": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "costPerLeadNpr": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "costPerConversionNpr": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "days": {
+            "type": "number"
+          },
+          "campaigns": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "spendNpr",
+          "impressions",
+          "clicks",
+          "leads",
+          "conversions",
+          "costPerLeadNpr",
+          "costPerConversionNpr",
+          "days",
+          "campaigns"
+        ],
+        "description": "Ad spend and what it bought in the period, from Paid (the platform's numbers or typed ones). Whole NPR; a count nobody reported is null."
       },
       "ResultManualMetrics": {
         "type": "object",
@@ -24922,6 +25776,1017 @@
             }
           },
           "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid": {
+      "get": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaidOverview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/settings": {
+      "put": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "capNpr": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "dailyCapNpr": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "campaignCapNpr": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  }
+                },
+                "required": [
+                  "capNpr",
+                  "dailyCapNpr",
+                  "campaignCapNpr"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Owner only. Every change is audited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaidLimits"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns": {
+      "post": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "objective": {
+                    "$ref": "#/components/schemas/AdObjective"
+                  },
+                  "audience": {
+                    "type": "object",
+                    "properties": {
+                      "segmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "A knowledge segment of this brand, or null."
+                      },
+                      "locations": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "ageMin": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 13,
+                        "maximum": 65
+                      },
+                      "ageMax": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 13,
+                        "maximum": 65
+                      },
+                      "languages": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "maxItems": 6
+                      }
+                    },
+                    "required": [
+                      "segmentId",
+                      "locations",
+                      "ageMin",
+                      "ageMax",
+                      "languages"
+                    ]
+                  },
+                  "creativeDraftIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "description": "Ready Studio drafts that are approved; each is pinned at its current version and files."
+                  },
+                  "dailyBudgetNpr": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "totalBudgetNpr": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "startsOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "example": "2026-12-21",
+                    "description": "A calendar day, YYYY-MM-DD"
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "example": "2026-12-21",
+                    "description": "A calendar day, YYYY-MM-DD"
+                  },
+                  "allowedCostNpr": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000,
+                        "description": "Whole NPR"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "objective",
+                  "audience",
+                  "creativeDraftIds",
+                  "dailyBudgetNpr",
+                  "totalBudgetNpr",
+                  "startsOn",
+                  "endsOn",
+                  "allowedCostNpr"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns/{id}": {
+      "get": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "objective": {
+                    "$ref": "#/components/schemas/AdObjective"
+                  },
+                  "audience": {
+                    "type": "object",
+                    "properties": {
+                      "segmentId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "A knowledge segment of this brand, or null."
+                      },
+                      "locations": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "ageMin": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 13,
+                        "maximum": 65
+                      },
+                      "ageMax": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 13,
+                        "maximum": 65
+                      },
+                      "languages": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 40
+                        },
+                        "maxItems": 6
+                      }
+                    },
+                    "required": [
+                      "segmentId",
+                      "locations",
+                      "ageMin",
+                      "ageMax",
+                      "languages"
+                    ]
+                  },
+                  "creativeDraftIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 10,
+                    "description": "Ready Studio drafts that are approved; each is pinned at its current version and files."
+                  },
+                  "dailyBudgetNpr": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "totalBudgetNpr": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "startsOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "example": "2026-12-21",
+                    "description": "A calendar day, YYYY-MM-DD"
+                  },
+                  "endsOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "example": "2026-12-21",
+                    "description": "A calendar day, YYYY-MM-DD"
+                  },
+                  "allowedCostNpr": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000000,
+                        "description": "Whole NPR"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A new revision: an earlier approval no longer matches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns/{id}/approve": {
+      "post": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "payloadHash": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "payloadHash"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns/{id}/launch": {
+      "post": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platformCampaignId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "Required when no ad platform is connected: the campaign id the owner created in the platform by hand."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Records the launch of an approved plan. Needs the platform campaign id while no platform is connected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns/{id}/pause": {
+      "post": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns/{id}/resume": {
+      "post": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/campaigns/{id}/results": {
+      "put": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "example": "2026-12-21",
+                    "description": "A calendar day, YYYY-MM-DD"
+                  },
+                  "spendNpr": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000000,
+                    "description": "Whole NPR"
+                  },
+                  "impressions": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2000000000
+                  },
+                  "clicks": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2000000000
+                  },
+                  "leads": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2000000000
+                  },
+                  "conversions": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2000000000
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "Where these numbers came from."
+                  }
+                },
+                "required": [
+                  "day",
+                  "spendNpr",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCampaign"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/paid/sync": {
+      "post": {
+        "tags": [
+          "paid"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdSyncResult"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error: `{ error: { code, message } }`",
             "content": {
               "application/json": {

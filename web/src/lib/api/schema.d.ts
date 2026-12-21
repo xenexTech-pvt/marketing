@@ -10157,6 +10157,723 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaidOverview"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Whole NPR */
+                        capNpr: number;
+                        /** @description Whole NPR */
+                        dailyCapNpr: number;
+                        /** @description Whole NPR */
+                        campaignCapNpr: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Owner only. Every change is audited. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaidLimits"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        objective: components["schemas"]["AdObjective"];
+                        audience: {
+                            /** @description A knowledge segment of this brand, or null. */
+                            segmentId: string | null;
+                            locations: string;
+                            ageMin: number | null;
+                            ageMax: number | null;
+                            languages: string[];
+                        };
+                        /** @description Ready Studio drafts that are approved; each is pinned at its current version and files. */
+                        creativeDraftIds: string[];
+                        /** @description Whole NPR */
+                        dailyBudgetNpr: number;
+                        /** @description Whole NPR */
+                        totalBudgetNpr: number;
+                        /**
+                         * @description A calendar day, YYYY-MM-DD
+                         * @example 2026-12-21
+                         */
+                        startsOn: string;
+                        /**
+                         * @description A calendar day, YYYY-MM-DD
+                         * @example 2026-12-21
+                         */
+                        endsOn: string;
+                        allowedCostNpr: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        objective?: components["schemas"]["AdObjective"];
+                        audience?: {
+                            /** @description A knowledge segment of this brand, or null. */
+                            segmentId: string | null;
+                            locations: string;
+                            ageMin: number | null;
+                            ageMax: number | null;
+                            languages: string[];
+                        };
+                        /** @description Ready Studio drafts that are approved; each is pinned at its current version and files. */
+                        creativeDraftIds?: string[];
+                        /** @description Whole NPR */
+                        dailyBudgetNpr?: number;
+                        /** @description Whole NPR */
+                        totalBudgetNpr?: number;
+                        /**
+                         * @description A calendar day, YYYY-MM-DD
+                         * @example 2026-12-21
+                         */
+                        startsOn?: string;
+                        /**
+                         * @description A calendar day, YYYY-MM-DD
+                         * @example 2026-12-21
+                         */
+                        endsOn?: string;
+                        allowedCostNpr?: number | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description A new revision: an earlier approval no longer matches. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        payloadHash: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns/{id}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Required when no ad platform is connected: the campaign id the owner created in the platform by hand. */
+                        platformCampaignId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Records the launch of an approved plan. Needs the platform campaign id while no platform is connected. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/campaigns/{id}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description A calendar day, YYYY-MM-DD
+                         * @example 2026-12-21
+                         */
+                        day: string;
+                        /** @description Whole NPR */
+                        spendNpr: number;
+                        impressions?: number | null;
+                        clicks?: number | null;
+                        leads?: number | null;
+                        conversions?: number | null;
+                        /** @description Where these numbers came from. */
+                        note: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdCampaign"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/paid/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdSyncResult"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/results": {
         parameters: {
             query?: never;
@@ -15049,6 +15766,171 @@ export interface components {
             text: string;
             reason: string;
         };
+        PaidOverview: {
+            connection: components["schemas"]["AdConnection"];
+            limits: components["schemas"]["PaidLimits"];
+            /** @description Budgets of launched and paused campaigns plus what ended ones really spent. */
+            committedNpr: number;
+            remainingNpr: number;
+            campaigns: components["schemas"]["AdCampaignSummary"][];
+            totals: components["schemas"]["AdTotals"];
+            segments: {
+                id: string;
+                name: string;
+            }[];
+            /** @description Approved drafts that can be used as ad creatives. */
+            creatives: {
+                draftId: string;
+                version: number;
+                title: string;
+                channel: string;
+            }[];
+        };
+        /** @description Whether an ad platform is connected. None is yet: launches are recorded by hand. */
+        AdConnection: {
+            connected: boolean;
+            platform: string;
+            note: string;
+        };
+        /** @description Whole NPR. A cap of 0 means nothing may be launched. ceilingNpr is the deployment's hard ceiling for the account cap. */
+        PaidLimits: {
+            capNpr: number;
+            dailyCapNpr: number;
+            campaignCapNpr: number;
+            ceilingNpr: number;
+            updatedBy: string | null;
+        };
+        AdCampaignSummary: {
+            id: string;
+            name: string;
+            objective: components["schemas"]["AdObjective"];
+            status: components["schemas"]["AdStatus"];
+            dailyBudgetNpr: number;
+            totalBudgetNpr: number;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            startsOn: string;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            endsOn: string;
+            spendNpr: number;
+            capReached: boolean;
+            approved: boolean;
+            platformCampaignId: string | null;
+        };
+        /** @enum {string} */
+        AdObjective: "leads" | "sales" | "traffic" | "awareness";
+        /** @enum {string} */
+        AdStatus: "draft" | "launched" | "paused" | "ended";
+        /** @description Sums of what was reported. A count nobody reported is null, not zero; a cost per lead needs at least one lead. */
+        AdTotals: {
+            spendNpr: number;
+            impressions: number | null;
+            clicks: number | null;
+            leads: number | null;
+            conversions: number | null;
+            costPerLeadNpr: number | null;
+            costPerConversionNpr: number | null;
+            days: number;
+        };
+        AdCampaign: {
+            id: string;
+            name: string;
+            objective: components["schemas"]["AdObjective"];
+            status: components["schemas"]["AdStatus"];
+            platform: string;
+            audience: components["schemas"]["AdAudience"];
+            creatives: components["schemas"]["AdCreative"][];
+            dailyBudgetNpr: number;
+            totalBudgetNpr: number;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            startsOn: string;
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            endsOn: string;
+            allowedCostNpr: number | null;
+            revision: number;
+            platformCampaignId: string | null;
+            launchMode: ("manual" | "connector") | null;
+            launchedBy: string | null;
+            launchedAt: string | null;
+            pausedReason: string | null;
+            editedBy: string;
+            canEdit: boolean;
+            /** @description What an approval binds to; send it back to approve. */
+            payloadHash: string;
+            /** @description An approval of exactly this revision is valid now. */
+            approved: boolean;
+            approvalExpiresAt: string | null;
+            approvedBy: string | null;
+            checklist: components["schemas"]["AdChecklistItem"][];
+            /** @description Why it cannot be approved or launched now. */
+            problems: string[];
+            committedNpr: number;
+            remainingNpr: number;
+            results: components["schemas"]["AdResultRow"][];
+            totals: components["schemas"]["AdTotals"];
+            capReached: boolean;
+            advice: components["schemas"]["AdAdvice"] | null;
+        };
+        AdAudience: {
+            segmentId: string | null;
+            segmentName: string | null;
+            locations: string;
+            ageMin: number | null;
+            ageMax: number | null;
+            languages: string[];
+        };
+        AdCreative: {
+            draftId: string;
+            version: number;
+            title: string;
+            renders: {
+                ratio: string;
+                sha256: string;
+                index?: number;
+            }[];
+        };
+        AdChecklistItem: {
+            label: string;
+            /** @enum {string} */
+            state: "done" | "blocked" | "waiting";
+            detail: string | null;
+        };
+        AdResultRow: {
+            /**
+             * @description A calendar day, YYYY-MM-DD
+             * @example 2026-12-21
+             */
+            day: string;
+            spendNpr: number;
+            impressions: number | null;
+            clicks: number | null;
+            leads: number | null;
+            conversions: number | null;
+            /** @enum {string} */
+            source: "platform" | "manual";
+            note: string | null;
+        };
+        AdAdvice: {
+            /** @enum {string} */
+            kind: "pause" | "stop";
+            message: string;
+        };
+        AdSyncResult: {
+            fetched: number;
+            connected: boolean;
+            message: string;
+        };
         ResultOverview: {
             days: number;
             /**
@@ -15074,6 +15956,7 @@ export interface components {
                 intended: number;
                 rate: number | null;
             };
+            paid: components["schemas"]["ResultPaidSpend"];
         };
         ResultSync: {
             /**
@@ -15164,6 +16047,18 @@ export interface components {
             numerator: number;
             denominator: number;
         };
+        /** @description Ad spend and what it bought in the period, from Paid (the platform's numbers or typed ones). Whole NPR; a count nobody reported is null. */
+        ResultPaidSpend: {
+            spendNpr: number;
+            impressions: number | null;
+            clicks: number | null;
+            leads: number | null;
+            conversions: number | null;
+            costPerLeadNpr: number | null;
+            costPerConversionNpr: number | null;
+            days: number;
+            campaigns: number;
+        } | null;
         ResultManualMetrics: {
             reach?: number;
             impressions?: number;

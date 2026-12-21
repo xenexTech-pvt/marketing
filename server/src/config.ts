@@ -37,6 +37,8 @@ const schema = z.object({
   AI_MONTHLY_CAP_NPR: z.string().regex(/^\d+(\.\d+)?$/).default('5000'),
   // A research run estimated above this waits for the owner's confirmation.
   RESEARCH_RUN_CAP_NPR: z.string().regex(/^\d+(\.\d+)?$/).default('150'),
+  // The most any brand's ad spend cap may be set to, in whole NPR: a hard ceiling an Owner cannot raise in the app (Paid).
+  ADS_CAP_CEILING_NPR: z.string().regex(/^\d+$/).default('100000'),
   USD_NPR: z.string().regex(/^\d+(\.\d+)?$/).default('155.08'),
   TENANT_SLUG: z.string().default('xenextech'),
   // pm2 sets it per cluster instance (0, 1, …); it names this process's DBOS executor (workflows/index.ts).
