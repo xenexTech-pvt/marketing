@@ -69,6 +69,7 @@ What each module's folder holds beyond `routes.ts` and `index.ts`:
 | `settings` | `models.ts` (the model list with price and key presence, the per-task choice), `integrations.ts` (the connection list and the checks `checkers` runs; tests swap them) |
 | `results` | `metrics.ts` (`MetricsSource`, the fake), `meta-source.ts`, `ingest.ts` (the fetch), `manual.ts`, `overview.ts` (roll-ups), `learn.ts` (Learn, `acceptedLearnings`); reads Publish only through its `index.ts` |
 | `inbox` | `source.ts` (the `CommentSource` interface, `FakeSource`, `sourceFor`), `meta.ts` (Graph API), `triage.ts` (human-only rules, answer times, number check), `classify.ts`, `draft.ts` (reply from approved facts, flags), `items.ts` (pull, queue, assign, status, hide, escalate), `reply.ts` (edit, approve, send, unknown outcome), `detail.ts` |
+| `paid` | `limits.ts` (the caps, `committed`), `campaigns.ts` (plan, `problemsOf`, approve, launch, pause, resume), `connector.ts` (`AdsConnector`, `FakeAdsConnector`; none connected), `reads.ts` (the one read of Studio and Approve), `results.ts` (by day, `paidSummary` for Results), `totals.ts`, `view.ts`; the gate for an ad plan is `approve/ad.ts` |
 | `home` | `collect.ts` (one reader per module), `rank.ts`; `readers` is where tests swap Studio and Publish |
 
 Rules of the layout:
@@ -94,7 +95,7 @@ web/
    │  └─ time.ts  money.ts  labels.ts  utils.ts  url.ts (httpUrl: the only way text becomes a link)
    ├─ components/
    │  ├─ app/                 shell and shared product components (section 4)
-   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
+   │  ├─ settings/ home/ brand/ assets/ research/ plan/ studio/ approve/ publish/ inbox/ paid/ results/ costs/ audit/ workflows/ roles/    one folder per module (assets/ is the library screen of the Brand module)
    │  └─ brand.tsx, Aurora.tsx, …   landing-page components
    └─ app/
       ├─ (marketing)/         the landing page

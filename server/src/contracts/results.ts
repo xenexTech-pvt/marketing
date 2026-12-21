@@ -37,12 +37,20 @@ export const Sync = z
   .object({ lastAttemptAt: iso.nullable(), lastSuccessAt: iso.nullable(), lastError: z.string().nullable(), fetched: count, skipped: count, failed: count })
   .openapi('ResultSync');
 
+export const PaidSpend = z
+  .object({
+    spendNpr: z.number(), impressions: z.number().nullable(), clicks: z.number().nullable(), leads: z.number().nullable(), conversions: z.number().nullable(),
+    costPerLeadNpr: z.number().nullable(), costPerConversionNpr: z.number().nullable(), days: z.number(), campaigns: z.number(),
+  })
+  .openapi('ResultPaidSpend', { description: 'Ad spend and what it bought in the period, from Paid (the platform\'s numbers or typed ones). Whole NPR; a count nobody reported is null.' });
+
 export const Overview = z
   .object({
     days: z.number().int(), from: iso, to: iso,
     metaConfigured: z.boolean().openapi({ description: 'False: the server cannot fetch numbers from Meta; the owner enters them by hand.' }),
     sync: Sync.nullable(), posts: z.array(Post), totals: Rollup, byChannel: z.array(Rollup), byCampaign: z.array(Rollup),
     reliability: z.object({ published: count, intended: count, rate: z.number().nullable() }).openapi({ description: 'Published and reconciled posts ÷ publish actions that ended (published, failed, unknown, blocked).' }),
+    paid: PaidSpend.nullable(),
   })
   .openapi('ResultOverview');
 

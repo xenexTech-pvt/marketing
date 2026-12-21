@@ -6,6 +6,7 @@ import type { Tx } from '../../db/tenant.ts';
 import { approvedFacts } from '../knowledge/index.ts';
 import { getDraft as studioDraft } from '../studio/index.ts';
 import { listCampaigns } from '../plan/index.ts';
+import { paidSummary } from '../paid/index.ts';
 import { liveReads, listPublished, summary as publishSummary } from '../publish/index.ts';
 import { metaConfigured } from './ingest.ts';
 import { METRICS, type MetricKey, type Metrics } from './metrics.ts';
@@ -89,5 +90,12 @@ export async function overview(tx: Tx, brandId: string, days: number, now = new 
     byChannel: group(posts, (p) => p.platform, (p) => p.platform),
     byCampaign: group(posts, (p) => p.campaignId ?? '', (p) => p.campaignName ?? 'No campaign'),
     reliability: { published, intended, rate: intended > 0 ? published / intended : null },
+    // Ad spend and what it bought in the same range, from Paid; null when no ad numbers exist for it.
+    paid: await paidFor(tx, brandId, range),
   };
+}
+
+async function paidFor(tx: Tx, brandId: string, range: { from: Date; to: Date }) {
+  const p = await paidSummary(tx, brandId, range);
+  return p.days === 0 ? null : p;
 }
