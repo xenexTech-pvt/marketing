@@ -9167,6 +9167,354 @@
           "npr"
         ],
         "description": "Decimal strings: usd to 4 places, npr to 2."
+      },
+      "ModelsView": {
+        "type": "object",
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TaskChoice"
+            }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            }
+          },
+          "cap": {
+            "$ref": "#/components/schemas/ModelsCap"
+          }
+        },
+        "required": [
+          "tasks",
+          "models",
+          "cap"
+        ]
+      },
+      "TaskChoice": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/ModelTask"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "choice": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The brand's pick (a ModelInfo id); null follows the server's model."
+          },
+          "effective": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model a call of this task uses now; null when none can run (no image model set)."
+          },
+          "usingDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "task",
+          "label",
+          "description",
+          "choice",
+          "effective",
+          "usingDefault"
+        ]
+      },
+      "ModelTask": {
+        "type": "string",
+        "enum": [
+          "research",
+          "copy",
+          "images"
+        ],
+        "description": "What a model does: research (competitor and market reads), copy (captions, plans, brand drafts) or images (pictures)."
+      },
+      "ModelInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The registry key a choice is stored as."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "image"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/ModelPrice"
+          },
+          "licence": {
+            "type": "string"
+          },
+          "commercialUse": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True only when the terms were read and allow it; null when not reviewed."
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "Whether the provider key is set on the server. The key is never returned."
+          },
+          "serverDefault": {
+            "type": "boolean",
+            "description": "Whether it is the server's AI_MODEL or IMAGE_MODEL."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "provider",
+          "label",
+          "price",
+          "licence",
+          "commercialUse",
+          "configured",
+          "serverDefault"
+        ]
+      },
+      "ModelPrice": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "enum": [
+              "1M tokens",
+              "picture"
+            ]
+          },
+          "input": {
+            "$ref": "#/components/schemas/SettingsMoney"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SettingsMoney"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "unit",
+          "input",
+          "output"
+        ],
+        "description": "The list price in the registry (USD, and NPR at USD_NPR)."
+      },
+      "SettingsMoney": {
+        "type": "object",
+        "properties": {
+          "usd": {
+            "type": "string"
+          },
+          "npr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "usd",
+          "npr"
+        ],
+        "description": "Decimal strings: usd to 4 places, npr to 2."
+      },
+      "ModelsCap": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "cap": {
+            "$ref": "#/components/schemas/SettingsMoney"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/SettingsMoney"
+          },
+          "remaining": {
+            "$ref": "#/components/schemas/SettingsMoney"
+          }
+        },
+        "required": [
+          "month",
+          "cap",
+          "spent",
+          "remaining"
+        ],
+        "description": "The tenant's monthly AI cap with this brand's spend this month; edit it on the Cost screen."
+      },
+      "SetModelChoice": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "$ref": "#/components/schemas/ModelTask"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A ModelInfo id of the right kind, or null for the server model."
+          }
+        },
+        "required": [
+          "task",
+          "model"
+        ]
+      },
+      "IntegrationsView": {
+        "type": "object",
+        "properties": {
+          "integrations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Integration"
+            }
+          }
+        },
+        "required": [
+          "integrations"
+        ]
+      },
+      "Integration": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "channel:<id>, meta-app, meta-insights, storage, provider:<name>, planned:<name>."
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "publish",
+              "insights",
+              "storage",
+              "models",
+              "planned"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IntegrationStatus"
+          },
+          "lastCheckedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          },
+          "lastCheckMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canTest": {
+            "type": "boolean"
+          },
+          "needsOauth": {
+            "type": "boolean",
+            "description": "Connecting it takes an OAuth login. Facebook and Instagram are connected on the Channels screen; the others are not built."
+          },
+          "channelId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "name",
+          "detail",
+          "status",
+          "lastCheckedAt",
+          "lastCheckMessage",
+          "canTest",
+          "needsOauth",
+          "channelId"
+        ]
+      },
+      "IntegrationStatus": {
+        "type": "string",
+        "enum": [
+          "connected",
+          "untested",
+          "needs_attention",
+          "not_configured",
+          "not_built",
+          "disabled"
+        ],
+        "description": "connected: last test passed, or a channel in good standing. untested: set up, never tested. needs_attention: the last test failed or the channel needs reconnecting. not_configured: a setting or key is missing on the server. not_built: not in Prachaar yet. disabled: switched off."
+      },
+      "TestResult": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string",
+            "example": "2026-11-27T06:00:00.000Z",
+            "description": "ISO 8601 timestamp"
+          }
+        },
+        "required": [
+          "key",
+          "ok",
+          "message",
+          "checkedAt"
+        ]
+      },
+      "TestIntegration": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "key"
+        ]
       }
     },
     "parameters": {}
@@ -18442,6 +18790,205 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Home"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/settings/models": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "settings"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetModelChoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The view after the change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/settings/integrations": {
+      "get": {
+        "tags": [
+          "settings"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationsView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/settings/integrations/test": {
+      "post": {
+        "tags": [
+          "settings"
+        ],
+        "description": "Runs a harmless check of one connection (a read or a key-present check; nothing is posted or spent) and records it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestIntegration"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
                 }
               }
             }

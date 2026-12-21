@@ -13,6 +13,7 @@
 @source "../../components/publish";
 @source "../../components/home";
 @source "../../components/costs";
+@source "../../components/settings";
 @source "../../components/audit";
 
 @theme inline {

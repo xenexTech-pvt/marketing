@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
-import { generateImages, imageModelEntry, imagesReady, picturePrice } from '../../ai/index.ts';
+import { generateImages, imageModelEntry, imagesFor, picturePrice } from '../../ai/index.ts';
 import type { ApprovedFact, Money } from '../../contracts/common.ts';
 import type { AssetOut } from '../../contracts/knowledge.ts';
 import { studioPictures, studioRuns, studioVersions, type DraftContent, type Ratio } from '../../db/schema/studio.ts';
@@ -60,7 +60,7 @@ export async function assertPicturable(tx: Tx, brandId: string, draftId: string,
   if (content.template === 'quote') throw new ConflictError("A quote's photo is the person quoted, so it can't be generated");
   const brief = s.picture?.trim();
   if (!brief) throw new ConflictError('Write a picture brief for this slide and save it first');
-  return { draft: d, content, brief, template: content.template, entry: imagesReady() };
+  return { draft: d, content, brief, template: content.template, entry: await imagesFor(brandId) };
 }
 
 const checkCount = (count: number) => {
@@ -71,11 +71,11 @@ const checkCount = (count: number) => {
 export async function estimatePictures(brandId: string, draftId: string, slide: number, count: number): Promise<Money> {
   await withBrand(brandId, (tx) => assertPicturable(tx, brandId, draftId, slide));
   checkCount(count);
-  return picturePrice(count);
+  return picturePrice(count, await imagesFor(brandId));
 }
 
 /** How many provider calls `count` pictures take with the model in use. */
-export const pictureCalls = (count: number) => Math.ceil(count / imagesReady().maxPerCall);
+export const pictureCalls = async (brandId: string, count: number) => Math.ceil(count / (await imagesFor(brandId)).maxPerCall);
 
 /**
  * One workflow step: one provider call for up to maxPerCall of the `count` pictures still wanted (call is its index). Keeps

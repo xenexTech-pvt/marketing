@@ -11,6 +11,7 @@ import { estimateCost, recordCost, remainingMonthlyCap } from '../domain/costs/i
 import { BudgetError } from '../http/errors.ts';
 import { estimateTokens, type AiPart } from './estimate.ts';
 import { AiError } from './errors.ts';
+import { textModelFor } from './choice.ts';
 import { mockModel } from './mock.ts';
 import { modelEntry } from './registry.ts';
 
@@ -18,20 +19,22 @@ export { estimateTokens, type AiPart } from './estimate.ts';
 export { AiError } from './errors.ts';
 export { dataBlock, dataJson } from './blocks.ts';
 export { mockAi } from './mock.ts';
-export { generateImages, imagesReady, ImagesUnavailable, picturePrice, type GeneratedImage, type ImageModelEntry } from './images.ts';
+export { generateImages, imagesFor, imagesReady, ImagesUnavailable, picturePrice, type GeneratedImage, type ImageModelEntry } from './images.ts';
 export { mockImages } from './images-mock.ts';
-export { imageModelEntry } from './registry.ts';
+export { imageModelEntry, selectableImageModels, selectableTextModels, modelEntry } from './registry.ts';
+export { providerConfigured, providerKeyName, providerNames } from './providers.ts';
+export { modelTasks, taskOf, textUsable, imageUsable, pickText, type ModelTask } from './choice.ts';
 
 
 const DEFAULT_MAX_OUTPUT = 8192;
 
-function languageModel(): LanguageModel {
-  if (config.AI_MODEL === 'mock') return mockModel;
-  const m = modelEntry(config.AI_MODEL);
+function languageModel(model: string): LanguageModel {
+  if (model === 'mock') return mockModel;
+  const m = modelEntry(model);
   if (m.provider === 'anthropic') return createAnthropic({ apiKey: config.ANTHROPIC_API_KEY })(m.modelId);
   if (m.provider === 'openrouter') return createAnthropic({ baseURL: 'https://openrouter.ai/api/v1', apiKey: config.OPENROUTER_API_KEY })(m.modelId);
   if (m.provider === 'deepseek') return createDeepSeek({ apiKey: config.DEEPSEEK_API_KEY })(m.modelId);
-  throw new Error(`No provider for ${config.AI_MODEL}`);
+  throw new Error(`No provider for ${model}`);
 }
 
 /** The JSON in a model answer, with or without a code fence. */
@@ -43,10 +46,10 @@ function parseJson(text: string): unknown {
 
 type Call = { text: string; refused: boolean; inputTokens: number; outputTokens: number };
 
-async function callModel(system: string, messages: ModelMessage[], maxOutputTokens: number): Promise<Call> {
+async function callModel(model: string, system: string, messages: ModelMessage[], maxOutputTokens: number): Promise<Call> {
   try {
     // No `tools`: text inside a source can never trigger an action.
-    const r = await generateText({ model: languageModel(), system, messages, maxOutputTokens, maxRetries: 2 });
+    const r = await generateText({ model: languageModel(model), system, messages, maxOutputTokens, maxRetries: 2 });
     return {
       text: r.text,
       refused: r.finishReason === 'content-filter',
@@ -85,7 +88,8 @@ export async function extract<T>(o: {
   schema: z.ZodType<T>;
   maxOutputTokens?: number;
 }): Promise<{ object: T; cost: Money }> {
-  const model = config.AI_MODEL;
+  // The brand's model for this kind of run (Settings, Models), else the server's AI_MODEL.
+  const model = await textModelFor(o.brandId, o.runType);
   // A model that thinks first spends its thinking from the same cap, so a small cap can be used up before the answer starts.
   // shortcut: the estimates modules compute for a run (estimateCost with their own caps) leave this allowance out; add it there when a paid model gets thinkingTokens.
   const maxOutputTokens = (o.maxOutputTokens ?? DEFAULT_MAX_OUTPUT) + (modelEntry(model).thinkingTokens ?? 0);
@@ -117,7 +121,7 @@ export async function extract<T>(o: {
 
     let call: Call;
     try {
-      call = await callModel(system, messages, maxOutputTokens);
+      call = await callModel(model, system, messages, maxOutputTokens);
     } catch (e) {
       await withBrand(o.brandId, (tx) => recordCost(tx, { ...cost, inputTokens: 0, outputTokens: 0, ok: false }));
       throw e;

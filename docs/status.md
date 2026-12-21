@@ -19,6 +19,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Home | `home` | 1 / 2 | the brand's first page | `home.spec.ts`, `home.stub.spec.ts` |
 | Cost and usage (S25) | `costs` (`brandCosts`) | in the base row | `costs/`: month spent, projected, left of the shared cap, failed calls, daily spend, by task, model and run, cap thresholds, CSV report | `costs.stub.spec.ts` |
 | Audit (S26) | `audit` (`listAudit` filters, `verifyBrandChain`) | in the base row | `audit/`: the log with filters (who, what, decision, UTC dates), a check of the brand's whole hash chain, CSV export | `audit.stub.spec.ts` |
+| Models and Integrations (S23, S24) | `settings`; `ai/choice.ts` reads the choice | 0 / 1 | `settings/`: Models (price, licence line and key present or missing for each text and picture model, the model for research, copy and images per brand, the shared cap and spend) and Integrations (channels, the Meta app, storage, model providers, a "Test connection" with last check) | `settings.stub.spec.ts` |
 
 Across modules: `server/src/isolation.int.test.ts` (every route against another tenant's brand), `server/src/seams.int.test.ts` (one post through the real Brand, Plan, Studio, Approve and Publish modules), `web/e2e/a11y.stub.spec.ts`, `lib.stub.spec.ts`, `run-progress.stub.spec.ts` (shared components).
 
@@ -85,6 +86,17 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Public action trace, security and incidents panels, incident banner | No incident or login-failure data exists. The approval a post was sent under is on the job page in Publish |
 | Audit export for a date range from the server | The export is the events the screen holds (up to 1,000 for the filter shown). Rows beginning with `=`, `+`, `-` or `@` are written with a leading quote |
 | Chain check | Covers the brand's own chain. Tenant-level events about the brand (creation, denials) are a separate chain and are listed but not checked |
+
+### Models and Integrations screens: what the designs show that is not built
+
+| Design element | State |
+|---|---|
+| Add provider, tiers T0 to T4, routing policy, privacy classes, local model, per-role and per-task caps | One server model (`AI_MODEL`) and a registry in `ai/registry.ts`. A brand picks one registry model for each of three tasks (research, copy, images); no choice follows the server's model. A choice whose provider key is missing falls back to the server's model. The cap is the one `AI_MONTHLY_CAP_NPR` |
+| Provider health in seconds, "Rate limited" | Only key present or missing. "Test connection" on a provider checks the key is set and makes no call, so it spends nothing |
+| Connecting accounts with OAuth (Reconnect, Request access, Google Business Profile, WhatsApp Business) | Facebook and Instagram connect on Publish, Channels. The Integrations screen links there and does not run OAuth itself. Google Business Profile and WhatsApp Business show as not built with a disabled Connect. Token expiry and scopes are not stored, so the screen shows neither |
+| Capability matrix | `publish/capabilities.ts` has it; the screen does not repeat it |
+| Secrets vault | Channel logins are sealed with `SECRETS_KEY`; provider keys are environment variables. Neither is shown or returned: only present or missing |
+| Meta insights connection | Needs the Results module |
 
 ## 3. Not built at all
 
