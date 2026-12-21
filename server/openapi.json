@@ -10933,6 +10933,768 @@
           "reason"
         ]
       },
+      "CrmList": {
+        "type": "object",
+        "properties": {
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmContact"
+            }
+          },
+          "counts": {
+            "$ref": "#/components/schemas/CrmCounts"
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmCandidate"
+            }
+          },
+          "masked": {
+            "type": "boolean"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contacts",
+          "counts",
+          "candidates",
+          "masked",
+          "timezone"
+        ]
+      },
+      "CrmContact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Masked for a Viewer (see `masked`)."
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "masked": {
+            "type": "boolean",
+            "description": "True when email and phone are masked because the role is Viewer."
+          },
+          "stage": {
+            "$ref": "#/components/schemas/CrmStage"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CrmSource"
+          },
+          "sourceDetail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "assignee": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextAction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disqualifiedReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "type": "integer"
+          },
+          "scoreReasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "points": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "label",
+                "points"
+              ]
+            }
+          },
+          "consent": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmConsentNow"
+            }
+          },
+          "sla": {
+            "$ref": "#/components/schemas/CrmSla"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "phone",
+          "masked",
+          "stage",
+          "source",
+          "sourceDetail",
+          "campaign",
+          "intent",
+          "assignee",
+          "nextAction",
+          "disqualifiedReason",
+          "score",
+          "scoreReasons",
+          "consent",
+          "sla",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CrmStage": {
+        "type": "string",
+        "enum": [
+          "new",
+          "contacted",
+          "engaged",
+          "qualified",
+          "opportunity",
+          "customer",
+          "nurture",
+          "disqualified"
+        ]
+      },
+      "CrmSource": {
+        "type": "string",
+        "enum": [
+          "inbox",
+          "form",
+          "manual",
+          "import"
+        ]
+      },
+      "CrmConsentNow": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/CrmConsentChannel"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CrmConsentStatus"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "method": {
+            "$ref": "#/components/schemas/CrmConsentMethod"
+          },
+          "at": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "channel",
+          "status",
+          "purpose",
+          "method",
+          "at"
+        ],
+        "description": "The latest consent record for one channel. A channel with no record has no consent."
+      },
+      "CrmConsentChannel": {
+        "type": "string",
+        "enum": [
+          "email",
+          "whatsapp",
+          "sms",
+          "phone"
+        ]
+      },
+      "CrmConsentStatus": {
+        "type": "string",
+        "enum": [
+          "granted",
+          "withdrawn"
+        ]
+      },
+      "CrmConsentMethod": {
+        "type": "string",
+        "enum": [
+          "form",
+          "whatsapp_click",
+          "inbox_message",
+          "verbal",
+          "written",
+          "import",
+          "other"
+        ]
+      },
+      "CrmSla": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "on_time",
+              "due_soon",
+              "breach"
+            ]
+          },
+          "dueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "example": "2026-12-01T04:15:00.000Z",
+                "description": "ISO 8601 timestamp, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "dueAt"
+        ],
+        "description": "The first-owner SLA: a lead with no owner is due two hours after it arrived. none once it has an owner, or is closed."
+      },
+      "CrmCounts": {
+        "type": "object",
+        "properties": {
+          "stages": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "breached": {
+            "type": "integer"
+          },
+          "unassigned": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stages",
+          "total",
+          "breached",
+          "unassigned"
+        ]
+      },
+      "CrmCandidate": {
+        "type": "object",
+        "properties": {
+          "inboxItemId": {
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "comment",
+              "dm"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "description": "A stranger's text. Show it as text."
+          },
+          "receivedAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "inboxItemId",
+          "authorName",
+          "platform",
+          "kind",
+          "body",
+          "receivedAt"
+        ],
+        "description": "An Inbox item classified as a lead that is not a contact yet."
+      },
+      "CrmContactDetail": {
+        "type": "object",
+        "properties": {
+          "contact": {
+            "$ref": "#/components/schemas/CrmContact"
+          },
+          "consents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmConsentRecord"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmNote"
+            }
+          },
+          "activity": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CrmActivity"
+            }
+          }
+        },
+        "required": [
+          "contact",
+          "consents",
+          "notes",
+          "activity"
+        ],
+        "description": "Consent records are listed newest first. A journey or message may reach this person on a channel only when its latest record is `granted`."
+      },
+      "CrmConsentRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/CrmConsentChannel"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CrmConsentStatus"
+          },
+          "method": {
+            "$ref": "#/components/schemas/CrmConsentMethod"
+          },
+          "proof": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          },
+          "recordedBy": {
+            "type": "string"
+          },
+          "recordedAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "id",
+          "channel",
+          "purpose",
+          "status",
+          "method",
+          "proof",
+          "at",
+          "recordedBy",
+          "recordedAt"
+        ]
+      },
+      "CrmNote": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "author",
+          "createdAt"
+        ]
+      },
+      "CrmActivity": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "actor": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "detail",
+          "actor",
+          "createdAt"
+        ]
+      },
+      "CrmNewContact": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 254
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "form"
+            ],
+            "default": "manual"
+          },
+          "sourceDetail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "campaign": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "intent": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CrmNewConsent": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "$ref": "#/components/schemas/CrmConsentChannel"
+          },
+          "purpose": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "status": {
+            "$ref": "#/components/schemas/CrmConsentStatus"
+          },
+          "method": {
+            "$ref": "#/components/schemas/CrmConsentMethod"
+          },
+          "proof": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Where the proof is kept. Required: a consent without proof is not recorded."
+          },
+          "at": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "When the person consented. Defaults to now; cannot be in the future."
+          }
+        },
+        "required": [
+          "channel",
+          "purpose",
+          "method",
+          "proof"
+        ]
+      },
+      "CrmImportPreview": {
+        "type": "object",
+        "properties": {
+          "headers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rowCount": {
+            "type": "integer"
+          },
+          "sample": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "guess": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "headers",
+          "rowCount",
+          "sample",
+          "guess"
+        ],
+        "description": "`guess` maps a field to the header that looks like it."
+      },
+      "CrmImportResult": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "integer"
+          },
+          "duplicates": {
+            "type": "integer"
+          },
+          "invalid": {
+            "type": "integer"
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "row",
+                "reason"
+              ]
+            },
+            "description": "Row numbers and reasons only: the values are not echoed."
+          }
+        },
+        "required": [
+          "dryRun",
+          "rows",
+          "created",
+          "duplicates",
+          "invalid",
+          "problems"
+        ]
+      },
+      "CrmImportBody": {
+        "type": "object",
+        "properties": {
+          "csv": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000000
+          },
+          "mapping": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              },
+              "campaign": {
+                "type": "string"
+              },
+              "intent": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceDetail": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "dryRun": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "csv",
+          "mapping"
+        ]
+      },
+      "CrmExport": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "csv": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "csv",
+          "rows"
+        ]
+      },
       "ResultOverview": {
         "type": "object",
         "properties": {
@@ -11948,6 +12710,30 @@
             ],
             "description": "Null when Approve did not answer."
           },
+          "leads": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "newLeads": {
+                "type": "integer"
+              },
+              "open": {
+                "type": "integer"
+              },
+              "breached": {
+                "type": "integer",
+                "description": "Leads with no owner past the two-hour first-owner SLA."
+              }
+            },
+            "required": [
+              "newLeads",
+              "open",
+              "breached"
+            ],
+            "description": "From CRM: contacts still at stage new, open contacts, and SLA breaches. Null when CRM did not answer."
+          },
           "spend": {
             "type": [
               "object",
@@ -11994,10 +12780,11 @@
         },
         "required": [
           "approvals",
+          "leads",
           "spend",
           "unresolved"
         ],
-        "description": "There is no leads figure: the product has no leads source yet."
+        "description": "One figure per module that owns one."
       },
       "HomeMoney": {
         "type": "object",
@@ -24025,6 +24812,803 @@
             }
           },
           "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm": {
+      "get": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/CrmStage"
+            },
+            "required": false,
+            "name": "stage",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`none` lists the contacts with no owner."
+            },
+            "required": false,
+            "description": "`none` lists the contacts with no owner.",
+            "name": "assignee",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrmNewContact"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/from-inbox": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inboxItemId": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "inboxItemId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/{id}": {
+      "get": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/{id}/stage": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "$ref": "#/components/schemas/CrmStage"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "stage"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/{id}/assign": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "assignee": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "assignee"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/{id}/next-action": {
+      "put": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nextAction": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "nextAction"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/{id}/notes": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/contacts/{id}/consents": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrmNewConsent"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A new consent record; earlier ones stay.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmContactDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/import/preview": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "csv": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000000
+                  }
+                },
+                "required": [
+                  "csv"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmImportPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/import": {
+      "post": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CrmImportBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "With dryRun nothing is written; the counts are what an import would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmImportResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/crm/export": {
+      "get": {
+        "tags": [
+          "crm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every contact as CSV. Owner only; the export is recorded on the audit trail with a count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CrmExport"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error: `{ error: { code, message } }`",
             "content": {
               "application/json": {

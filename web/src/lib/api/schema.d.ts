@@ -9992,6 +9992,690 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/crm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    stage?: components["schemas"]["CrmStage"];
+                    /** @description `none` lists the contacts with no owner. */
+                    assignee?: string;
+                    q?: string;
+                };
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmList"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmNewContact"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/from-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        inboxItemId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/{id}/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        stage: components["schemas"]["CrmStage"];
+                        reason?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        assignee: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/{id}/next-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        nextAction: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/{id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        body: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/contacts/{id}/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmNewConsent"];
+                };
+            };
+            responses: {
+                /** @description A new consent record; earlier ones stay. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmContactDetail"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        csv: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmImportPreview"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CrmImportBody"];
+                };
+            };
+            responses: {
+                /** @description With dryRun nothing is written; the counts are what an import would do. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmImportResult"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/crm/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every contact as CSV. Owner only; the export is recorded on the audit trail with a count. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CrmExport"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/results": {
         parameters: {
             query?: never;
@@ -14340,6 +15024,210 @@ export interface components {
             text: string;
             reason: string;
         };
+        CrmList: {
+            contacts: components["schemas"]["CrmContact"][];
+            counts: components["schemas"]["CrmCounts"];
+            candidates: components["schemas"]["CrmCandidate"][];
+            masked: boolean;
+            timezone: string;
+        };
+        CrmContact: {
+            id: string;
+            name: string;
+            /** @description Masked for a Viewer (see `masked`). */
+            email: string | null;
+            phone: string | null;
+            /** @description True when email and phone are masked because the role is Viewer. */
+            masked: boolean;
+            stage: components["schemas"]["CrmStage"];
+            source: components["schemas"]["CrmSource"];
+            sourceDetail: string | null;
+            campaign: string | null;
+            intent: string | null;
+            assignee: string | null;
+            nextAction: string | null;
+            disqualifiedReason: string | null;
+            score: number;
+            scoreReasons: {
+                label: string;
+                points: number;
+            }[];
+            consent: components["schemas"]["CrmConsentNow"][];
+            sla: components["schemas"]["CrmSla"];
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            createdAt: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        CrmStage: "new" | "contacted" | "engaged" | "qualified" | "opportunity" | "customer" | "nurture" | "disqualified";
+        /** @enum {string} */
+        CrmSource: "inbox" | "form" | "manual" | "import";
+        /** @description The latest consent record for one channel. A channel with no record has no consent. */
+        CrmConsentNow: {
+            channel: components["schemas"]["CrmConsentChannel"];
+            status: components["schemas"]["CrmConsentStatus"];
+            purpose: string;
+            method: components["schemas"]["CrmConsentMethod"];
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            at: string;
+        };
+        /** @enum {string} */
+        CrmConsentChannel: "email" | "whatsapp" | "sms" | "phone";
+        /** @enum {string} */
+        CrmConsentStatus: "granted" | "withdrawn";
+        /** @enum {string} */
+        CrmConsentMethod: "form" | "whatsapp_click" | "inbox_message" | "verbal" | "written" | "import" | "other";
+        /** @description The first-owner SLA: a lead with no owner is due two hours after it arrived. none once it has an owner, or is closed. */
+        CrmSla: {
+            /** @enum {string} */
+            state: "none" | "on_time" | "due_soon" | "breach";
+            dueAt: string | null;
+        };
+        CrmCounts: {
+            stages: {
+                [key: string]: number;
+            };
+            total: number;
+            breached: number;
+            unassigned: number;
+        };
+        /** @description An Inbox item classified as a lead that is not a contact yet. */
+        CrmCandidate: {
+            inboxItemId: string;
+            authorName: string;
+            platform: string;
+            /** @enum {string} */
+            kind: "comment" | "dm";
+            /** @description A stranger's text. Show it as text. */
+            body: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            receivedAt: string;
+        };
+        /** @description Consent records are listed newest first. A journey or message may reach this person on a channel only when its latest record is `granted`. */
+        CrmContactDetail: {
+            contact: components["schemas"]["CrmContact"];
+            consents: components["schemas"]["CrmConsentRecord"][];
+            notes: components["schemas"]["CrmNote"][];
+            activity: components["schemas"]["CrmActivity"][];
+        };
+        CrmConsentRecord: {
+            id: string;
+            channel: components["schemas"]["CrmConsentChannel"];
+            purpose: string;
+            status: components["schemas"]["CrmConsentStatus"];
+            method: components["schemas"]["CrmConsentMethod"];
+            proof: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            at: string;
+            recordedBy: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            recordedAt: string;
+        };
+        CrmNote: {
+            id: string;
+            body: string;
+            author: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            createdAt: string;
+        };
+        CrmActivity: {
+            id: string;
+            kind: string;
+            detail: string;
+            actor: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            createdAt: string;
+        };
+        CrmNewContact: {
+            name: string;
+            email?: string | null;
+            phone?: string | null;
+            /**
+             * @default manual
+             * @enum {string}
+             */
+            source: "manual" | "form";
+            sourceDetail?: string | null;
+            campaign?: string | null;
+            intent?: string | null;
+        };
+        CrmNewConsent: {
+            channel: components["schemas"]["CrmConsentChannel"];
+            purpose: string;
+            status?: components["schemas"]["CrmConsentStatus"];
+            method: components["schemas"]["CrmConsentMethod"];
+            /** @description Where the proof is kept. Required: a consent without proof is not recorded. */
+            proof: string;
+            /**
+             * @description When the person consented. Defaults to now; cannot be in the future.
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            at?: string;
+        };
+        /** @description `guess` maps a field to the header that looks like it. */
+        CrmImportPreview: {
+            headers: string[];
+            rowCount: number;
+            sample: string[][];
+            guess: {
+                [key: string]: string;
+            };
+        };
+        CrmImportResult: {
+            dryRun: boolean;
+            rows: number;
+            created: number;
+            duplicates: number;
+            invalid: number;
+            /** @description Row numbers and reasons only: the values are not echoed. */
+            problems: {
+                row: number;
+                reason: string;
+            }[];
+        };
+        CrmImportBody: {
+            csv: string;
+            mapping: {
+                name?: string;
+                email?: string;
+                phone?: string;
+                campaign?: string;
+                intent?: string;
+            };
+            sourceDetail?: string;
+            /** @default false */
+            dryRun: boolean;
+        };
+        CrmExport: {
+            filename: string;
+            csv: string;
+            rows: number;
+        };
         ResultOverview: {
             days: number;
             /**
@@ -14619,13 +15507,20 @@ export interface components {
         HomeModule: "publish" | "approve" | "studio" | "plan" | "research" | "brand";
         /** @enum {string} */
         HomeUrgency: "now" | "today" | "soon" | "later";
-        /** @description There is no leads figure: the product has no leads source yet. */
+        /** @description One figure per module that owns one. */
         HomeKpis: {
             /** @description Null when Approve did not answer. */
             approvals: {
                 waiting: number;
                 /** @description Approved drafts whose approval ends within 24 hours. */
                 expiringSoon: number;
+            } | null;
+            /** @description From CRM: contacts still at stage new, open contacts, and SLA breaches. Null when CRM did not answer. */
+            leads: {
+                newLeads: number;
+                open: number;
+                /** @description Leads with no owner past the two-hour first-owner SLA. */
+                breached: number;
             } | null;
             /** @description The brand's spend this month (UTC) against the tenant's monthly cap, which every brand shares. Null when the costs could not be read. */
             spend: {

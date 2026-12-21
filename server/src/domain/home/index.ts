@@ -7,6 +7,7 @@ import { getBrand } from '../brands/index.ts';
 import { todayIn } from '../plan/index.ts';
 import { listAudit } from '../audit/index.ts';
 import { brandCosts } from '../costs/index.ts';
+import { leadsSummary } from '../crm/index.ts';
 import { liveReads, summary as publishSummary } from '../publish/index.ts';
 import { getDraft, listDrafts, previousVersion, sendBack } from '../studio/index.ts';
 import * as collect from './collect.ts';
@@ -87,6 +88,7 @@ export async function home(brandId: string, now = new Date()): Promise<HomeView>
   const cost = await withBrand(brandId, (tx) => brandCosts(tx, brandId)).catch((e) => (console.error('home: costs unreadable', e), null));
   const unresolved = (extra('publish')?.unresolved ?? null) as HomeView['unresolved'] | null;
   const approvals = (extra('approve')?.approvals ?? null) as HomeView['kpis']['approvals'];
+  const leads = await withBrand(brandId, (tx) => leadsSummary(tx, brandId, now)).catch((e) => (console.error('home: leads unreadable', e), null));
   const audit = await withBrand(brandId, (tx) => listAudit(tx, brandId, 8)).catch((e) => (console.error('home: audit unreadable', e), []));
   return {
     brand: { id: brand.id, name: brand.name, timezone: brand.timezone },
@@ -96,7 +98,7 @@ export async function home(brandId: string, now = new Date()): Promise<HomeView>
     partial: got.filter(([, a]) => !a).map(([m]) => m),
     paused,
     modules: got.map(([module, a]) => ({ module, status: a?.status ?? null, href: `/app/b/${brandId}/${PATH[module]}` })),
-    kpis: { approvals, spend: cost ? spendKpi(cost, now) : null, unresolved: got.find(([m]) => m === 'publish')?.[1] ? (unresolved ?? []).length : null },
+    kpis: { approvals, leads, spend: cost ? spendKpi(cost, now) : null, unresolved: got.find(([m]) => m === 'publish')?.[1] ? (unresolved ?? []).length : null },
     readiness: (extra('brand')?.readiness ?? null) as HomeView['readiness'],
     unresolved: unresolved ?? [],
     activity: audit.map((e) => ({ id: e.id, at: e.createdAt.toISOString(), actor: e.actor, summary: summaryOf(e), result: e.result as 'ok' | 'denied' | 'failed', href: `/app/b/${brandId}/audit` })),

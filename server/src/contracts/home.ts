@@ -28,13 +28,15 @@ const Kpis = z
   .object({
     approvals: z.object({ waiting: z.number().int(), expiringSoon: z.number().int().openapi({ description: 'Approved drafts whose approval ends within 24 hours.' }) }).nullable()
       .openapi({ description: 'Null when Approve did not answer.' }),
+    leads: z.object({ newLeads: z.number().int(), open: z.number().int(), breached: z.number().int().openapi({ description: 'Leads with no owner past the two-hour first-owner SLA.' }) }).nullable()
+      .openapi({ description: 'From CRM: contacts still at stage new, open contacts, and SLA breaches. Null when CRM did not answer.' }),
     spend: z.object({
       month: z.string(), spent: HomeMoney, cap: HomeMoney, percent: z.number().int().openapi({ description: 'Spent as a share of the cap, rounded; may pass 100.' }),
       day: z.number().int(), daysInMonth: z.number().int(),
     }).nullable().openapi({ description: 'The brand\'s spend this month (UTC) against the tenant\'s monthly cap, which every brand shares. Null when the costs could not be read.' }),
     unresolved: z.number().int().nullable().openapi({ description: 'Publish jobs in `unknown`: sent, outcome not known. Null when Publish did not answer.' }),
   })
-  .openapi('HomeKpis', { description: 'There is no leads figure: the product has no leads source yet.' });
+  .openapi('HomeKpis', { description: 'One figure per module that owns one.' });
 
 export const Home = z
   .object({

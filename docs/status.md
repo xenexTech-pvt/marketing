@@ -18,6 +18,7 @@ The tests run everything against the mock model. On 2026-11-30 Plan, Studio, App
 | Publish | `publish` | 3 / 7 | `publish/` (week and month calendar, channels, jobs, settings with spacing and quiet days, Pause all) | `publish.spec.ts`, `publish.stub.spec.ts` |
 | Results (S20, Learn) | `results` | 2 / 1 | `results/` (Overview: totals, roll-ups by channel and campaign, per-post numbers with manual entry and a source note; Learn: proposed learnings with evidence, accept or reject) | `results.stub.spec.ts` |
 | Home (S03 Today) | `home` | 1 / 1 | the brand's first page: header actions, KPI strip, ranked queue with why now, readiness, unresolved external actions, recent activity | `home.stub.spec.ts` |
+| CRM and leads (S16) | `crm` | 11 / 4 | `crm/`: contacts with source, stage pipeline, owner, notes, activity timeline, consent record per channel (what, how, when, proof), lead score with reasons, first-owner SLA (2 h) with a breach banner, Inbox leads offered for conversion, CSV import with column mapping and a duplicate check (normalised email and phone), Owner-only CSV export, Home's New leads tile | `crm.stub.spec.ts` |
 | Inbox (S15) | `inbox` | 2 / 1 (plus `approve/reply`) | `inbox/`: the queue with filters (open, waiting, done, spam), conversation, AI reply draft with flags, approve and send, assign, status, hand to human, hide on the platform | `inbox.stub.spec.ts` |
 | Cost and usage (S25) | `costs` (`brandCosts`) | in the base row | `costs/`: month spent, projected, left of the shared cap, failed calls, daily spend, by task, model and run, cap thresholds, CSV report | `costs.stub.spec.ts` |
 | Audit (S26) | `audit` (`listAudit` filters, `verifyBrandChain`) | in the base row | `audit/`: the log with filters (who, what, decision, UTC dates), a check of the brand's whole hash chain, CSV export | `audit.stub.spec.ts` |
@@ -74,7 +75,7 @@ From each design's "not in this sprint" section (the Brand design lists non-goal
 | Publish | Connectors other than Meta | Meta (Facebook and Instagram) is built; the rest need their own app credentials and review |
 | Publish | A daily token health check | A send that Meta refuses with an `auth` error flags the channel `needs_reconnect` instead |
 | Publish | Metrics and delete through Meta | No analytics, and no deleting a post or revoking access from Prachaar |
-| Inbox | Lead creation from a lead comment, consent, case and ticket records, auto-reply to approved FAQs, reviews, mentions, Instagram messages, a settings screen for the answer times, people to assign to | Leads and consent have no module; the answer times are constants in `inbox/triage.ts`; Instagram message access needs its own Meta review; assignee is free text until login exists |
+| Inbox | Case and ticket records, auto-reply to approved FAQs, reviews, mentions, Instagram messages, a settings screen for the answer times, people to assign to | Leads and consent live in CRM; the answer times are constants in `inbox/triage.ts`; Instagram message access needs its own Meta review; assignee is free text until login exists |
 | Publish | Platform analytics | They come with real connectors and Results |
 | Publish | Evergreen recycling | Needs performance data |
 | Publish | Reddit, Pinterest | Plan does not offer them |
@@ -117,6 +118,18 @@ Not built for S08 and S09: "Ask CMO role for a draft" (a model-written strategy;
 | Retry of a publish send, Mark published or not published beside the run | Never from here: the screen explains the unknown outcome and the Calendar resolves it |
 | Role versions, prompts as data, eval scores and thresholds, roll back, tool allow-list, model policy tiers, per-role budgets | Not built. A role's prompts stay in code; the screen shows purpose, allowed actions, model, spend and the switch |
 | Motion designer, Claims and rights reviewer and the other roles of the 50 | Only the six roles of the product's call sites. Community manager covers the Inbox (classify and reply drafts); the analyst also covers Learn |
+
+### CRM and leads (S16): what the design shows that is not built
+
+| Design | Status |
+|---|---|
+| Lead SLA configurable per brand, "Sales ops was notified" | The SLA is a constant (2 hours to a first owner, `crm/contacts.ts`); the banner shows, nobody is notified |
+| Capture from forms, WhatsApp click-to-chat and UTM fields | Forms and click-to-chat have no receiving endpoint yet; a lead is added by hand, imported, or converted from an Inbox item. Campaign and the source detail are free text; there is no UTM breakdown |
+| Consent as a gate | `hasConsent(tx, brandId, contactId, channel)` (exported by `crm/index.ts`) is the check Journeys and any sender must call before every send; nothing calls it yet because nothing sends to contacts |
+| Assignee as a person | Free text, like the Inbox (the person's name for "Assign to me") |
+| Score | A sum of listed reasons (source, reachable, intent, campaign, consent, stage), no model; there is no "fit" signal |
+| Export to a CRM provider, merge two contacts, delete a contact on request | Not built; export is a CSV for Owners |
+| Personal data | Viewers see email and phone masked. Audit rows and logs carry contact ids and counts only. Contact rows are not encrypted at rest |
 
 ## 3. Not built at all
 
