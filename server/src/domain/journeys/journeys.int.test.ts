@@ -15,7 +15,8 @@ let t: TestDb;
 let stop: () => Promise<void>;
 const app = createApp();
 const contacts = new FakeContacts();
-const DAY = new Date('2026-12-22T05:00:00Z'); // 10:45 in Kathmandu
+// 05:00 UTC tomorrow, 10:45 in Kathmandu: always after the real clock, which stamps when a journey starts.
+const DAY = new Date(`${new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}T05:00:00Z`);
 let now = DAY;
 let mails: Mail[] = [];
 let mailError: unknown = null;
@@ -169,13 +170,13 @@ describe('journeys: sending', () => {
     contacts.add({ id: 'q' });
     const e = await enrol(q.brand, q.id, 'q');
     await call('POST', `${q.p}/journeys/${q.id}/start`);
-    now = new Date('2026-12-22T16:15:00Z'); // 22:00 in Kathmandu
+    now = new Date(DAY.getTime() + 11.25 * 3_600_000); // 22:00 in Kathmandu
     await advanceEnrolment(q.brand, e.id); // the wait
     const r = await advanceEnrolment(q.brand, e.id);
     expect(r).toMatchObject({ done: false });
     expect((r as { sleepMs: number }).sleepMs).toBeGreaterThan(8 * 3_600_000 - 1);
     expect(mails).toEqual([]);
-    now = new Date('2026-12-23T03:00:00Z'); // 08:45
+    now = new Date(DAY.getTime() + 22 * 3_600_000); // 08:45 the next day
     await run(q.brand, e.id);
     expect(mails).toHaveLength(1);
 
