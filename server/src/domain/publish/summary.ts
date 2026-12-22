@@ -101,7 +101,7 @@ export async function schedulable(tx: Tx, brandId: string, r: Reads, facts: Appr
     drafts.push({
       draftId: d.id, version: d.currentVersion, kind: d.kind, day: d.day, plannedChannel: d.channel, excerpt: excerptOf(d) ?? '',
       thumbnailUrl: thumb ? await presignDownload(thumb.key) : null, approvalExpiresAt: iso(new Date(approval.expiresAt)),
-      approvedFor: approval.channelId && approval.scheduledAt ? { channelId: approval.channelId, scheduledAt: new Date(approval.scheduledAt).toISOString() } : null,
+      approvedFor: approval.channelId && approval.scheduledAt ? { channelId: approval.channelId, channelIds: [approval.channelId, ...(approval.alsoChannelIds ?? [])], scheduledAt: new Date(approval.scheduledAt).toISOString() } : null,
       channels: channels.map((c) => {
         const fit = fits({ draft: d, captionLength: captionLength(d, c.platform), platform: c.platform });
         const reason = active.has(c.id) ? 'Already scheduled to this channel'

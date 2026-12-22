@@ -314,6 +314,22 @@ test.describe('meta channels', () => {
     await expect(page).toHaveURL('https://www.facebook.com/x');
   });
 
+  test('the connect card names only what is missing, and gives way to a quiet button once both are connected', async ({ page }) => {
+    const meta = (platform: 'facebook' | 'instagram') => ({ ...ig, id: `meta-${platform}`, platform, connector: 'meta', mode: 'api', accountUrl: null, lastVerifiedAt: null, createdAt: NOW });
+    const w = await stub(page, { channels: [meta('facebook')] as World['channels'] });
+    await page.route('https://www.facebook.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Meta</h1>' }));
+    await page.goto(`/app/b/${B}/publish/channels`);
+    await expect(page.getByRole('button', { name: 'Connect Instagram', exact: true })).toBeVisible();
+    w.channels.push(meta('instagram') as World['channels'][number]);
+    await page.reload();
+    const another = page.getByRole('button', { name: 'Connect another Page or account' });
+    await expect(another).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Post automatically' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Connect (Facebook|Instagram)/ })).toHaveCount(0);
+    await another.click();
+    await expect(page).toHaveURL('https://www.facebook.com/x');
+  });
+
   test('the picker adds the ticked accounts', async ({ page }) => {
     const w = await stub(page, { login: LOGIN });
     await page.goto(`/app/b/${B}/publish/channels?meta=L1`);

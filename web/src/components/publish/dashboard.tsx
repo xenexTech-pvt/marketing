@@ -15,8 +15,8 @@ export function Dashboard() {
     <>
       <PageHeader
         title="Publish"
-        description="Posts go out at the time you choose. Today every channel is posted by hand: you get the finished copy and image, post it, and paste the link back."
-        actions={<><PauseButton brandId={brandId} /><Can need="approver"><Link href={`/app/b/${brandId}/publish/calendar`} className="btn btn-primary">Schedule a draft</Link></Can></>}
+        description="Posts go out at the time you choose. Facebook and Instagram post on their own once connected; for any other channel you get the finished post, put it up, and paste the link back."
+        actions={<><PauseButton brandId={brandId} /><Can need="approver"><Link href={`/app/b/${brandId}/publish/calendar`} className="btn btn-secondary">Schedule a draft</Link></Can><Can need="editor"><Link href={`/app/b/${brandId}/publish/new`} className="btn btn-primary">New post</Link></Can></>}
       />
       <PausedBanner brandId={brandId} />
       <Async q={q} what="publishing overview">

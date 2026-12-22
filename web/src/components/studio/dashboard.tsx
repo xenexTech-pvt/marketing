@@ -1,7 +1,5 @@
 'use client';
 
-import { useBrand } from '@/components/app';
-import type { Schemas } from '@/lib/api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleAlert, FileText, ImageOff, Sparkles } from 'lucide-react';
 import Link from 'next/link';
@@ -9,8 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Async, Can, CostConfirm, MoneyText, MutationError, PageHeader, ReadOnlyNote, RunProgress, StateBlock, StatusBadge, useBrandId, WeekNav } from '@/components/app';
 import { api, unwrap, type Money } from '@/lib/api/client';
-import { cancelRun, fetchRun, retryRun, runKey, useAct, useAssets, useOverview, LANGUAGE_LABEL, type Overview, type OverviewItem } from './lib';
-import { ChannelPick, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from './own';
+import { cancelRun, fetchRun, retryRun, runKey, useAct, useOverview, type Overview, type OverviewItem } from './lib';
 import { addDays, formatYmd, weekRange } from '@/lib/time';
 import { label } from '@/lib/labels';
 
@@ -18,13 +15,11 @@ export function Dashboard() {
   const brandId = useBrandId()!;
   const router = useRouter();
   const week = useSearchParams().get('week') ?? undefined;
-  const media = useSearchParams().get('media');
   const overview = useOverview(brandId, week);
   const go = (w?: string) => router.push(`/app/b/${brandId}/studio${w ? `?week=${w}` : ''}`);
   return (
     <>
-      <PageHeader title="Studio" description="Each approved plan item becomes a draft: the copy, and the picture or video where the format needs one." actions={<Link className="btn btn-primary" href={`/app/b/${brandId}/studio?media=`}>New post</Link>} />
-      {media !== null ? <Composer key={media} brandId={brandId} initial={media.split(',').filter(Boolean)} /> : null}
+      <PageHeader title="Studio" description="Each approved plan item becomes a draft: the copy, and the picture or video where the format needs one." actions={<Link className="btn btn-primary" href={`/app/b/${brandId}/publish/new`}>New post</Link>} />
       <Async q={overview} what="studio week">{(o) => <><OwnPosts brandId={brandId} own={o.own} /><Week brandId={brandId} o={o} onWeek={go} /></>}</Async>
     </>
   );
@@ -277,63 +272,6 @@ function Thumb({ url, drafted, textOnly, alt }: { url: string | null; drafted: b
         </span>
       )}
     </div>
-  );
-}
-
-/** A post made of the owner's own photos or one video: no plan item, no model. */
-function Composer({ brandId, initial }: { brandId: string; initial: string[] }) {
-  const router = useRouter();
-  const brand = useBrand(brandId);
-  const assets = useAssets(brandId);
-  const [media, setMedia] = useState<OwnMedia[]>(() => initial.map((assetId) => ({ assetId, alt: '' })));
-  const [channels, setChannels] = useState<string[]>([]);
-  const [text, setText] = useState<Record<string, { caption: string; hashtags: string; cta: string }>>({});
-  const issues = ownIssues(media, channels, assets.data ?? []);
-  const save = useAct(brandId, async () => {
-    const body: Schemas['StudioOwnCreate'] = {
-      media: toBody(media, assets.data ?? []),
-      channels: channels as Schemas['StudioOwnCreate']['channels'],
-      copies: (brand.data?.languages ?? []).map((language) => {
-        const t = text[language] ?? { caption: '', hashtags: '', cta: '' };
-        return { language, factIds: [], caption: t.caption.trim(), hashtags: t.hashtags.split(/[\s,]+/).map((h) => h.replace(/^#+/, '')).filter(Boolean), cta: t.cta.trim() };
-      }),
-    };
-    const v = await unwrap(api.POST('/api/brands/{brandId}/studio/drafts/own', { params: { path: { brandId } }, body }));
-    router.push(`/app/b/${brandId}/studio/drafts/${v.draft.id}`);
-  });
-  return (
-    <form aria-label="New post from your own media" className="panel mb-6 grid gap-5 p-5" onSubmit={(e) => { e.preventDefault(); if (!issues.length) save.mutate(); }}>
-      <div className="grid gap-1">
-        <h2 className="text-lg font-semibold">New post from your own photos or video</h2>
-        <p className="max-w-[65ch] text-sm text-muted">Choose up to ten photos or one video from the library. They are posted exactly as uploaded; no model is used.</p>
-      </div>
-      <MediaPicker brandId={brandId} value={media} onChange={setMedia} />
-      <ChannelPick value={channels} onChange={setChannels} />
-      <Async q={brand} what="brand">
-        {(b) => (
-          <>
-            {b.languages.map((l) => {
-              const t = text[l] ?? { caption: '', hashtags: '', cta: '' };
-              const set = (part: Partial<typeof t>) => setText({ ...text, [l]: { ...t, ...part } });
-              return (
-                <fieldset key={l} className="grid gap-3">
-                  <legend className="font-semibold">{LANGUAGE_LABEL[l] ?? l}</legend>
-                  <div className="field"><label className="label" htmlFor={`own-${l}-caption`}>Caption in {LANGUAGE_LABEL[l] ?? l}</label><textarea id={`own-${l}-caption`} className="input" rows={4} lang={l} value={t.caption} onChange={(e) => set({ caption: e.target.value })} /></div>
-                  <div className="field"><label className="label" htmlFor={`own-${l}-tags`}>Hashtags in {LANGUAGE_LABEL[l] ?? l}</label><input id={`own-${l}-tags`} className="input" lang={l} value={t.hashtags} onChange={(e) => set({ hashtags: e.target.value })} /><p className="hint">Separate with spaces. No # needed.</p></div>
-                  <div className="field"><label className="label" htmlFor={`own-${l}-cta`}>Call to action in {LANGUAGE_LABEL[l] ?? l}</label><input id={`own-${l}-cta`} className="input" lang={l} value={t.cta} onChange={(e) => set({ cta: e.target.value })} /></div>
-                </fieldset>
-              );
-            })}
-          </>
-        )}
-      </Async>
-      <Issues issues={issues} />
-      <MutationError error={save.error} />
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={save.isPending || !brand.data || issues.length > 0}>{save.isPending ? 'Saving…' : 'Save draft'}</button>
-        <Link className="btn btn-quiet" href={`/app/b/${brandId}/studio`}>Cancel</Link>
-      </div>
-    </form>
   );
 }
 

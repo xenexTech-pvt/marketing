@@ -6,7 +6,7 @@ import { validApproval } from '../approve/index.ts';
 import { getDraft, listDrafts } from '../studio/index.ts';
 
 /** channelId and scheduledAt are where and when the approval was given for; null on an approval from before they were bound. */
-export type GateApproval = { id: string; objectId: string; objectVersion: number; payloadHash: string; expiresAt: Date; channelId?: string | null; scheduledAt?: Date | null };
+export type GateApproval = { id: string; objectId: string; objectVersion: number; payloadHash: string; expiresAt: Date; channelId?: string | null; alsoChannelIds?: string[]; scheduledAt?: Date | null };
 /** Where and when a send is about to go: the approval must have been given for exactly this. */
 export type SendTo = { channelId: string; scheduledAt: Date };
 export type Render = { ratio: string; key: string; width: number; height: number; sha256: string; index?: number; type?: 'image' | 'video'; seconds?: number };

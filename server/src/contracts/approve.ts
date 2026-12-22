@@ -23,6 +23,7 @@ export const Decision = z
     decision: z.enum(['approved', 'rejected', 'changes_requested']), payloadHash: z.string(), risk: Risk,
     reason: z.string().nullable().openapi({ description: 'The rejection reason or the change request note; null for an approval.' }),
     channelId: z.string().nullable().openapi({ description: 'The account an approval was given for; null on a rejection or change request.' }),
+    alsoChannelIds: z.array(z.string()).openapi({ description: 'The other accounts the same approval was given for, at the same time; empty for one account.' }),
     scheduledAt: iso.nullable().openapi({ description: 'The exact time an approval was given for; null on a rejection or change request.' }),
     reviewNote: z.string().nullable(), decidedBy: z.string(), decidedAt: iso,
     expiresAt: iso.nullable().openapi({ description: 'When an approval stops being valid; null for a rejection.' }),

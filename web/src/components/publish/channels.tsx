@@ -40,7 +40,7 @@ export function Channels() {
           {login ? <MetaPicker brandId={brandId} id={login} onAdded={() => setAdded(true)} /> : null}
           <LiveStatus message={added ? 'Channels added.' : ''} />
           <WriteScope need="owner" quiet>
-            <MetaConnect brandId={brandId} />
+            {channels.data ? <MetaConnect brandId={brandId} channels={channels.data} /> : null}
             <AddForm brandId={brandId} />
           </WriteScope>
         </section>
@@ -82,18 +82,30 @@ function useMetaConnect(brandId: string) {
 
 const notSetUp = (e: Error | null) => e instanceof ApiError && e.code === 'meta_unavailable';
 
-function MetaConnect({ brandId }: { brandId: string }) {
+/** Asks for whichever of Facebook and Instagram has no Meta channel yet. With both, only a quiet way to add another account stays. */
+function MetaConnect({ brandId, channels }: { brandId: string; channels: Channel[] }) {
   const connect = useMetaConnect(brandId);
   const off = notSetUp(connect.error);
+  // Any status counts: a disabled or expired channel is turned back on from its own row.
+  const missing = (['facebook', 'instagram'] as const).filter((p) => !channels.some((c) => c.connector === 'meta' && c.platform === p));
+  const problem = off ? <p role="alert" className="text-sm text-danger">Meta is not set up on this server yet.</p> : <MutationError error={connect.error} />;
+  if (!missing.length)
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" className="btn btn-quiet" disabled={connect.isPending || off} onClick={() => connect.mutate()}>{connect.isPending ? 'Opening Facebook…' : 'Connect another Page or account'}</button>
+        {problem}
+      </div>
+    );
+  const names = missing.map((p) => label(p)).join(' and ');
   return (
     <div className="panel flex flex-wrap items-center gap-3 p-4">
       <div className="grid min-w-0 gap-0.5">
         <h3 className="font-semibold">Post automatically</h3>
-        <p className="text-sm text-muted">Connect your Facebook Pages and linked Instagram accounts so scheduled posts go out without you.</p>
+        <p className="text-sm text-muted">{missing.length === 2 ? 'Connect your Facebook Pages and linked Instagram accounts so scheduled posts go out without you.' : missing[0] === 'instagram' ? 'Connect the Instagram account linked to your Facebook Page so scheduled posts go out without you.' : 'Connect your Facebook Page so scheduled posts go out without you.'}</p>
       </div>
       <div className="ml-auto flex items-center gap-3">
-        {off ? <p role="alert" className="text-sm text-danger">Meta is not set up on this server yet.</p> : <MutationError error={connect.error} />}
-        <button type="button" className="btn btn-primary" disabled={connect.isPending || off} onClick={() => connect.mutate()}>{connect.isPending ? 'Opening Facebook…' : 'Connect Facebook and Instagram'}</button>
+        {problem}
+        <button type="button" className="btn btn-primary" disabled={connect.isPending || off} onClick={() => connect.mutate()}>{connect.isPending ? 'Opening Facebook…' : `Connect ${names}`}</button>
       </div>
     </div>
   );

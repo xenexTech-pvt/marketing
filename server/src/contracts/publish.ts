@@ -118,6 +118,18 @@ export const JobCreate = z
     description:
       'One job per channel: post once per channel to schedule a draft to several. Refused with 400 for a time with no offset, in the past or outside the publishing window; 409 when the draft has no valid approval or it expires before that time, the channel is not connected, the draft does not fit the platform, or the draft already has an active job on that channel.',
   });
+export const PostCreate = z
+  .object({
+    draftId: z.string(), payloadHash: z.string().regex(/^[0-9a-f]{64}$/).openapi({ description: 'The payloadHash of the approve preview, sent back unchanged: what is posted is what was on screen.' }),
+    channelIds: z.array(z.string().uuid()).min(1).max(20).openapi({ description: 'The accounts it goes to, each connected and on one of the draft\'s platforms.' }),
+    scheduledAt: at.optional().openapi({ description: 'When it goes out, as in a job. Left out: now.' }),
+    reviewNote: z.string().max(2000).optional().openapi({ description: 'Required for a high-risk draft: at least 20 characters.' }),
+  })
+  .openapi('PublishPostCreate', {
+    description:
+      'Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner, with ownerSelfApprove on), ' +
+      'and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing.',
+  });
 export const Reschedule = z.object({ scheduledAt: at }).openapi('PublishReschedule', { description: 'The same checks as scheduling, approval included.' });
 export const ConfirmManual = z
   .object({ url: z.string().trim().max(2000).openapi({ description: 'The post\'s http or https link.' }) })
@@ -167,13 +179,15 @@ export const SchedulableDraft = z
     draftId: z.string(), version: z.number().int(), kind: z.string(), day: z.string().openapi({ description: 'The planned day, YYYY-MM-DD.' }),
     plannedChannel: z.string(), excerpt: z.string(), thumbnailUrl: z.string().nullable().openapi({ description: 'Presigned URL of the first image, or null.' }),
     approvalExpiresAt: iso.nullable(),
-    approvedFor: z.object({ channelId: z.string(), scheduledAt: iso }).nullable().openapi({ description: 'The account and time the approval was given for; scheduling must use exactly these. null when it was given without them.' }),
+    approvedFor: z.object({ channelId: z.string(), channelIds: z.array(z.string()).openapi({ description: 'Every account of the approval, channelId first.' }), scheduledAt: iso }).nullable().openapi({ description: 'The account and time the approval was given for; scheduling must use exactly these. null when it was given without them.' }),
     channels: z.array(SchedulableChannel).openapi({ description: 'Every channel of the brand.' }),
   })
   .openapi('PublishSchedulableDraft');
 export const Schedulable = z
   .object({ timezone, settings: Settings, drafts: z.array(SchedulableDraft).openapi({ description: 'Ready drafts with a valid approval, by planned day.' }) })
   .openapi('PublishSchedulable');
+
+export const Posted = z.object({ timezone, scheduledAt: iso, jobs: z.array(Job).openapi({ description: 'One per account, in the order asked.' }) }).openapi('PublishPosted');
 
 // ---------- dashboard
 export const Counts = z.object(Object.fromEntries(jobStates.map((s) => [s, z.number().int()])) as Record<(typeof jobStates)[number], z.ZodNumber>).openapi('PublishCounts');

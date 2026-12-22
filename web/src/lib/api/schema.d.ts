@@ -9011,6 +9011,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brands/{brandId}/publish/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PublishPostCreate"];
+                };
+            };
+            responses: {
+                /** @description Approved and scheduled to every account */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishPosted"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/publish/jobs/{id}": {
         parameters: {
             query?: never;
@@ -18324,6 +18392,8 @@ export interface components {
             reason: string | null;
             /** @description The account an approval was given for; null on a rejection or change request. */
             channelId: string | null;
+            /** @description The other accounts the same approval was given for, at the same time; empty for one account. */
+            alsoChannelIds: string[];
             /**
              * @description The exact time an approval was given for; null on a rejection or change request.
              * @example 2026-11-27T06:00:00.000Z
@@ -18736,6 +18806,8 @@ export interface components {
             /** @description The account and time the approval was given for; scheduling must use exactly these. null when it was given without them. */
             approvedFor: {
                 channelId: string;
+                /** @description Every account of the approval, channelId first. */
+                channelIds: string[];
                 /**
                  * @description ISO 8601 timestamp, UTC
                  * @example 2026-12-01T04:15:00.000Z
@@ -18772,6 +18844,35 @@ export interface components {
              * @example 2026-12-01T10:00:00+05:45
              */
             scheduledAt: string;
+        };
+        PublishPosted: {
+            /**
+             * @description The brand's IANA timezone; every time on screen is shown in it and names it. UTC when the brand's timezone is not valid.
+             * @example Asia/Kathmandu
+             */
+            timezone: string;
+            /**
+             * @description ISO 8601 timestamp, UTC
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            scheduledAt: string;
+            /** @description One per account, in the order asked. */
+            jobs: components["schemas"]["PublishJob"][];
+        };
+        /** @description Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner, with ownerSelfApprove on), and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing. */
+        PublishPostCreate: {
+            draftId: string;
+            /** @description The payloadHash of the approve preview, sent back unchanged: what is posted is what was on screen. */
+            payloadHash: string;
+            /** @description The accounts it goes to, each connected and on one of the draft's platforms. */
+            channelIds: string[];
+            /**
+             * @description When it goes out, as in a job. Left out: now.
+             * @example 2026-12-01T10:00:00+05:45
+             */
+            scheduledAt?: string;
+            /** @description Required for a high-risk draft: at least 20 characters. */
+            reviewNote?: string;
         };
         PublishJobDetail: {
             /**

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './signed';
+import { expect, roleOn, signInAs, test, type Page } from './signed';
 
 // Your own post (photos or one video made outside Prachaar) against a stubbed API, from upload to a scheduled job.
 // Bodies follow server/openapi.json; the stub applies the rules the server does (alt text, platform fit) so the screens can be judged.
@@ -35,10 +35,10 @@ const seed = (): A[] => [
   asset('nolic', 'Unlicensed photo', { rights: {}, licensed: false, rightsView: { ...rightsOk, state: 'missing', blocked: true, reason: 'No licence is on file' } }),
 ];
 
-type Own = { id: string; media: { assetId: string; alt?: string }[]; channels: string[]; copies: A[]; version: number; status: 'draft' | 'ready'; approved?: { channelId: string; scheduledAt: string } };
+type Own = { id: string; media: { assetId: string; alt?: string }[]; channels: string[]; copies: A[]; version: number; status: 'draft' | 'ready'; approved?: { channelIds: string[]; scheduledAt: string } };
 type World = {
   assets: A[]; drafts: Own[]; calls: string[]; bodies: Record<string, any[]>; uploads: number; failAssets: boolean; failOverview: boolean; failDraft: boolean; createError: string | null;
-  holdAssets: Promise<void> | null; refuse: Record<string, string>; jobs: A[];
+  holdAssets: Promise<void> | null; refuse: Record<string, string>; jobs: A[]; selfApprove: boolean; postError: string | null;
 };
 
 const byId = (w: World, id: string) => w.assets.find((a) => a.id === id);
@@ -84,7 +84,7 @@ function viewOf(w: World, d: Own) {
 }
 const previewOf = (w: World, d: Own) => ({
   draftId: d.id, state: d.approved ? 'approved' : 'waiting', stateReason: null, paused: false,
-  latest: d.approved ? { id: 'dec-1', draftId: d.id, version: d.version, decision: 'approved', payloadHash: `h-${d.version}`, risk: 'low', reason: null, reviewNote: null, decidedBy: 'Owner', decidedAt: NOW, ...d.approved, expiresAt: '2027-01-01T00:00:00.000Z', bulkId: null } : null,
+  latest: d.approved ? { id: 'dec-1', draftId: d.id, version: d.version, decision: 'approved', payloadHash: `h-${d.version}`, risk: 'low', reason: null, reviewNote: null, decidedBy: 'Owner', decidedAt: NOW, channelId: d.approved.channelIds[0], alsoChannelIds: d.approved.channelIds.slice(1), scheduledAt: d.approved.scheduledAt, expiresAt: '2027-01-01T00:00:00.000Z', bulkId: null } : null,
   draft: {
     version: d.version, kind: 'own', status: 'ready', channel: d.channels[0], channels: d.channels, day: '2026-12-21', weekStart: '2026-12-20', pillar: null, campaignId: null,
     content: contentOf(d), leftOut: [], findings: [], blockingCount: 0, facts: [], missingFactIds: [], renders: rendersOf(w, d), risk: 'low', riskReasons: [], payloadHash: `h-${d.version}`,
@@ -103,8 +103,18 @@ const overview = (w: World) => ({
   weekStart: '2026-12-20', planApproved: true, items: [], own: w.drafts.map((d) => cardOf(w, d)), ready: { facts: true }, latestRun: null, monthCost: { npr: '0.00', usd: '0.0000' },
 });
 
+const SETTINGS = { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 60, quietDays: [], paused: false };
+const jobOf = (channelId: string, d: Own, at: string, state: string) => {
+  const c = channelId === FB.id ? FB : IG;
+  return {
+    id: `job-${channelId}`, draftId: d.id, draftVersion: d.version, payloadHash: 'h', channelId, channel: { id: c.id, platform: c.platform, accountName: c.accountName, mode: c.mode, status: c.status }, kind: 'own', excerpt: d.copies[0]!.caption,
+    scheduledAt: at, dueAt: at, state, attempts: 0, error: null, retryable: false, externalId: null, externalUrl: null, publishedAt: null, manual: false, createdAt: NOW,
+    actions: { cancel: true, reschedule: true, retry: false, confirmManual: false, resolveUnknown: false },
+  };
+};
+
 async function stub(page: Page, init: Partial<World> = {}) {
-  const w: World = { assets: seed(), drafts: [], calls: [], bodies: {}, uploads: 0, failAssets: false, failOverview: false, failDraft: false, createError: null, holdAssets: null, refuse: {}, jobs: [], ...init };
+  const w: World = { assets: seed(), drafts: [], calls: [], bodies: {}, uploads: 0, failAssets: false, failOverview: false, failDraft: false, createError: null, holdAssets: null, refuse: {}, jobs: [], selfApprove: true, postError: null, ...init };
   await page.route('https://img.test/**', (r) => (r.request().url().endsWith('.mp4') ? r.fulfill({ status: 200, contentType: 'video/mp4', body: Buffer.alloc(0) }) : r.fulfill({ status: 200, contentType: 'image/png', body: PNG })));
   await page.route(`${PUT}**`, (r) => r.fulfill({ status: 200, body: '' }));
   await page.route('**/api/**', async (route) => {
@@ -172,19 +182,28 @@ async function stub(page: Page, init: Partial<World> = {}) {
       return send(viewOf(w, d));
     }
     if ((x = path.match(/^\/approve\/queue\/([\w-]+)$/))) return send(previewOf(w, w.drafts.find((s) => s.id === x![1])!));
-    if ((x = path.match(/^\/approve\/queue\/([\w-]+)\/approve$/))) {
-      const d = w.drafts.find((s) => s.id === x![1])!;
-      d.approved = { channelId: body.channelId, scheduledAt: body.scheduledAt };
-      return send(previewOf(w, d));
+    if (path === '/approve/settings') {
+      if (m === 'PUT') w.selfApprove = body.ownerSelfApprove;
+      return send({ ownerSelfApprove: w.selfApprove, maxAgeDays: 14, approvers: ['Sita'], paused: false, pausedReason: null, pausedAt: null });
     }
+    if (path === '/publish/settings') return send(SETTINGS);
+    if (path === '/publish/post') {
+      if (w.postError) return fail(400, w.postError);
+      const d = w.drafts.find((s) => s.id === body.draftId)!;
+      const at = body.scheduledAt ? new Date(body.scheduledAt).toISOString() : NOW;
+      d.approved = { channelIds: body.channelIds, scheduledAt: at };
+      w.jobs = body.channelIds.map((c: string) => jobOf(c, d, at, 'scheduled'));
+      return send({ timezone: TZ, scheduledAt: at, jobs: w.jobs }, 201);
+    }
+    if ((x = path.match(/^\/publish\/jobs\/(job-[\w-]+)$/))) return send({ timezone: TZ, job: { ...w.jobs.find((j) => j.id === x![1])!, state: 'published', externalUrl: 'https://facebook.com/p/1' }, history: [], package: { available: false, reason: null, ratio: null, captions: [], media: [] } });
     if (path === '/plan/settings') return send({ weekStarts: 0 });
     if (path === '/publish/schedulable') {
       const drafts = w.drafts.filter((d) => d.approved).map((d) => ({
         draftId: d.id, version: d.version, kind: 'own', day: '2026-12-21', plannedChannel: d.channels[0], excerpt: d.copies[0]?.caption ?? '', thumbnailUrl: null, approvalExpiresAt: '2027-01-01T00:00:00.000Z',
-        approvedFor: { channelId: d.approved!.channelId, scheduledAt: new Date(d.approved!.scheduledAt).toISOString() },
+        approvedFor: { channelId: d.approved!.channelIds[0], channelIds: d.approved!.channelIds, scheduledAt: d.approved!.scheduledAt },
         channels: [FB, IG].map((c) => ({ channelId: c.id, platform: c.platform, accountName: c.accountName, status: 'connected', fits: true, reason: null })),
       }));
-      return send({ timezone: TZ, settings: { windowStart: 7, windowEnd: 21, maxAttempts: 3, minSpacingMinutes: 60, quietDays: [], paused: false }, drafts });
+      return send({ timezone: TZ, settings: SETTINGS, drafts });
     }
     if (path === '/publish/jobs' && m === 'POST') return send({ id: 'job-1', state: 'scheduled', ...body }, 201);
     return send({ error: { code: 'not_found', message: `Stub has no ${m} ${path}` } }, 404);
@@ -194,14 +213,15 @@ async function stub(page: Page, init: Partial<World> = {}) {
 
 const studio = (page: Page, q = '') => page.goto(`/app/b/${B}/studio${q}`);
 const bodyOf = (w: World, key: string) => w.bodies[key]!.at(-1);
-const composer = (page: Page) => page.getByRole('form', { name: 'New post from your own media' });
+const newPost = (page: Page, q = '') => page.goto(`/app/b/${B}/publish/new${q}`);
+const composer = (page: Page) => page.getByRole('form', { name: 'New post' });
 const mp4 = (name: string) => ({ name, mimeType: 'video/mp4', buffer: Buffer.from('not a real video, the stub does not read it') });
 
 async function fillCopy(page: Page, caption = 'Hand-woven in Patan.', cta = 'Visit the shop') {
   const f = composer(page);
-  await f.getByLabel('Caption in English').fill(caption);
-  await f.getByLabel('Hashtags in English').fill('#pashmina, nepal');
-  await f.getByLabel('Call to action in English').fill(cta);
+  await f.getByLabel('Caption').fill(caption);
+  await f.getByLabel('Hashtags (optional)').fill('#pashmina, nepal');
+  await f.getByLabel('Call to action').fill(cta);
 }
 
 test.describe('video upload in Assets', () => {
@@ -229,7 +249,7 @@ test.describe('video upload in Assets', () => {
 });
 
 test.describe('making an own post', () => {
-  test('from Assets: select files, "Make a post" opens Studio with them chosen, and saving opens the editor', async ({ page }) => {
+  test('from Assets: select files, "Make a post" opens the composer with them chosen, and saving opens the editor', async ({ page }) => {
     const w = await stub(page);
     await page.goto(`/app/b/${B}/assets`);
     await expect(page.getByLabel('Select Unlicensed photo')).toHaveCount(0); // a file with no licence cannot be chosen
@@ -237,7 +257,7 @@ test.describe('making an own post', () => {
     await page.getByLabel('Select Shawl 2').check();
     await page.getByLabel('Select Shawl 1').check();
     await page.getByRole('link', { name: 'Make a post (2)' }).click();
-    await expect(page).toHaveURL(new RegExp(`/studio\\?media=p2,p1$`));
+    await expect(page).toHaveURL(new RegExp(`/publish/new\\?media=p2,p1$`));
     const f = composer(page);
     const chosen = f.getByRole('region', { name: 'Chosen files' });
     await expect(chosen.getByRole('listitem')).toHaveCount(2);
@@ -245,8 +265,6 @@ test.describe('making an own post', () => {
     await expect(chosen.getByRole('listitem').nth(1)).toContainText('Shawl 1');
     await chosen.getByLabel('Alt text for Shawl 2').fill('A grey shawl on a loom');
     await chosen.getByLabel('Alt text for Shawl 1').fill('A red shawl, folded');
-    await f.getByLabel('Facebook').check();
-    await f.getByLabel('Instagram').check();
     await fillCopy(page);
     await f.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your own post' })).toBeVisible();
@@ -266,7 +284,7 @@ test.describe('making an own post', () => {
     await page.getByRole('link', { name: 'New post' }).click();
     const f = composer(page);
     await expect(f.getByText('Nothing chosen yet.')).toBeVisible();
-    await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled(); // nothing to save yet
     const lib = f.getByRole('region', { name: 'Library' });
     await expect(lib).toContainText('Video · 0:04');
     await expect(lib.getByRole('listitem').filter({ hasText: 'Unlicensed photo' })).toContainText('Unavailable: No licence is on file'); // said, and not addable
@@ -281,7 +299,7 @@ test.describe('making an own post', () => {
     await chosen.getByRole('button', { name: 'Remove Shawl 3' }).click();
     await expect(chosen.getByRole('listitem')).toHaveCount(2);
     for (const n of ['Shawl 1', 'Wide banner']) await chosen.getByLabel(`Alt text for ${n}`).fill(`${n} alt`);
-    await f.getByLabel('Facebook').check();
+    await f.getByLabel(/Instagram · @himal/).uncheck();
     await fillCopy(page);
     await f.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your own post' })).toBeVisible();
@@ -290,10 +308,10 @@ test.describe('making an own post', () => {
 
   test('one video is posted without alt text, and the post appears in "Your own posts" with its poster', async ({ page }) => {
     const w = await stub(page);
-    await studio(page, '?media=v1');
+    await newPost(page, '?media=v1');
     const f = composer(page);
     await expect(f.getByLabel(/^Alt text for/)).toHaveCount(0);
-    await f.getByLabel('Facebook').check();
+    await f.getByLabel(/Instagram · @himal/).uncheck();
     await fillCopy(page, 'Watch it woven.');
     await f.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your own post' })).toBeVisible();
@@ -306,16 +324,100 @@ test.describe('making an own post', () => {
   });
 });
 
-test.describe('validation in the composer', () => {
-  test('Instagram needs media, and no channel at all is refused', async ({ page }) => {
-    await stub(page);
-    await studio(page, '?media=');
+test.describe('posting from the composer', () => {
+  const alt = (page: Page) => composer(page).getByLabel('Alt text for Shawl 1').fill('A grey shawl');
+
+  test('one press saves, approves and posts to every connected account, then follows each one', async ({ page }) => {
+    const w = await stub(page);
+    await newPost(page, '?media=p1');
     const f = composer(page);
-    await f.getByLabel('Instagram').check();
-    await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('Instagram needs a photo or a video and this post has none');
-    await f.getByLabel('Instagram').uncheck();
-    await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('Choose at least one channel');
-    await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled();
+    await expect(f.getByLabel(/Facebook · Himal Page/)).toBeChecked();
+    await expect(f.getByLabel(/Instagram · @himal/)).toBeChecked();
+    await f.getByRole('button', { name: 'Post now to 2 accounts' }).click(); // says what is missing, sends nothing
+    await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('Write a caption.');
+    expect(w.calls).not.toContain('POST /studio/drafts/own');
+    await alt(page);
+    await fillCopy(page);
+    await f.getByRole('button', { name: 'Post now to 2 accounts' }).click();
+    await expect(page.getByRole('heading', { name: 'Posting now' })).toBeFocused();
+    expect(bodyOf(w, 'POST /studio/drafts/own')).toMatchObject({ channels: ['facebook', 'instagram'], copies: [{ language: 'en', caption: 'Hand-woven in Patan.' }] });
+    expect(bodyOf(w, 'POST /publish/post')).toEqual({ draftId: 'own-1', payloadHash: 'h-1', channelIds: ['ch-fb', 'ch-ig'] });
+    const rows = page.getByRole('list', { name: 'Accounts' }).getByRole('listitem');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toContainText('Published');
+    await expect(rows.nth(0).getByRole('link', { name: 'Open the post' })).toHaveAttribute('href', 'https://facebook.com/p/1');
+    await page.getByRole('button', { name: 'New post' }).click();
+    await expect(composer(page).getByLabel('Caption')).toHaveValue('');
+  });
+
+  test('a set time and one account; a refusal keeps the form, and trying again does not make a second draft', async ({ page }) => {
+    const w = await stub(page, { postError: '2026-12-23 23:00 Asia/Kathmandu is outside the publishing hours, 7:00 to 21:00' });
+    await newPost(page, '?media=p1');
+    const f = composer(page);
+    await alt(page);
+    await fillCopy(page);
+    await f.getByLabel(/Instagram · @himal/).uncheck();
+    await f.getByLabel('At a set time').check();
+    await f.getByLabel('Day').fill('2026-12-23');
+    await f.getByLabel(/^Time/).fill('23:00');
+    await f.getByRole('button', { name: 'Schedule to 1 account' }).click();
+    await expect(f.getByText('outside the publishing hours')).toBeVisible();
+    w.postError = null;
+    await f.getByLabel(/^Time/).fill('18:00');
+    await f.getByRole('button', { name: 'Schedule to 1 account' }).click();
+    await expect(page.getByRole('heading', { name: /^Scheduled for/ })).toBeVisible();
+    expect(bodyOf(w, 'POST /publish/post')).toEqual({ draftId: 'own-1', payloadHash: 'h-1', channelIds: ['ch-fb'], scheduledAt: '2026-12-23T18:00:00+05:45' });
+    expect(w.drafts).toHaveLength(1);
+  });
+
+  test('a blocking check says why and posts nothing; the fix edits the same draft', async ({ page }) => {
+    const w = await stub(page);
+    await newPost(page, '?media=wide');
+    const f = composer(page);
+    await f.getByLabel('Alt text for Wide banner').fill('A banner');
+    await fillCopy(page);
+    await f.getByRole('button', { name: 'Post now to 2 accounts' }).click();
+    await expect(f.getByRole('alert').filter({ hasText: 'Not posted' })).toContainText("Instagram's feed takes shapes from 4:5");
+    expect(w.calls).not.toContain('POST /publish/post');
+    await f.getByLabel(/Instagram · @himal/).uncheck();
+    await f.getByRole('button', { name: 'Post now to 1 account' }).click();
+    await expect(page.getByRole('heading', { name: 'Posting now' })).toBeVisible();
+    expect(w.drafts).toHaveLength(1);
+    expect(bodyOf(w, 'PATCH /studio/drafts/own-1')).toMatchObject({ channels: ['facebook'], baseVersion: 1 });
+    expect(bodyOf(w, 'POST /publish/post')).toMatchObject({ payloadHash: 'h-2', channelIds: ['ch-fb'] });
+  });
+
+  test('files upload into the post once the person says they may post them', async ({ page }) => {
+    const w = await stub(page);
+    await newPost(page);
+    const f = composer(page);
+    await expect(f.getByLabel('Upload')).toBeDisabled();
+    await f.getByLabel('I own these files, or have permission to post them').check();
+    await f.getByLabel('Upload').setInputFiles([{ name: 'garden.png', mimeType: 'image/png', buffer: PNG }, { name: 'gate.png', mimeType: 'image/png', buffer: PNG }]);
+    const chosen = f.getByRole('region', { name: 'Chosen files' }).getByRole('listitem');
+    await expect(chosen).toHaveCount(2);
+    await expect(chosen.nth(0)).toContainText('garden');
+    expect(bodyOf(w, 'POST /knowledge/assets')).toMatchObject({ kind: 'photo', name: 'gate', rights: { licence: expect.stringContaining('permission') } });
+  });
+
+  test('an Owner may turn on posting their own work; until then, and for an Editor, it goes for approval', async ({ page }) => {
+    const w = await stub(page, { selfApprove: false });
+    await newPost(page, '?media=p1');
+    const f = composer(page);
+    await expect(f.getByRole('button', { name: 'Send for approval' })).toBeVisible();
+    await f.getByRole('button', { name: 'Let Owners post their own work' }).click();
+    await expect(f.getByRole('button', { name: 'Post now to 2 accounts' })).toBeVisible();
+    expect(bodyOf(w, 'PUT /approve/settings')).toEqual({ maxAgeDays: 14, approvers: ['Sita'], ownerSelfApprove: true });
+
+    await signInAs(page, roleOn(B, 'editor'));
+    await newPost(page, '?media=p1');
+    await expect(f.getByRole('button', { name: 'Let Owners post their own work' })).toHaveCount(0);
+    await alt(page);
+    await fillCopy(page);
+    await f.getByRole('button', { name: 'Send for approval' }).click();
+    await expect(page.getByRole('heading', { name: 'Sent for approval' })).toBeVisible();
+    expect(w.calls).toContain('POST /studio/drafts/own-1/ready');
+    expect(w.calls).not.toContain('POST /publish/post');
   });
 });
 
@@ -370,7 +472,7 @@ test.describe('the own-post editor and its checks', () => {
 test.describe('approving and posting', () => {
   const ready = (o: Partial<Own> = {}) => draftWith({ status: 'ready', media: [{ assetId: 'p2', alt: 'A red shawl' }, { assetId: 'p1', alt: 'A grey shawl' }], ...o });
 
-  test('Approve shows the photos as uploaded, in order, with their alt text; "Post now" sets a time five minutes out and the approval is bound to the account and time; Publish schedules exactly that', async ({ page }) => {
+  test('Approve shows the photos as uploaded, in order, with their alt text; the approval covers every ticked account at one time; the calendar starts from the same', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-21T06:00:00.000Z'));
     const w = await stub(page, { drafts: [ready()] });
     await page.goto(`/app/b/${B}/approve/own-1`);
@@ -380,26 +482,22 @@ test.describe('approving and posting', () => {
     await expect(media.getByRole('img').nth(0)).toHaveAttribute('alt', 'A red shawl');
     await expect(media.getByRole('img').nth(1)).toHaveAttribute('alt', 'A grey shawl');
     await expect(media).not.toContainText('Size ');
-    await page.getByLabel('Account').selectOption({ label: 'Instagram · @himal' });
-    await page.getByRole('button', { name: 'Post now', exact: true }).click();
-    await expect(page.getByLabel('Day')).toHaveValue('2026-12-21');
-    await expect(page.getByLabel(/^Time/)).toHaveValue('11:50'); // 06:05 UTC in Kathmandu
+    const accounts = page.getByRole('group', { name: 'Accounts' });
+    await accounts.getByLabel(/Facebook/).uncheck();
+    await accounts.getByLabel(/Instagram/).uncheck();
+    await expect(page.getByRole('button', { name: 'Approve and post now' })).toBeDisabled();
+    await accounts.getByLabel(/Facebook/).check();
+    await accounts.getByLabel(/Instagram/).check();
+    await page.getByLabel(/^Time/).fill('12:30');
     await page.getByRole('button', { name: 'Approve and schedule' }).click();
     await expect(page.getByRole('heading', { name: 'You approved this version' })).toBeVisible();
-    expect(bodyOf(w, 'POST /approve/queue/own-1/approve')).toEqual({ payloadHash: 'h-1', channelId: 'ch-ig', scheduledAt: '2026-12-21T11:50:00+05:45' });
+    expect(bodyOf(w, 'POST /publish/post')).toEqual({ draftId: 'own-1', payloadHash: 'h-1', channelIds: ['ch-fb', 'ch-ig'], scheduledAt: '2026-12-21T12:30:00+05:45' });
 
     await page.goto(`/app/b/${B}/publish/calendar`);
     const card = page.getByRole('listitem').filter({ hasText: 'Hand-woven in Patan' }).last();
-    await expect(card).toContainText('Your own post, approved for the account and time below');
+    await expect(card).toContainText('Your own post, approved for the accounts and time below');
     await expect(card.getByLabel(/Instagram · @himal/)).toBeChecked();
-    await expect(card.getByLabel(/Facebook · Himal Page/)).not.toBeChecked();
-    await expect(card.getByLabel('Day')).toHaveValue('2026-12-21');
-    await expect(card.getByLabel('Time')).toHaveValue('11:50');
-    await card.getByRole('button', { name: /^Schedule to/ }).click();
-    await expect(card.getByRole('status')).toContainText('Instagram · @himal: scheduled');
-    expect(bodyOf(w, 'POST /publish/jobs')).toEqual({ draftId: 'own-1', channelId: 'ch-ig', scheduledAt: '2026-12-21T11:50:00+05:45' });
+    await expect(card.getByLabel(/Facebook · Himal Page/)).toBeChecked();
+    await expect(card.getByLabel('Time')).toHaveValue('12:30');
   });
-});
-
-test.describe('loading, empty and error states', () => {
 });

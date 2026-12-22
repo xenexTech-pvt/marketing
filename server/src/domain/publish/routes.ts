@@ -10,6 +10,7 @@ import type { Job } from './jobs.ts';
 import { confirmManual, resolveUnknown, retryJob } from './manual.ts';
 import { routes as meta } from './meta/routes.ts';
 import { reads, type Reads } from './reads.ts';
+import { postDraft } from './post.ts';
 import { cancelJob, rescheduleJob, scheduleJob } from './schedule.ts';
 import { getSettings, setPaused, setSettings } from './settings.ts';
 import { jobDetail, jobViews, listJobs, schedulable, summary } from './summary.ts';
@@ -61,6 +62,14 @@ export const routes = createRouter()
   .openapi(createRoute({ method: 'post', path: `${P}/jobs`, tags, request: { params: BrandParams, ...body(C.JobCreate) }, responses: { 201: json(C.Job, 'Scheduled'), 400: E, 404: E, 409: E } }), async (c) => {
     const { brandId } = c.req.valid('param');
     return c.json(await jobAction(brandId, (tx, r, f) => scheduleJob(tx, brandId, c.req.valid('json'), f, r)), 201);
+  })
+  .openapi(createRoute({ method: 'post', path: `${P}/post`, tags, request: { params: BrandParams, ...body(C.PostCreate) }, responses: { 201: json(C.Posted, 'Approved and scheduled to every account'), 400: E, 404: E, 409: E } }), async (c) => {
+    const { brandId } = c.req.valid('param');
+    const posted = await withReads(brandId, async (tx, r, f) => {
+      const { timezone, scheduledAt, jobs } = await postDraft(tx, brandId, c.req.valid('json'), f, r);
+      return { timezone, scheduledAt: scheduledAt.toISOString(), jobs: await jobViews(tx, brandId, jobs, r, f) };
+    });
+    return c.json(posted, 201);
   })
   .openapi(createRoute({ method: 'get', path: `${P}/jobs/{id}`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.JobDetail), 404: E } }), async (c) => {
     const { brandId, id } = c.req.valid('param');

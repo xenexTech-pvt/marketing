@@ -59,7 +59,7 @@ export function AssetLibrary() {
         <Async q={lib} what="asset library" rows={4}>
           {(data) => (
             <>
-              {picked.length > 0 ? <div className="mb-4"><Link className="btn btn-primary" href={`/app/b/${brandId}/studio?media=${picked.join(',')}`}>Make a post ({picked.length})</Link></div> : null}
+              {picked.length > 0 ? <div className="mb-4"><Link className="btn btn-primary" href={`/app/b/${brandId}/publish/new?media=${picked.join(',')}`}>Make a post ({picked.length})</Link></div> : null}
               <Alerts data={data} filters={filters} onShow={(state) => set({ state, archived: false })} />
               {data.counts.total === 0 && data.counts.archived === 0 ? (
                 <StateBlock

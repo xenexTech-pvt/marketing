@@ -9377,6 +9377,13 @@
             ],
             "description": "The account an approval was given for; null on a rejection or change request."
           },
+          "alsoChannelIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The other accounts the same approval was given for, at the same time; empty for one account."
+          },
           "scheduledAt": {
             "type": [
               "string",
@@ -9424,6 +9431,7 @@
           "risk",
           "reason",
           "channelId",
+          "alsoChannelIds",
           "scheduledAt",
           "reviewNote",
           "decidedBy",
@@ -10691,6 +10699,13 @@
               "channelId": {
                 "type": "string"
               },
+              "channelIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Every account of the approval, channelId first."
+              },
               "scheduledAt": {
                 "type": "string",
                 "example": "2026-12-01T04:15:00.000Z",
@@ -10699,6 +10714,7 @@
             },
             "required": [
               "channelId",
+              "channelIds",
               "scheduledAt"
             ],
             "description": "The account and time the approval was given for; scheduling must use exactly these. null when it was given without them."
@@ -10801,6 +10817,72 @@
           "scheduledAt"
         ],
         "description": "One job per channel: post once per channel to schedule a draft to several. Refused with 400 for a time with no offset, in the past or outside the publishing window; 409 when the draft has no valid approval or it expires before that time, the channel is not connected, the draft does not fit the platform, or the draft already has an active job on that channel."
+      },
+      "PublishPosted": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "example": "Asia/Kathmandu",
+            "description": "The brand's IANA timezone; every time on screen is shown in it and names it. UTC when the brand's timezone is not valid."
+          },
+          "scheduledAt": {
+            "type": "string",
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "ISO 8601 timestamp, UTC"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishJob"
+            },
+            "description": "One per account, in the order asked."
+          }
+        },
+        "required": [
+          "timezone",
+          "scheduledAt",
+          "jobs"
+        ]
+      },
+      "PublishPostCreate": {
+        "type": "object",
+        "properties": {
+          "draftId": {
+            "type": "string"
+          },
+          "payloadHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "The payloadHash of the approve preview, sent back unchanged: what is posted is what was on screen."
+          },
+          "channelIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "minItems": 1,
+            "maxItems": 20,
+            "description": "The accounts it goes to, each connected and on one of the draft's platforms."
+          },
+          "scheduledAt": {
+            "type": "string",
+            "example": "2026-12-01T10:00:00+05:45",
+            "description": "When it goes out, as in a job. Left out: now."
+          },
+          "reviewNote": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Required for a high-risk draft: at least 20 characters."
+          }
+        },
+        "required": [
+          "draftId",
+          "payloadHash",
+          "channelIds"
+        ],
+        "description": "Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner, with ownerSelfApprove on), and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing."
       },
       "PublishJobDetail": {
         "type": "object",
@@ -28335,6 +28417,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PublishJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/post": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishPostCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Approved and scheduled to every account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishPosted"
                 }
               }
             }

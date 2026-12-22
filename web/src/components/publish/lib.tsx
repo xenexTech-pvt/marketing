@@ -44,8 +44,13 @@ export const useJobs = (b: string, from: string, to: string, enabled: boolean) =
     queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/jobs', { params: { ...p(b), query: { from, to } } })),
   });
 
-export const useJob = (b: string, id: string) =>
-  useQuery({ queryKey: [...root(b), 'job', id], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/jobs/{id}', { params: { path: { brandId: b, id } } })) });
+/** `follow` asks again every few seconds until the job has been sent or needs someone. */
+export const useJob = (b: string, id: string, follow = false) =>
+  useQuery({
+    refetchInterval: (q) => (follow && ['scheduled', 'publishing'].includes(q.state.data?.job.state ?? 'scheduled') ? 5_000 : false),
+    queryKey: [...root(b), 'job', id],
+    queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/jobs/{id}', { params: { path: { brandId: b, id } } })),
+  });
 
 /** A write that refreshes everything the module caches for the brand, so no screen shows stale rows. */
 export const useAct = <V = void, R = unknown>(b: string, fn: (v: V) => Promise<R>) => useBrandAct(root(b), fn);

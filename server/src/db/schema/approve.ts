@@ -28,6 +28,8 @@ export const approvals = pgTable(
     /** The account (a publish channel) and the exact instant an approval lets the draft go out at; null on a rejection and on older approvals. */
     channelId: uuid('channel_id'),
     scheduledAt: timestamptz('scheduled_at'),
+    /** The other accounts the same approval lets the draft go out to, at the same instant. Empty for an approval of one account. */
+    alsoChannelIds: jsonb('also_channel_ids').$type<string[]>().notNull().default([]),
     decision: text('decision', { enum: approvalDecisions }).notNull(),
     reason: text('reason'),
     risk: text('risk', { enum: approvalRisks }).notNull(),

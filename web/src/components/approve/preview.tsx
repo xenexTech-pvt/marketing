@@ -299,7 +299,8 @@ function Findings({ d }: { d: Draft }) {
 // ---- the decision --------------------------------------------------------------------------------
 
 type Sent =
-  | { to: 'approve'; publish?: boolean; body: Schemas['ApproveApprove'] }
+  | { to: 'approve'; body: Schemas['ApproveApprove'] }
+  | { to: 'post'; body: Schemas['PublishPostCreate'] }
   | { to: 'reject'; body: Schemas['ApproveReject'] }
   | { to: 'request-changes'; body: Schemas['ApproveRequestChanges'] };
 
@@ -324,18 +325,11 @@ function Decision({
   const [delivery, report] = useState('');
   const act = useAct(brandId, async (v: Sent) => {
     const params = { params: { path: { brandId, draftId } } };
-    if (v.to === 'approve' && v.publish) {
-      const result = await unwrap(api.POST('/api/brands/{brandId}/approve/queue/{draftId}/approve', { ...params, body: v.body }));
-      try {
-        const { channelId, scheduledAt } = v.body;
-        await unwrap(
-          api.POST('/api/brands/{brandId}/publish/jobs', { params: { path: { brandId } }, body: { draftId, channelId, scheduledAt } }),
-        );
-        report('Queued. Follow the job in Publish.');
-      } catch (e) {
-        report('Approved. Check Publish before retrying. ' + (e instanceof Error ? e.message : ''));
-      }
-      return result;
+    // An own post is approved and scheduled to every ticked account in one go, or not at all.
+    if (v.to === 'post') {
+      const { jobs } = await unwrap(api.POST('/api/brands/{brandId}/publish/post', { params: { path: { brandId } }, body: v.body }));
+      report(`Queued for ${jobs.length} ${jobs.length === 1 ? 'account' : 'accounts'}. Follow it in Publish.`);
+      return jobs;
     }
     return v.to === 'approve'
       ? unwrap(api.POST('/api/brands/{brandId}/approve/queue/{draftId}/approve', { ...params, body: v.body }))
@@ -481,7 +475,7 @@ function Decision({
           </ul>
         ) : null}
       </div>
-      <DestinationFields brandId={brandId} platform={d.kind === 'own' ? d.channels.map((c) => channelName(c)).join(' or ') : d.channel} u={where} />
+      <DestinationFields brandId={brandId} many={d.kind === 'own'} platform={d.kind === 'own' ? d.channels.map((c) => channelName(c)).join(' or ') : d.channel} u={where} />
       {d.noteRequired ? (
         <div className="field">
           <label className="label" htmlFor="note">
@@ -503,41 +497,37 @@ function Decision({
         </div>
       ) : null}
       <div className="grid gap-2">
-        <button
-          type="button"
-          className="btn btn-primary h-11 text-base"
-          disabled={!d.canApprove || !noteOk || !where.dest || act.isPending}
-          onClick={() =>
-            where.dest &&
-            send({
-              to: 'approve',
-              publish: d.kind === 'own',
-              body: { payloadHash: hash, ...where.dest, ...(d.noteRequired ? { reviewNote: note.trim() } : {}) },
-            })
-          }
-        >
-          {d.kind === 'own' ? 'Approve and schedule' : label}
-        </button>
-        {d.kind === 'own' && (
+        {d.kind === 'own' ? (
+          (['now', 'later'] as const).map((when) => (
+            <button
+              key={when}
+              type="button"
+              className={when === 'now' ? 'btn btn-primary h-11 text-base' : 'btn btn-secondary'}
+              disabled={!d.canApprove || !noteOk || !where.accounts.length || (when === 'later' && !where.dest) || act.isPending}
+              onClick={() =>
+                send({
+                  to: 'post',
+                  body: {
+                    draftId,
+                    payloadHash: hash,
+                    channelIds: where.accounts,
+                    ...(when === 'later' ? { scheduledAt: where.dest!.scheduledAt } : {}),
+                    ...(d.noteRequired ? { reviewNote: note.trim() } : {}),
+                  },
+                })
+              }
+            >
+              {when === 'now' ? 'Approve and post now' : 'Approve and schedule'}
+            </button>
+          ))
+        ) : (
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-primary h-11 text-base"
             disabled={!d.canApprove || !noteOk || !where.dest || act.isPending}
-            onClick={() =>
-              where.dest &&
-              send({
-                to: 'approve',
-                publish: true,
-                body: {
-                  payloadHash: hash,
-                  channelId: where.dest.channelId,
-                  scheduledAt: new Date(Date.now() + 15000).toISOString(),
-                  ...(d.noteRequired ? { reviewNote: note.trim() } : {}),
-                },
-              })
-            }
+            onClick={() => where.dest && send({ to: 'approve', body: { payloadHash: hash, ...where.dest, ...(d.noteRequired ? { reviewNote: note.trim() } : {}) } })}
           >
-            Approve and post now
+            {label}
           </button>
         )}
         {!d.canApprove && d.cannotApproveReason ? <p className="text-sm break-words text-danger">{d.cannotApproveReason}</p> : null}

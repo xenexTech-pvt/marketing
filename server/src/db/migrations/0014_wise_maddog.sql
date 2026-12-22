@@ -1,0 +1,1 @@
+ALTER TABLE "approvals" ADD COLUMN "also_channel_ids" jsonb DEFAULT '[]'::jsonb NOT NULL;

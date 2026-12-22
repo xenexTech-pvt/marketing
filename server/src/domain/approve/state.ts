@@ -31,7 +31,7 @@ export function approvalState(i: {
   if (!draft) return { state: 'invalid', reason: 'Studio no longer has this draft' };
   if (!payload) return { state: 'invalid', reason: 'The draft changed or is no longer ready' };
   // The hash is worked out again with the destination the approval stored, so a changed row cannot pass either.
-  const bound = latest.channelId && latest.scheduledAt ? payloadOf(draft, { channelId: latest.channelId, scheduledAt: latest.scheduledAt }) : payload;
+  const bound = latest.channelId && latest.scheduledAt ? payloadOf(draft, { channelId: latest.channelId, scheduledAt: latest.scheduledAt, alsoChannelIds: latest.alsoChannelIds }) : payload;
   if (!bound || payloadHash(bound) !== latest.payloadHash) return { state: 'invalid', reason: 'The draft changed after it was approved' };
   // Studio works its checks out against today's facts and rules, so a draft can become blocked without changing.
   if (draft.findings.some((f) => f.blocking)) return { state: 'invalid', reason: 'A blocking issue was found since it was approved' };

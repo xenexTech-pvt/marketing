@@ -143,7 +143,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
   const approved = d.approvedFor ?? null;
   const [date, setDate] = useState(() => { if (approved) return dayKey(approved.scheduledAt, tz); const today = dayKey(new Date(), tz); return d.day >= today ? d.day : today; });
   const [time, setTime] = useState(() => (approved ? clockOf(approved.scheduledAt, tz) : `${pad(s.settings.windowStart)}:00`));
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(approved && d.channels.some((c) => c.fits && c.channelId === approved.channelId) ? [approved.channelId] : d.channels.filter((c) => c.fits && c.platform === d.plannedChannel).slice(0, 1).map((c) => c.channelId)));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(approved && d.channels.some((c) => c.fits && approved.channelIds.includes(c.channelId)) ? d.channels.filter((c) => c.fits && approved.channelIds.includes(c.channelId)).map((c) => c.channelId) : d.channels.filter((c) => c.fits && c.platform === d.plannedChannel).slice(0, 1).map((c) => c.channelId)));
   const [results, setResults] = useState<{ id: string; ok: boolean; text: string }[]>([]);
   const id = `d-${d.draftId}`;
   const book = useAct(brandId, async () => {
@@ -178,7 +178,7 @@ function DraftCard({ brandId, d, s }: { brandId: string; d: Draft; s: Schedulabl
       )}
       <form className="grid min-w-0 gap-4" onSubmit={(e) => { e.preventDefault(); book.mutate(); }}>
         <div className="grid gap-1">
-          <p className="text-sm text-muted">{d.kind === 'own' ? 'Your own post, approved for the account and time below' : `${label(d.kind)} · planned for ${formatYmd(d.day)} on ${label(d.plannedChannel)}`}</p>
+          <p className="text-sm text-muted">{d.kind === 'own' ? 'Your own post, approved for the accounts and time below' : `${label(d.kind)} · planned for ${formatYmd(d.day)} on ${label(d.plannedChannel)}`}</p>
           <p className="break-words">{d.excerpt}</p>
           {expiry ? <p className="text-sm text-muted">Approval lasts until {formatYmd(expiry)}</p> : null}
         </div>

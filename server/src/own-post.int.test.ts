@@ -84,7 +84,7 @@ async function publishOwn(brand: string, draftId: string, platform: string) {
   const approved = await call('POST', `/brands/${brand}/approve/queue/${draftId}/approve`, { payloadHash: preview.draft.payloadHash, channelId: channel.id, scheduledAt: AT });
   expect(approved.body.state, JSON.stringify(approved.body)).toBe('approved');
   const listed = (await call('GET', `/brands/${brand}/publish/schedulable`)).body.drafts.find((x: any) => x.draftId === draftId);
-  expect(listed.approvedFor).toEqual({ channelId: channel.id, scheduledAt: new Date(AT).toISOString() });
+  expect(listed.approvedFor).toEqual({ channelId: channel.id, channelIds: [channel.id], scheduledAt: new Date(AT).toISOString() });
   const job = await call('POST', `/brands/${brand}/publish/jobs`, { draftId, channelId: channel.id, scheduledAt: AT });
   expect(job.status, JSON.stringify(job.body)).toBe(201);
   const connector = new MockConnector();
@@ -249,5 +249,83 @@ describe('your own post', () => {
     const long = await post(b, { media: [{ assetId: a.id, alt: 'x' }], caption: 'word '.repeat(500) });
     expect(checksOf(long)).toContain('too_long!:caption en');
     expect(long.body.captionLimit).toBe(2000);
+  });
+});
+
+describe('one click to several accounts', () => {
+  /** A ready own post for Facebook and Instagram, with a mock account on each and hours that take any time. */
+  async function readyPost(b: string, selfApprove = true) {
+    const a = await asset(b, 'one.png', 'image/png', await png(1080, 1080));
+    const made = await post(b, { media: [{ assetId: a.id, alt: 'Shawl' }], channels: ['facebook', 'instagram'] });
+    const id = made.body.draft.id as string;
+    expect((await call('POST', `/brands/${b}/studio/drafts/${id}/ready`)).status).toBe(200);
+    await call('PUT', `/brands/${b}/approve/settings`, { maxAgeDays: 14, approvers: [], ownerSelfApprove: selfApprove });
+    await call('PUT', `/brands/${b}/publish/settings`, { windowStart: 0, windowEnd: 24, maxAttempts: 3, minSpacingMinutes: 60, quietDays: [] });
+    const make = (platform: string, name: string) => withBrand(b, (tx) => createChannel(tx, b, { platform: platform as never, accountName: name, connector: 'mock' }));
+    const [fb, ig, fb2] = [await make('facebook', 'Page'), await make('instagram', '@shop'), await make('facebook', 'Other page')];
+    const payloadHash = (await call('GET', `/brands/${b}/approve/queue/${id}`)).body.draft.payloadHash as string;
+    return { id, fb, ig, fb2, payloadHash };
+  }
+  const jobsOf = (b: string) => t.adminQuery<{ channel_id: string; state: string }>('select channel_id, state from publish_jobs where brand_id = $1', [b]);
+  const approvalsOf = (b: string) => t.adminQuery('select 1 from approvals where brand_id = $1', [b]);
+  const send = (b: string, jobId: string, at: string, connector: MockConnector) => sendJob(b, jobId, { connector, now: () => new Date(Date.parse(at) + 60_000), sleep: async () => {} });
+
+  it('posts now to every ticked account under one approval, and each one goes out', async () => {
+    const b = await t.makeBrand();
+    const p = await readyPost(b);
+    const res = await call('POST', `/brands/${b}/publish/post`, { draftId: p.id, payloadHash: p.payloadHash, channelIds: [p.fb.id, p.ig.id] });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.jobs.map((j: any) => j.channelId)).toEqual([p.fb.id, p.ig.id]);
+    expect(Math.abs(Date.parse(res.body.scheduledAt) - Date.now())).toBeLessThan(60_000);
+    expect(await approvalsOf(b)).toHaveLength(1);
+    const latest = (await call('GET', `/brands/${b}/approve/queue/${p.id}`)).body.history[0];
+    expect(latest).toMatchObject({ decision: 'approved', channelId: p.fb.id, alsoChannelIds: [p.ig.id] });
+    for (const j of res.body.jobs) {
+      const connector = new MockConnector();
+      expect((await send(b, j.id, res.body.scheduledAt, connector)).state).toBe('published');
+      expect(connector.calls).toHaveLength(1);
+    }
+  });
+
+  it('covers no account that was not ticked, and no other time', async () => {
+    const b = await t.makeBrand();
+    const p = await readyPost(b);
+    const res = await call('POST', `/brands/${b}/publish/post`, { draftId: p.id, payloadHash: p.payloadHash, channelIds: [p.fb.id, p.ig.id], scheduledAt: AT });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    const other = await call('POST', `/brands/${b}/publish/jobs`, { draftId: p.id, channelId: p.fb2.id, scheduledAt: AT });
+    expect(other.status).toBe(409);
+    expect((await call('POST', `/brands/${b}/publish/jobs/${res.body.jobs[1].id}/reschedule`, { scheduledAt: AT.replace('T10', 'T11') })).status).toBe(409);
+    // The stored accounts are part of the hash: a row that gained one covers nothing.
+    await t.adminQuery(`update approvals set also_channel_ids = also_channel_ids || to_jsonb($2::text) where brand_id = $1`, [b, p.fb2.id]);
+    const connector = new MockConnector();
+    expect((await send(b, res.body.jobs[0].id, AT, connector)).state).toBe('blocked');
+    expect(connector.calls).toHaveLength(0);
+  });
+
+  it('is all or nothing: one refused account, a wrong payload or a time out of hours approves and schedules none', async () => {
+    const b = await t.makeBrand();
+    const p = await readyPost(b);
+    const go = (o: object) => call('POST', `/brands/${b}/publish/post`, { draftId: p.id, payloadHash: p.payloadHash, channelIds: [p.fb.id, p.ig.id], scheduledAt: AT, ...o });
+    expect((await go({ payloadHash: 'a'.repeat(64) })).body.error.code).toBe('changed');
+    await call('PUT', `/brands/${b}/publish/settings`, { windowStart: 11, windowEnd: 24, maxAttempts: 3 });
+    const late = await go({});
+    expect(late.status).toBe(400);
+    expect(late.body.error.message).toMatch(/outside the publishing hours/);
+    await call('PUT', `/brands/${b}/publish/settings`, { windowStart: 0, windowEnd: 24, maxAttempts: 3 });
+    await call('PATCH', `/brands/${b}/publish/channels/${p.ig.id}`, { status: 'disabled' });
+    expect((await go({})).status).toBe(409);
+    expect(await approvalsOf(b)).toHaveLength(0);
+    expect(await jobsOf(b)).toHaveLength(0);
+    expect((await go({ channelIds: [p.fb.id] })).status).toBe(201);
+    expect(await jobsOf(b)).toHaveLength(1);
+  });
+
+  it('does not let a person approve their own post while the brand has not allowed it', async () => {
+    const b = await t.makeBrand();
+    const p = await readyPost(b, false);
+    const res = await call('POST', `/brands/${b}/publish/post`, { draftId: p.id, payloadHash: p.payloadHash, channelIds: [p.fb.id] });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toMatch(/Another person must approve/);
+    expect(await jobsOf(b)).toHaveLength(0);
   });
 });

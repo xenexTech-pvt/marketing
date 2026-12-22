@@ -111,6 +111,7 @@ const BODY: Record<string, unknown> = {
   'POST /api/brands/:brandId/publish/channels': { platform: 'facebook', accountName: '@page' },
   'PATCH /api/brands/:brandId/publish/channels/:id': { status: 'connected' },
   'POST /api/brands/:brandId/publish/jobs': { draftId: '$draft', channelId: '$channel', scheduledAt: AT },
+  'POST /api/brands/:brandId/publish/post': { draftId: '$draft', payloadHash: HASH, channelIds: ['$channel'], scheduledAt: AT },
   'POST /api/brands/:brandId/publish/jobs/:id/reschedule': { scheduledAt: AT },
   'POST /api/brands/:brandId/publish/jobs/:id/confirm-manual': { url: 'https://x.com/1' },
   'POST /api/brands/:brandId/publish/jobs/:id/resolve-unknown': { posted: false },

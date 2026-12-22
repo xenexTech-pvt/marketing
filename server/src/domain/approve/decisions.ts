@@ -134,18 +134,21 @@ export const destinations: { channelOf(tx: Tx, brandId: string, channelId: strin
   },
 };
 
-/** The destination an approval binds to, checked: the brand's own connected account for the draft's channel, and an instant that the approval outlasts. */
-async function destinationOf(tx: Tx, brandId: string, ctx: RuleContext, d: ReadyDraft, i: { channelId: string; scheduledAt: string }): Promise<Destination> {
-  if (!isUuid(i.channelId)) throw new ValidationError('The destination account is not a channel id');
+/** The destination an approval binds to, checked: the brand's own connected accounts for the draft's channels, and an instant that the approval outlasts. */
+async function destinationOf(tx: Tx, brandId: string, ctx: RuleContext, d: ReadyDraft, i: { channelId: string; alsoChannelIds?: string[]; scheduledAt: string }): Promise<Destination> {
+  const ids = [...new Set([i.channelId, ...(i.alsoChannelIds ?? [])].map((c) => c.toLowerCase()))];
+  if (!ids.every(isUuid)) throw new ValidationError('The destination account is not a channel id');
   const at = new Date(i.scheduledAt);
   if (Number.isNaN(at.getTime())) throw new ValidationError('The scheduled time is not a date and time');
-  const channel = await destinations.channelOf(tx, brandId, i.channelId);
-  if (!channel) throw new NotFoundError('channel', i.channelId);
-  if (channel.platform !== null && !(d.channels ?? [d.channel]).includes(channel.platform))
-    throw new ConflictError(`That account is on ${channel.platform}; this draft is for ${(d.channels ?? [d.channel]).join(' and ')}`);
-  if (channel.status !== 'connected') throw new ConflictError('That account is not connected');
+  for (const id of ids) {
+    const channel = await destinations.channelOf(tx, brandId, id);
+    if (!channel) throw new NotFoundError('channel', id);
+    if (channel.platform !== null && !(d.channels ?? [d.channel]).includes(channel.platform))
+      throw new ConflictError(`That account is on ${channel.platform}; this draft is for ${(d.channels ?? [d.channel]).join(' and ')}`);
+    if (channel.status !== 'connected') throw new ConflictError('That account is not connected');
+  }
   if (at.getTime() > expiryFor(ctx, d).getTime()) throw new ConflictError('This approval would expire before that time: pick an earlier time, or renew the fact or rights that expire first');
-  return { channelId: i.channelId.toLowerCase(), scheduledAt: at };
+  return { channelId: ids[0]!, alsoChannelIds: ids.slice(1), scheduledAt: at };
 }
 
 /** The hash an approval stores: the draft's payload with its destination. */
@@ -153,7 +156,7 @@ const boundHash = (d: ReadyDraft, dest: Destination) => payloadHash(payloadOf(d,
 
 function approvalOf(ctx: RuleContext, brandId: string, d: ReadyDraft, dest: Destination, note: string | undefined, bulkId: string | null, seq: number): NewDecision {
   return {
-    brandId, objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, seq, payloadHash: boundHash(d, dest), channelId: dest.channelId,
+    brandId, objectType: 'studio_draft', objectId: d.id, objectVersion: d.currentVersion, seq, payloadHash: boundHash(d, dest), channelId: dest.channelId, alsoChannelIds: dest.alsoChannelIds ?? [],
     scheduledAt: new Date(instantOf(dest.scheduledAt)), decision: 'approved',
     risk: riskOfDraft(ctx, d).risk, reviewNote: note?.trim() || null, decidedBy: currentActor(), decidedAt: ctx.now, expiresAt: expiryFor(ctx, d), bulkId,
   };
@@ -164,7 +167,7 @@ export async function recordView(tx: Tx, brandId: string, draftId: string, versi
 }
 
 export async function approve(
-  tx: Tx, brandId: string, i: { draftId: string; payloadHash: string; channelId: string; scheduledAt: string; reviewNote?: string }, facts: ApprovedFact[], studio?: StudioReads,
+  tx: Tx, brandId: string, i: { draftId: string; payloadHash: string; channelId: string; alsoChannelIds?: string[]; scheduledAt: string; reviewNote?: string }, facts: ApprovedFact[], studio?: StudioReads,
 ): Promise<Approval> {
   studio ??= await studioReads();
   const ctx = await ruleContext(tx, brandId, facts);
@@ -268,7 +271,7 @@ export async function history(tx: Tx, brandId: string, draftId: string): Promise
 
 /**
  * The gate: the draft's latest decision (highest version, then highest seq) when it is an approval that is valid right now, else null.
- * With a destination (what Publish is about to send to), the approval must have been given for that account and that exact instant:
+ * With a destination (what Publish is about to send to), the approval must have been given for that account (or name it among several) and that exact instant:
  * a job moved to another time or another account is not covered, and an approval that stored no destination covers none.
  */
 export async function validApproval(
@@ -276,7 +279,7 @@ export async function validApproval(
 ): Promise<Approval | null> {
   const [latest] = await history(tx, brandId, draftId);
   if (latest?.decision !== 'approved') return null;
-  if (destination && (latest.channelId?.toLowerCase() !== destination.channelId.toLowerCase() || latest.scheduledAt?.getTime() !== new Date(destination.scheduledAt).getTime())) return null;
+  if (destination && (![latest.channelId, ...latest.alsoChannelIds].some((c) => c?.toLowerCase() === destination.channelId.toLowerCase()) || latest.scheduledAt?.getTime() !== new Date(destination.scheduledAt).getTime())) return null;
   studio ??= await studioReads();
   const ctx = await ruleContext(tx, brandId, facts);
   const d = await draftOf(studio, tx, brandId, draftId, ctx.facts);

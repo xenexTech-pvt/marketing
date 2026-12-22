@@ -7,10 +7,12 @@ export type Payload = {
   kind: string; content: unknown; renders: { ratio: string; sha256: string; index?: number }[];
   /** The account it goes to and the exact instant, both as an approval binds them. Absent from the hash a screen holds. */
   channelId?: string; scheduledAt?: string;
+  /** The other accounts of the same approval, sorted. Absent when there is only one, so the hash of a one-account approval never changes. */
+  alsoChannelIds?: string[];
 };
 
-/** Where and when an approval lets the draft go out. */
-export type Destination = { channelId: string; scheduledAt: Date | string };
+/** Where and when an approval lets the draft go out: one account, or several at the same instant. */
+export type Destination = { channelId: string; scheduledAt: Date | string; alsoChannelIds?: string[] };
 
 /** An instant in one form, so the hash does not depend on how the time was written. */
 export const instantOf = (t: Date | string) => new Date(t).toISOString();
@@ -26,6 +28,7 @@ export function payloadOf(d: ReadyDraft, dest?: Destination): Payload | null {
     objectType: 'studio_draft', objectId: d.id, version: d.currentVersion, channel: d.channel, day: d.day, kind: d.kind,
     content: d.content, renders: d.renders.map((r) => ({ ratio: r.ratio, sha256: r.sha256, index: r.index })),
     ...(dest ? { channelId: dest.channelId.toLowerCase(), scheduledAt: instantOf(dest.scheduledAt) } : {}),
+    ...(dest?.alsoChannelIds?.length ? { alsoChannelIds: dest.alsoChannelIds.map((c) => c.toLowerCase()).sort() } : {}),
   };
 }
 

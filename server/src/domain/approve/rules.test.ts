@@ -27,7 +27,7 @@ const draft = (over: Partial<ReadyDraft> = {}): ReadyDraft => ({
 const approval = (over: Partial<Approval> = {}): Approval => ({
   id: 'x', tenantId: 't', brandId: 'b', objectType: 'studio_draft', objectId: ID, objectVersion: 3, seq: 1, payloadHash: payloadHash(payloadOf(draft())!),
   decision: 'approved', reason: null, risk: 'low', reviewNote: null, decidedBy: 'operator', decidedAt: NOW,
-  expiresAt: new Date(NOW.getTime() + 14 * DAY), bulkId: null, channelId: null, scheduledAt: null, createdAt: NOW, ...over,
+  expiresAt: new Date(NOW.getTime() + 14 * DAY), bulkId: null, channelId: null, alsoChannelIds: [], scheduledAt: null, createdAt: NOW, ...over,
 });
 const state = (over: Partial<Parameters<typeof approvalState>[0]> = {}) =>
   approvalState({ latest: approval(), draft: draft(), now: NOW, paused: false, approvedFactIds: new Set([F1]), assetsWithRights: new Set([A1]), ...over });

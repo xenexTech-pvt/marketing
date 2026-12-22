@@ -21,7 +21,7 @@ const HIGH_IN_BULK = 'high risk: approve it on its own with a review note';
 
 export const toDecision = (a: Approval): Decision => ({
   id: a.id, draftId: a.objectId, version: a.objectVersion, decision: a.decision, payloadHash: a.payloadHash, risk: a.risk, reason: a.reason,
-  channelId: a.channelId, scheduledAt: a.scheduledAt?.toISOString() ?? null, reviewNote: a.reviewNote, decidedBy: a.decidedBy, decidedAt: a.decidedAt.toISOString(), expiresAt: a.expiresAt?.toISOString() ?? null, bulkId: a.bulkId,
+  channelId: a.channelId, alsoChannelIds: a.alsoChannelIds, scheduledAt: a.scheduledAt?.toISOString() ?? null, reviewNote: a.reviewNote, decidedBy: a.decidedBy, decidedAt: a.decidedAt.toISOString(), expiresAt: a.expiresAt?.toISOString() ?? null, bulkId: a.bulkId,
 });
 
 function excerptOf(content: unknown): string {
