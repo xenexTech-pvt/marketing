@@ -6,7 +6,7 @@ import { openaiImages } from './openai-images.ts';
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 const answer = (body: unknown, status = 200) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 const ask = (fetchFn: typeof fetch) =>
-  openaiImages({ apiKey: 'k', modelId: 'gpt-image-1', prompt: 'p', aspectRatio: '4:5', count: 2, quality: 'medium' }, fetchFn);
+  openaiImages({ apiKey: 'k', modelId: 'gpt-image-2.6-flare', prompt: 'p', aspectRatio: '4:5', count: 2, quality: 'medium' }, fetchFn);
 
 describe('openaiImages', () => {
   it('posts model, prompt, n, size and quality to /v1/images/generations', async () => {
@@ -18,7 +18,7 @@ describe('openaiImages', () => {
     await ask(fetchFn);
     expect(seen!.url).toBe('https://api.openai.com/v1/images/generations');
     expect((seen!.init.headers as Record<string, string>).Authorization).toBe('Bearer k');
-    expect(JSON.parse(seen!.init.body as string)).toEqual({ model: 'gpt-image-1', prompt: 'p', n: 2, size: '1024x1536', quality: 'medium' });
+    expect(JSON.parse(seen!.init.body as string)).toEqual({ model: 'gpt-image-2.6-flare', prompt: 'p', n: 2, size: '1024x1536', quality: 'medium' });
   });
 
   it('decodes data[].b64_json as a PNG and reports no provider cost', async () => {

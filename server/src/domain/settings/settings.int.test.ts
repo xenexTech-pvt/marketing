@@ -39,7 +39,7 @@ describe('models', () => {
     const byId = Object.fromEntries(r.body.models.map((m: any) => [m.id, m]));
     expect(byId['deepseek:deepseek-chat']).toMatchObject({ kind: 'text', configured: true, price: { unit: '1M tokens', input: { usd: '0.1400' }, output: { usd: '0.2800' } } });
     expect(byId['deepseek:deepseek-chat'].licence).toBeTruthy();
-    expect(byId['openai:gpt-image-1']).toMatchObject({ kind: 'image', price: { unit: 'picture', input: { usd: '0.0420' }, output: null } });
+    expect(byId['openai:gpt-image-2.6-flare']).toMatchObject({ kind: 'image', price: { unit: 'picture', input: { usd: '0.0470' }, output: null } });
     expect(byId['mock']).toBeUndefined();
     expect(byId['image:mock']).toBeUndefined();
     expect(r.body.tasks.map((x: any) => x.task)).toEqual(['research', 'copy', 'images']);
@@ -54,10 +54,10 @@ describe('models', () => {
     expect((await set(a, 'research', 'deepseek:deepseek-chat')).body.tasks.find((x: any) => x.task === 'research')).toMatchObject({ choice: 'deepseek:deepseek-chat', usingDefault: false });
     expect((await call('GET', `/brands/${b}/settings/models`)).body.tasks.find((x: any) => x.task === 'research').choice).toBeNull();
     expect((await set(a, 'copy', 'nope')).status).toBe(400);
-    expect((await set(a, 'copy', 'openai:gpt-image-1')).status).toBe(400);
+    expect((await set(a, 'copy', 'openai:gpt-image-2.6-flare')).status).toBe(400);
     expect((await set(a, 'images', 'deepseek:deepseek-chat')).status).toBe(400);
     config.OPENAI_API_KEY = undefined;
-    expect((await set(a, 'images', 'openai:gpt-image-1')).status).toBe(409);
+    expect((await set(a, 'images', 'openai:gpt-image-2.6-flare')).status).toBe(409);
     expect((await set(a, 'research', null)).body.tasks.find((x: any) => x.task === 'research').choice).toBeNull();
     expect((await t.adminQuery(`select 1 from audit_events where brand_id = $1 and action = 'settings.model.set'`, [a])).length).toBe(2);
   });
@@ -75,11 +75,11 @@ describe('models', () => {
   it("imagesFor uses the brand's picture model, but never replaces a mock IMAGE_MODEL", async () => {
     const brand = await t.makeBrand();
     config.OPENAI_API_KEY = 'k';
-    expect((await call('PUT', `/brands/${brand}/settings/models`, { task: 'images', model: 'openai:gpt-image-1' })).status).toBe(200);
+    expect((await call('PUT', `/brands/${brand}/settings/models`, { task: 'images', model: 'openai:gpt-image-2.6-flare' })).status).toBe(200);
     config.IMAGE_MODEL = 'mock';
     expect((await imagesFor(brand)).name).toBe('mock');
     config.IMAGE_MODEL = undefined;
-    expect((await imagesFor(brand)).name).toBe('openai:gpt-image-1');
+    expect((await imagesFor(brand)).name).toBe('openai:gpt-image-2.6-flare');
     const other = await t.makeBrand();
     await expect(imagesFor(other)).rejects.toMatchObject({ status: 503 });
   });

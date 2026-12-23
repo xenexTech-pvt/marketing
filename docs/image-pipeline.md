@@ -5,7 +5,7 @@ Decided with the owner on 2026-12-21. The budget is small (about USD 10 of OpenA
 ## Decisions
 
 - **One picture per generation.** A Generate makes one picture. Another picture is another priced Generate. `PICTURE_COUNT` becomes 1 and the count field goes from the API and the UI.
-- **Medium quality only** (`openai:gpt-image-1`, `quality: medium`). No low-quality drafts.
+- **Medium quality only** (`openai:gpt-image-2.6-flare`, `quality: medium`; it was `gpt-image-1` until OpenAI shut that down on 2026-10-23). No low-quality drafts.
 - **Slide by slide.** Each slide has its own Generate. No whole-carousel run.
 - **Library first.** Before Generate is offered, the brand's own photos are ranked against the slide's brief and the best are suggested. Using one costs nothing.
 - **Art-director step.** The text model turns the slide's brief into a shot spec. The operator sees it, can edit it, and then pays for the picture.

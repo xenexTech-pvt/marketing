@@ -28,9 +28,10 @@ const models: Record<string, ModelEntry> = {
   // Image models, priced as one input "token" per picture: USD 0.03 a picture is 30000 per million. Keyed `image:<IMAGE_MODEL>`.
   // qwen/qwen-image-3 was USD 0.03 a picture at 1K or 2K on OpenRouter on 2026-12-13; check it against the model's page before changing.
   'image:openrouter:qwen/qwen-image-3': { provider: 'openrouter', modelId: 'qwen/qwen-image-3', inUsdPerM: '30000', outUsdPerM: '0' },
-  // gpt-image-1 at medium quality, 1024x1024, was USD 0.042 on OpenAI's model page on 2026-12-17 (larger sizes cost more: check
-  // the page). OpenAI may retire this model: confirm it is current before the first paid run.
-  'image:openai:gpt-image-1': { provider: 'openai', modelId: 'gpt-image-1', inUsdPerM: '42000', outUsdPerM: '0' },
+  // OpenAI's guide on 2026-12-23: a medium 1024x1024 picture is 1,449 output tokens at USD 30 per million (USD 0.0435), the other
+  // two sizes less. The prompt is extra (USD 5 per million), so the price is rounded up to USD 0.047 to cover it.
+  // OpenAI retires image models within months (gpt-image-1 stopped on 2026-10-23): read its deprecations page when a call says the model does not exist.
+  'image:openai:gpt-image-2.6-flare': { provider: 'openai', modelId: 'gpt-image-2.6-flare', inUsdPerM: '47000', outUsdPerM: '0' },
   'image:mock': { provider: 'mock', modelId: 'image', inUsdPerM: '30000', outUsdPerM: '0' },
   'image:mock-single': { provider: 'mock', modelId: 'image-single', inUsdPerM: '30000', outUsdPerM: '0' },
 };
@@ -51,9 +52,9 @@ const imageModels: Record<string, Omit<ImageModelEntry, 'costKey' | 'name'>> = {
     licence: "AI-generated with Qwen Image 3 (Alibaba Cloud) through OpenRouter; the rights in it follow the model provider's terms",
   },
   // OpenAI's terms for outputs were not read when this entry was added, so commercialUse is not claimed. Read them before the pilot relies on it.
-  'openai:gpt-image-1': {
-    provider: 'openai', modelId: 'gpt-image-1', maxPerCall: 4, quality: 'medium',
-    licence: "AI-generated with OpenAI gpt-image-1; the rights in it follow OpenAI's terms",
+  'openai:gpt-image-2.6-flare': {
+    provider: 'openai', modelId: 'gpt-image-2.6-flare', maxPerCall: 4, quality: 'medium',
+    licence: "AI-generated with OpenAI gpt-image-2.6-flare; the rights in it follow OpenAI's terms",
   },
   mock: { provider: 'mock', modelId: 'image', maxPerCall: 4, licence: 'Test picture', commercialUse: true },
   'mock-single': { provider: 'mock', modelId: 'image-single', maxPerCall: 1, licence: 'Test picture', commercialUse: true },

@@ -10,12 +10,12 @@ const models = (choice: string | null = null, capNpr = '5000.00') => ({
   tasks: [
     { task: 'research', label: 'Research', description: 'Reading competitor pages.', choice: null, effective: 'anthropic:claude-opus-5-5', usingDefault: true, fallback: null },
     { task: 'copy', label: 'Copy', description: 'Captions and plans.', choice, effective: choice ?? 'anthropic:claude-opus-5-5', usingDefault: choice === null, fallback: null },
-    { task: 'images', label: 'Images', description: 'Pictures for slides.', choice: 'openai:gpt-image-1', effective: null, usingDefault: true, fallback: 'openai:gpt-image-1 cannot run: its provider key is not set on the server, so no model runs instead' },
+    { task: 'images', label: 'Images', description: 'Pictures for slides.', choice: 'openai:gpt-image-2.6-flare', effective: null, usingDefault: true, fallback: 'openai:gpt-image-2.6-flare cannot run: its provider key is not set on the server, so no model runs instead' },
   ],
   models: [
     { id: 'anthropic:claude-opus-5-5', kind: 'text', provider: 'anthropic', label: 'claude-opus-5-5', price: { unit: '1M tokens', input: { usd: '4.0000', npr: '620.32' }, output: { usd: '20.0000', npr: '3101.60' } }, licence: "Output rights follow Anthropic's terms; not yet reviewed for the pilot", commercialUse: null, configured: true, serverDefault: true },
     { id: 'deepseek:deepseek-chat', kind: 'text', provider: 'deepseek', label: 'deepseek-chat', price: { unit: '1M tokens', input: { usd: '0.1400', npr: '21.71' }, output: { usd: '0.2800', npr: '43.42' } }, licence: "Output rights follow DeepSeek's terms; not yet reviewed for the pilot", commercialUse: null, configured: true, serverDefault: false },
-    { id: 'openai:gpt-image-1', kind: 'image', provider: 'openai', label: 'gpt-image-1', price: { unit: 'picture', input: { usd: '0.0420', npr: '6.51' }, output: null }, licence: "AI-generated with OpenAI gpt-image-1; the rights in it follow OpenAI's terms", commercialUse: null, configured: false, serverDefault: false },
+    { id: 'openai:gpt-image-2.6-flare', kind: 'image', provider: 'openai', label: 'gpt-image-2.6-flare', price: { unit: 'picture', input: { usd: '0.0470', npr: '7.29' }, output: null }, licence: "AI-generated with OpenAI gpt-image-2.6-flare; the rights in it follow OpenAI's terms", commercialUse: null, configured: false, serverDefault: false },
   ],
   cap: { month: '2026-11', cap: money(capNpr), spent: money('1000.00'), remaining: money('4000.00'), source: capNpr === '5000.00' ? 'server' : 'owner', serverDefault: '5000' },
 });
@@ -43,7 +43,7 @@ async function open(page: Page, path: string, state: { copy?: string | null; tes
       if (req.method() === 'PUT') {
         const body = req.postDataJSON();
         state.sent.push(body);
-        if (body.model === 'openai:gpt-image-1') return send({ error: { code: 'conflict', message: 'The server has no key for openai: add it before choosing this model' } }, 409);
+        if (body.model === 'openai:gpt-image-2.6-flare') return send({ error: { code: 'conflict', message: 'The server has no key for openai: add it before choosing this model' } }, 409);
         state.copy = body.model;
       }
       return send(models(state.copy ?? null, state.cap));
@@ -80,7 +80,7 @@ test.describe('settings', () => {
     await expect(text.getByRole('row', { name: /deepseek:deepseek-chat/ })).toContainText('not yet reviewed');
     await expect(text.getByRole('row', { name: /claude-opus-5-5/ })).toContainText('server default');
     const pics = page.locator('section', { has: page.getByRole('heading', { name: 'Picture models' }) });
-    await expect(pics.getByRole('row', { name: /gpt-image-1/ })).toContainText('Missing');
+    await expect(pics.getByRole('row', { name: /gpt-image-2\.6-flare/ })).toContainText('Missing');
     await expect(page.getByText('No model can run this')).toBeVisible();
     const cap = page.locator('section', { has: page.getByRole('heading', { name: 'Monthly cap' }) });
     await expect(cap).toContainText('NPR 5,000.00');
