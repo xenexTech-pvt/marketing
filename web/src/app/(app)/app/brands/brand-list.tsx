@@ -44,7 +44,7 @@ export function BrandList() {
           {brands.data.map((b) => (
             <li key={b.id}>
               <Link
-                href={`/app/b/${b.id}/brand`}
+                href={`/app/b/${b.id}`}
                 className="group flex items-center gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-[color-mix(in_oklab,var(--theme-ink)_4%,transparent)] focus-visible:-outline-offset-2 sm:px-5"
               >
                 <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-surface font-semibold text-brand">

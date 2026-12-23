@@ -15,7 +15,7 @@ export function ModuleTabs({ name, path, tabs }: { name: string; path: string; t
   const base = `/app/b/${brandId}/${path}`;
   const claimed = tabs.slice(1).find(([to]) => pathname.startsWith(base + to));
   return (
-    <nav aria-label={name} className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label={name} className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
       {tabs.map(([to, label], i) => {
         const here = i === 0 ? !claimed : claimed?.[0] === to;
         return (

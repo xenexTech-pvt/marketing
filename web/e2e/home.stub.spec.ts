@@ -49,7 +49,8 @@ async function stub(page: Page, home: object) {
 
 test('Home leads with Create a post, then the three most urgent things, and folds the rest and most of the menu away', async ({ page }) => {
   await stub(page, busy);
-  await page.goto(at(''));
+  await page.goto('/app/brands');
+  await page.getByRole('list', { name: 'Brands' }).getByRole('link').click(); // a brand opens on Home
   await expect(page.getByRole('heading', { level: 1, name: 'What do you want to do?' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a post' })).toHaveAttribute('href', at('/publish/new'));
   const rows = page.locator('article[data-urgency]');
