@@ -20,7 +20,7 @@ export function ResultsView() {
     <>
       <PageHeader
         title="Results"
-        description="What each published post reached. A number the platform did not report shows as a dash, never as zero, and every number says whether it was fetched or typed."
+        description="How your posts are doing. A dash means the platform gave no number."
         actions={
           <>
             <PeriodSelect days={days} onChange={setDays} />
@@ -33,8 +33,8 @@ export function ResultsView() {
       <Async q={q} what="results" rows={5}>
         {(o) =>
           o.posts.length === 0 ? (
-            <StateBlock state="empty" title="No results yet" action={<Link href={`/app/b/${brandId}/publish`} className="btn btn-primary">Open Publish</Link>}>
-              Results appear after the first post is published and its numbers are fetched or typed in. Nothing here is sample data.
+            <StateBlock state="empty" title="No results yet" action={<Link href={`/app/b/${brandId}/publish/new`} className="btn btn-primary">Create a post</Link>}>
+              After you post, you can see here how many people saw it.
             </StateBlock>
           ) : (
             <Body o={o} brandId={brandId} />
@@ -53,9 +53,9 @@ function Body({ o, brandId }: { o: Overview; brandId: string }) {
       <SyncNotice o={o} />
       <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="This period">
         <Stat term="Reach" note={`${t.withNumbers} of ${t.posts} posts have numbers`}>{count(t.reach)}</Stat>
-        <Stat term="Engagement rate" note={`engagement ÷ reach, ${t.engagementRate.denominator.toLocaleString('en')} reached`}>{percent(t.engagementRate)}</Stat>
-        <Stat term="Link CTR" note="clicks ÷ impressions, posts that reported both">{percent(t.ctr)}</Stat>
-        <Stat term="Publishing reliability" note={`${o.reliability.published} of ${o.reliability.intended} publish actions reconciled`}>
+        <Stat term="Engagement" note={`out of ${t.engagementRate.denominator.toLocaleString('en')} people reached`}>{percent(t.engagementRate)}</Stat>
+        <Stat term="Clicked the link" note="out of all views, where both are known">{percent(t.ctr)}</Stat>
+        <Stat term="Posts sent" note={`${o.reliability.published} of ${o.reliability.intended} publish actions reconciled`}>
           {o.reliability.rate == null ? '–' : `${Math.round(o.reliability.rate * 100)}%`}
         </Stat>
       </dl>

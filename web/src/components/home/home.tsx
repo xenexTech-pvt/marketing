@@ -1,17 +1,19 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BellRing, CircleAlert, CircleCheck, CircleHelp, OctagonAlert, PauseCircle } from 'lucide-react';
+import { CircleCheck, CircleHelp, OctagonAlert, PauseCircle, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { MoneyText, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
+import { useState } from 'react';
+import { Can, MoneyText, PageHeader, StateBlock, StatusBadge, useBrandId } from '@/components/app';
 import { api, ApiError, unwrap, type Schemas } from '@/lib/api/client';
+import { JobBadge, useSummary } from '@/components/publish/lib';
+import { label } from '@/lib/labels';
 import { NAV } from '@/nav';
 
 type Home = Schemas['Home'];
 type Item = Schemas['HomeItem'];
-type Urgency = Item['urgency'];
 
-const MODULE_NAME: Record<Schemas['HomeModule'], string> = { publish: 'Publish', approve: 'Approve', studio: 'Studio', plan: 'Plan', research: 'Research', brand: 'Brand' };
+const MODULE_NAME: Record<Schemas['HomeModule'], string> = { publish: 'Posts', approve: 'Approve', studio: 'Studio', plan: 'Plan', research: 'Research', brand: 'Brand' };
 const NAV_ID: Record<Schemas['HomeModule'], string> = { publish: 'publish', approve: 'approve', studio: 'studio', plan: 'plan', research: 'research', brand: 'brand' };
 
 /** What the one button says, by kind. Unknown kinds fall back to Open. */
@@ -22,13 +24,6 @@ const ACTION: Record<string, string> = {
   observations_new: 'See what changed', opportunities_new: 'Decide', facts_conflicts: 'Resolve', facts_review: 'Review the facts',
   readiness_gates: 'Fix it', readiness_missing: 'See what is missing', setup_import: 'Add sources', setup_channels: 'Choose channels', setup_competitor: 'Add a competitor',
 };
-
-const GROUPS: { urgency: Urgency; heading: string }[] = [
-  { urgency: 'now', heading: 'Needs you now' },
-  { urgency: 'today', heading: 'Today' },
-  { urgency: 'soon', heading: 'Coming up' },
-  { urgency: 'later', heading: 'When you have time' },
-];
 
 export function useHome(brandId: string) {
   return useQuery({
@@ -50,16 +45,10 @@ export function Home() {
   const q = useHome(brandId);
   return (
     <>
-      <PageHeader
-        title="Today"
-        description="What needs your attention across Prachaar, most urgent first."
-        actions={
-          <>
-            <Link href={`/app/b/${brandId}/plan/campaigns`} className="btn btn-secondary">New campaign</Link>
-            <Link href={`/app/b/${brandId}/approve`} className="btn btn-primary">Review approvals</Link>
-          </>
-        }
-      />
+      <PageHeader title="What do you want to do?" />
+      <Can need="editor">
+        <Link href={`/app/b/${brandId}/publish/new`} className="btn btn-primary mb-8 h-16 w-full max-w-xl text-lg"><Plus className="size-5" aria-hidden />Create a post</Link>
+      </Can>
       {q.isPending ? <StateBlock state="loading" title="Loading today’s work" rows={4} /> : null}
       {q.isError ? (
         <StateBlock
@@ -86,28 +75,71 @@ function Loaded({ h }: { h: Home }) {
         </StateBlock>
       ) : null}
 
-      <Kpis h={h} />
+      <Needs h={h} />
+      <Latest h={h} />
 
-      <section aria-labelledby="queue-h" className="grid gap-6">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 id="queue-h" className="text-xl font-semibold">The queue</h2>
-          <p className="text-sm text-muted">Times are in {tz}.</p>
+      <details className="border-t border-line pt-4">
+        <summary className="cursor-pointer py-2 font-semibold">Numbers and details</summary>
+        <div className="grid gap-8 pt-4">
+          <Kpis h={h} />
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+            <div className="grid gap-8">
+              <Activity h={h} />
+              <Modules h={h} />
+            </div>
+            <div className="grid gap-8">
+              <Readiness h={h} />
+              <Unresolved h={h} />
+              <Costs h={h} />
+            </div>
+          </div>
         </div>
-        {h.items.length === 0 ? <Nothing h={h} /> : GROUPS.map((g) => <Group key={g.urgency} g={g} items={h.items.filter((i) => i.urgency === g.urgency)} h={h} />)}
-      </section>
-
-      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-        <div className="grid gap-8">
-          <Activity h={h} />
-          <Modules h={h} />
-        </div>
-        <div className="grid gap-8">
-          <Readiness h={h} />
-          <Unresolved h={h} />
-          <Costs h={h} />
-        </div>
-      </div>
+      </details>
     </div>
+  );
+}
+
+const SHOWN = 3;
+
+/** What needs the owner, most urgent first: three at once, the rest one press away. */
+function Needs({ h }: { h: Home }) {
+  const [all, setAll] = useState(false);
+  const items = all ? h.items : h.items.slice(0, SHOWN);
+  return (
+    <section aria-labelledby="queue-h" className="grid max-w-3xl gap-3">
+      <h2 id="queue-h" className="text-xl font-semibold">Needs you</h2>
+      {items.length ? <ol className="panel divide-y divide-line">{items.map((i) => <Row key={`${i.kind}-${i.module}`} i={i} h={h} />)}</ol> : (
+        <p className="panel flex items-center gap-2.5 p-4"><CircleCheck className="size-5 shrink-0 text-success" aria-hidden />You are all caught up.</p>
+      )}
+      {h.items.length > SHOWN ? <button type="button" aria-expanded={all} className="btn btn-quiet justify-self-start" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${h.items.length}`}</button> : null}
+    </section>
+  );
+}
+
+/** Posts that need someone, the next to go out and the last that did. Left out when there are none or Publish does not answer. */
+function Latest({ h }: { h: Home }) {
+  const s = useSummary(h.brand.id).data;
+  if (!s) return null;
+  const every = [...s.attention, ...s.manualNow, ...s.upcoming.slice(0, 3), ...s.published];
+  const jobs = every.filter((j, i) => every.findIndex((x) => x.id === j.id) === i).slice(0, 5);
+  if (!jobs.length) return null;
+  return (
+    <section aria-labelledby="posts-h" className="grid max-w-3xl gap-3">
+      <h2 id="posts-h" className="text-xl font-semibold">Your posts</h2>
+      <ul className="panel divide-y divide-line">
+        {jobs.map((j) => (
+          <li key={j.id}>
+            <Link href={`/app/b/${h.brand.id}/publish/jobs/${j.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-[color-mix(in_oklab,var(--theme-ink)_4%,transparent)]">
+              <span className="grid min-w-0 flex-1 basis-56">
+                <span className="line-clamp-1 font-medium break-words">{j.excerpt ?? 'Post'}</span>
+                <span className="text-sm text-muted">{j.channel ? label(j.channel.platform) : 'Removed account'} · {when(j.dueAt, h.brand.timezone)}</span>
+              </span>
+              <JobBadge state={j.state} />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -238,106 +270,27 @@ function PausedBanner({ h }: { h: Home }) {
   );
 }
 
-function Group({ g, items, h }: { g: { urgency: Urgency; heading: string }; items: Item[]; h: Home }) {
-  if (!items.length) return null;
-  const quiet = g.urgency === 'later';
-  return (
-    <div className="grid gap-3">
-      <h3 className={quiet ? 'text-sm font-semibold text-muted' : g.urgency === 'now' ? 'text-lg font-semibold text-danger' : 'text-base font-semibold'}>{g.heading}</h3>
-      <ol className={quiet ? 'divide-y divide-line border-y border-line' : 'grid gap-3'}>
-        {items.map((i) => <Row key={`${i.kind}-${i.module}`} i={i} h={h} />)}
-      </ol>
-    </div>
-  );
-}
-
 function Row({ i, h }: { i: Item; h: Home }) {
   const tz = h.brand.timezone;
   const overdue = i.due !== null && Date.parse(i.due) < Date.parse(h.now) && (i.urgency === 'now' || i.urgency === 'today');
-  const action = ACTION[i.kind] ?? 'Open';
-  const due = i.due ? (
-    <p className={`text-sm num ${overdue ? 'font-semibold text-danger' : 'text-muted'}`}>
-      {overdue ? 'Overdue: was due ' : 'Due '}{when(i.due, tz)} <span className="text-muted">({tz})</span>
-    </p>
-  ) : null;
-  const button = (cls: string) => (
-    <Link href={i.href} className={`btn ${cls} shrink-0 ${i.urgency === 'later' ? '' : 'max-sm:w-full'}`}>
-      {action}<span className="sr-only">: {i.title}</span><ArrowRight className="size-4" aria-hidden />
-    </Link>
-  );
-  const text = (titleCls: string) => (
-    <div className="grid min-w-0 flex-1 gap-1">
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className={`${titleCls} break-words`}>{i.title}</span>
-        <span className="rounded-full bg-[color-mix(in_oklab,var(--theme-ink)_7%,transparent)] px-2 py-0.5 text-xs font-medium text-muted">{MODULE_NAME[i.module]}</span>
-      </p>
-      <p className={`break-words ${i.urgency === 'later' ? 'text-sm text-muted' : 'text-muted'}`}><span className="font-semibold text-ink">Why now: </span>{i.detail}</p>
-      {due}
-    </div>
-  );
-  if (i.urgency === 'now')
-    return (
-      <li>
-        <article data-urgency="now" className="flex flex-wrap items-start gap-x-4 gap-y-4 rounded-lg border-2 border-danger bg-[color-mix(in_oklab,var(--theme-danger)_8%,var(--color-panel))] p-5 sm:flex-nowrap">
-          <span className="grid size-10 shrink-0 place-items-center rounded-md bg-danger text-bg" aria-hidden><OctagonAlert className="size-5" /></span>
-          {text('text-lg font-semibold')}
-          {button('btn-primary')}
-        </article>
-      </li>
-    );
-  if (i.urgency === 'later')
-    return (
-      <li>
-        <article data-urgency="later" className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:flex-nowrap">
-          {text('font-medium')}
-          {button('btn-quiet')}
-        </article>
-      </li>
-    );
   return (
     <li>
-      <article data-urgency={i.urgency} className="panel flex flex-wrap items-start gap-x-4 gap-y-3 p-4 sm:flex-nowrap">
-        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-[color-mix(in_oklab,var(--theme-highlight)_30%,transparent)]" aria-hidden>
-          {i.urgency === 'today' ? <BellRing className="size-4" /> : <CircleAlert className="size-4" />}
-        </span>
-        {text('font-semibold')}
-        {button(i.urgency === 'today' ? 'btn-primary' : 'btn-secondary')}
+      <article data-urgency={i.urgency} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+        <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
+          <p className="flex items-start gap-2 font-semibold break-words">{i.urgency === 'now' ? <><OctagonAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden /><span className="sr-only">Urgent: </span></> : null}{i.title}</p>
+          <p className="text-sm break-words text-muted">{i.detail}</p>
+          {i.due ? <p className={`num text-sm ${overdue ? 'font-semibold text-danger' : 'text-muted'}`}>{overdue ? 'Overdue: was due ' : 'Due '}{when(i.due, tz)}</p> : null}
+        </div>
+        <Link href={i.href} className="btn btn-secondary shrink-0 max-sm:w-full">{ACTION[i.kind] ?? 'Open'}<span className="sr-only">: {i.title}</span></Link>
       </article>
     </li>
-  );
-}
-
-function Nothing({ h }: { h: Home }) {
-  return (
-    <div className="grid gap-5">
-      <StateBlock state="empty" title="Nothing needs your attention" action={null}>
-        Every module is up to date. The queue fills up again when something needs a decision.
-      </StateBlock>
-      <div className="grid gap-2">
-        <h3 className="text-base font-semibold">Scheduled next</h3>
-        {h.upcoming.length === 0 ? (
-          <p className="text-sm text-muted">No posts are scheduled. <Link className="underline" href={`/app/b/${h.brand.id}/publish`}>Open Publish</Link> to schedule an approved draft.</p>
-        ) : (
-          <ul className="panel divide-y divide-line">
-            {h.upcoming.map((u) => (
-              <li key={u.href}>
-                <Link href={u.href} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 hover:bg-[color-mix(in_oklab,var(--theme-ink)_4%,transparent)]">
-                  <span className="min-w-0 break-words font-medium">{u.title}</span>
-                  <span className="num text-sm text-muted">{when(u.at, h.brand.timezone)} ({h.brand.timezone})</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </div>
   );
 }
 
 function Modules({ h }: { h: Home }) {
   return (
     <section aria-labelledby="mods-h" className="grid gap-3">
-      <h2 id="mods-h" className="text-xl font-semibold">The six modules</h2>
+      <h2 id="mods-h" className="text-xl font-semibold">Main areas</h2>
       <ul className="grid gap-2 grid-cols-2 xl:grid-cols-3">
         {h.modules.map((m) => {
           const Icon = NAV.find((n) => n.id === NAV_ID[m.module])!.icon;

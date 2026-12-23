@@ -195,7 +195,7 @@ export function checkDraft(i: {
   };
   for (const x of c.copies) {
     judge(x, x.language, channels.filter((ch) => !hasVariant(ch, x.language)));
-    if (!x.cta.trim()) add('missing_cta', true, `cta ${x.language}`, 'No call to action');
+    if (i.kind !== 'own' && !x.cta.trim()) add('missing_cta', true, `cta ${x.language}`, 'No call to action');
   }
   for (const v of c.variants ?? []) judge(v, `${v.language} @${v.channel}`, [v.channel]);
   if (!c.copies.length) add('missing_cta', true, 'copy', 'No call to action');
@@ -209,7 +209,7 @@ export function checkDraft(i: {
     (c.media ?? []).forEach((m, n) => {
       const photo = i.renders.find((r) => r.index === n)?.type !== 'video';
       if (!i.assetsWithRights.has(m.assetId)) add('no_rights', true, `media ${n + 1}`, 'This file cannot be used: no licence is recorded, consent is missing, the licence has expired or it was archived');
-      if (photo && !m.alt?.trim()) add('missing_alt', true, `media ${n + 1}`, `Photo ${n + 1} has no alt text`);
+      if (photo && !m.alt?.trim()) add('missing_alt', false, `media ${n + 1}`, `Photo ${n + 1} has no alt text`);
     });
     if (!i.renders.length) add('platform_fit', true, 'media', 'An own post needs 1 to 10 photos or one video');
     for (const ch of channels) {

@@ -47,29 +47,35 @@ async function stub(page: Page, home: object) {
   });
 }
 
-test('a busy queue shows every urgency in order, the now items impossible to miss, with times in the brand zone', async ({ page }) => {
+test('Home leads with Create a post, then the three most urgent things, and folds the rest and most of the menu away', async ({ page }) => {
   await stub(page, busy);
   await page.goto(at(''));
-  await expect(page.getByRole('heading', { level: 1, name: 'Today' })).toBeVisible();
-  await expect(page.getByText('Times are in Asia/Kathmandu.')).toBeVisible();
-  // the order of rows is the ranked order
-  await expect(page.locator('article[data-urgency]')).toHaveCount(8);
-  expect(await page.locator('article[data-urgency]').evaluateAll((els) => els.map((e) => e.getAttribute('data-urgency')))).toEqual(['now', 'now', 'today', 'today', 'soon', 'soon', 'later', 'later']);
-  expect(await page.locator('main h3').allTextContents()).toEqual(expect.arrayContaining(['Needs you now', 'Today', 'Coming up', 'When you have time']));
-  const now = page.locator('article[data-urgency="now"]').first();
-  await expect(now).toContainText('3 posts are ready to publish by hand');
-  await expect(now).toContainText('Overdue: was due Sat 28 Nov, 08:45 (Asia/Kathmandu)');
-  await expect(now.getByRole('link', { name: /Post and confirm/ })).toHaveAttribute('href', at('/publish'));
-  // a day with no time of its own shows the date only
-  await expect(page.locator('article[data-urgency="soon"]').first()).toContainText('Due Sun 29 Nov (Asia/Kathmandu)');
-  // now outweighs later: the now card's title is larger and heavier
-  const size = (l: ReturnType<Page['locator']>) => l.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-  expect(await size(now.locator('span.font-semibold').first())).toBeGreaterThan(await size(page.locator('article[data-urgency="later"] span.font-medium').first()));
-  if (process.env.HOME_SHOT_DESKTOP) await page.screenshot({ path: process.env.HOME_SHOT_DESKTOP, fullPage: true });
-  // below the queue: cost by module with the total, and the six modules
-  await expect(page.getByRole('heading', { name: 'AI cost this month' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'What do you want to do?' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create a post' })).toHaveAttribute('href', at('/publish/new'));
+  const rows = page.locator('article[data-urgency]');
+  const order = () => rows.evaluateAll((els) => els.map((e) => e.getAttribute('data-urgency')));
+  await expect(rows).toHaveCount(3);
+  expect(await order()).toEqual(['now', 'now', 'today']);
+  await expect(rows.first()).toContainText('3 posts are ready to publish by hand');
+  await expect(rows.first()).toContainText('Overdue: was due Sat 28 Nov, 08:45');
+  await expect(rows.first().getByRole('link', { name: /Post and confirm/ })).toHaveAttribute('href', at('/publish'));
+  await page.getByRole('button', { name: 'Show all 8' }).click();
+  await expect(rows).toHaveCount(8);
+  expect(await order()).toEqual(['now', 'now', 'today', 'today', 'soon', 'soon', 'later', 'later']);
+  await expect(page.locator('article[data-urgency="soon"]').first()).toContainText('Due Sun 29 Nov'); // a day with no time of its own shows the date only
+  // the numbers are one press away
+  await expect(page.getByRole('heading', { name: 'AI cost this month' })).toBeHidden();
+  await page.getByText('Numbers and details').click();
   await expect(page.locator('section[aria-labelledby="cost-h"]')).toContainText('NPR 244.20');
   await expect(page.locator('section[aria-labelledby="mods-h"] a')).toHaveCount(6);
-  await expect(page.locator('section[aria-labelledby="mods-h"] a').first()).toHaveAttribute('href', at('/publish'));
-});
 
+  // the menu: four items and More, which holds the rest and stays open on a page inside it
+  const nav = page.getByRole('navigation', { name: 'Product' });
+  await expect(nav.getByRole('link')).toHaveText(['Home', 'Posts', 'Messages', 'Results']);
+  const more = nav.getByRole('button', { name: 'More' });
+  await more.click();
+  await nav.getByRole('link', { name: 'Audit' }).click();
+  await expect(page).toHaveURL(new RegExp('/audit$'));
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'Audit' })).toHaveAttribute('aria-current', 'page');
+});

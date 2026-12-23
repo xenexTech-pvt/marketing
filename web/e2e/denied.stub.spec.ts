@@ -58,11 +58,10 @@ test.describe('a Viewer', () => {
     await expect(page.getByRole('button', { name: /Pause approvals/ })).toHaveCount(0);
   });
 
-  test('can read Publish but sees no Pause or Schedule', async ({ page }) => {
+  test('can read Publish but sees no Pause', async ({ page }) => {
     await page.goto(`/app/b/${B}/publish`);
-    await expect(page.getByRole('heading', { name: 'Publish', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Posts', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Pause all' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Schedule a draft' })).toHaveCount(0);
   });
 
   test('cannot edit the Owner-only settings', async ({ page }) => {
@@ -89,7 +88,7 @@ test.describe('a Viewer', () => {
       ['plan/campaigns', /Create campaign|Start a campaign|Add campaign/i],
       ['brand/products', /Add product|Set price/i],
       ['research/briefs', /New research brief/],
-      ['inbox', /Sync and classify/],
+      ['inbox', /Check for new messages/],
     ];
     for (const [path, write] of screens) {
       await page.goto(`/app/b/${B}/${path}`);

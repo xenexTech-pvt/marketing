@@ -1,6 +1,7 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ImagePlus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -9,7 +10,7 @@ import { NOTE_MIN } from '@/components/approve/lib';
 import { refreshAssets } from '@/components/assets/data';
 import { uploadFile } from '@/components/brand/data';
 import { LANGUAGE_LABEL, useAssets, type DraftView } from '@/components/studio/lib';
-import { Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from '@/components/studio/own';
+import { AltField, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from '@/components/studio/own';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { label } from '@/lib/labels';
 import { clockOf, dayKey, instantLabel, wallToIso, WEEKDAYS } from '@/lib/time';
@@ -21,9 +22,10 @@ type Text = { caption: string; hashtags: string; cta: string };
 /** What pressing a button ended in, once there is nothing left to fill in. */
 type Done = { kind: 'posted'; now: boolean; at: string; tz: string; jobs: Job[] } | { kind: 'sent'; draftId: string };
 
-/** The licence kept with a file uploaded here: what the person ticked, in words. */
+/** The licence kept with a file uploaded here: what the person agreed to by adding it, in words. */
 const LICENCE = 'Own work, or used with permission (confirmed when uploaded)';
 const UPLOAD_TYPES = 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,.png,.jpg,.jpeg,.webp,.mp4,.mov';
+const uploadKey = (brandId: string) => ['own-upload', brandId];
 const isVideo = (f: File) => /\.(mp4|mov)$/i.test(f.name);
 
 /** One screen from files to every account: media, words, accounts, and now or later. */
@@ -34,7 +36,7 @@ export function NewPost() {
   const [round, setRound] = useState(0);
   return (
     <>
-      <PageHeader title="New post" description="Add your photos or a video, write the caption, and send it to every account you tick." />
+      <PageHeader title="Create a post" />
       <PausedBanner brandId={brandId} />
       <Async q={channels} what="accounts">
         {(list) => (
@@ -96,9 +98,7 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   ];
   const issues = [
     ...draftIssues,
-    ...(media.some((m) => !m.alt.trim() && assets.data?.find((a) => a.id === m.assetId)?.kind !== 'video') ? ['Write the alt text of each photo.'] : []),
     ...(!text.caption.trim() ? ['Write a caption.'] : []),
-    ...(!text.cta.trim() ? ['Write a call to action.'] : []),
     ...(later && (!date || !time) ? ['Choose the day and time.'] : []),
   ];
 
@@ -144,11 +144,12 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
       setDone({ kind: 'posted', now: !later, at: r.scheduledAt, tz: r.timezone, jobs: r.jobs });
     },
   });
-  const busy = go.isPending || keep.isPending;
+  // A post sent while a file is still on its way would go out without it.
+  const uploading = useIsMutating({ mutationKey: uploadKey(brandId) }) > 0;
+  const busy = go.isPending || keep.isPending || uploading;
 
   if (done) return <Result brandId={brandId} done={done} onAgain={onAgain} />;
-  const n = `${picked.length} ${picked.length === 1 ? 'account' : 'accounts'}`;
-  const verb = !direct.can ? 'Send for approval' : later ? `Schedule to ${n}` : `Post now to ${n}`;
+  const verb = !direct.can ? 'Send for approval' : later ? 'Schedule' : 'Post now';
   const pad = (h: number) => `${String(h).padStart(2, '0')}:00`;
   const pickLater = () => {
     setLater(true);
@@ -156,63 +157,66 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   };
   return (
     <form
-      aria-label="New post" className="grid max-w-3xl gap-6"
+      aria-label="New post" className="grid max-w-xl gap-6"
       onSubmit={(e) => { e.preventDefault(); setTried(true); if (!issues.length && !busy) go.mutate(); }}
     >
-      <section aria-labelledby={`${id}-m`} className="panel grid gap-4 p-5">
-        <h2 id={`${id}-m`} className="text-lg font-semibold">Photos or video</h2>
-        <Upload brandId={brandId} onAdded={(assetId) => setMedia((m) => [...m, { assetId, alt: '' }])} />
-        <MediaPicker brandId={brandId} value={media} onChange={setMedia} />
+      <section aria-label="Photo or video" className="grid gap-3">
+        <Upload brandId={brandId} more={media.length > 0} onAdded={(assetId) => setMedia((m) => [...m, { assetId, alt: '' }])} />
+        <MediaPicker simple brandId={brandId} value={media} onChange={setMedia} />
       </section>
 
-      <section aria-labelledby={`${id}-t`} className="panel grid gap-4 p-5">
-        <h2 id={`${id}-t`} className="text-lg font-semibold">Words</h2>
-        {brand && brand.languages.length > 1 ? (
-          <div className="field max-w-xs">
-            <label className="label" htmlFor={`${id}-l`}>Language</label>
-            <select id={`${id}-l`} className="input" value={language} disabled={locked} onChange={(e) => setLang(e.target.value)}>{brand.languages.map((l) => <option key={l} value={l}>{LANGUAGE_LABEL[l] ?? l}</option>)}</select>
+      <div className="field">
+        <label className="label text-base" htmlFor={`${id}-c`}>Caption</label>
+        <textarea id={`${id}-c`} className="input h-auto py-2.5" rows={4} placeholder="Write something…" lang={language} value={text.caption} onChange={(e) => setText({ ...text, caption: e.target.value })} />
+      </div>
+
+      <fieldset>
+        <legend className="label mb-1.5 text-base">Post to</legend>
+        {channels.length ? (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {channels.map((c) => (
+              <label key={c.id} className="panel flex cursor-pointer items-center gap-3 p-3.5 has-checked:border-brand">
+                <input type="checkbox" className="size-5 shrink-0" checked={!off.includes(c.id)} onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== c.id) : [...off, c.id])} />
+                <span className="grid min-w-0"><span className="font-medium">{label(c.platform)}<span className="sr-only"> · </span></span><span className="text-sm break-words text-muted">{c.accountName}{c.mode === 'manual' ? ' · you post it by hand' : ''}</span></span>
+              </label>
+            ))}
           </div>
-        ) : null}
-        <div className="field"><label className="label" htmlFor={`${id}-c`}>Caption</label><textarea id={`${id}-c`} className="input h-auto py-2" rows={5} lang={language} value={text.caption} onChange={(e) => setText({ ...text, caption: e.target.value })} /></div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="field"><label className="label" htmlFor={`${id}-a`}>Call to action</label><input id={`${id}-a`} className="input" lang={language} placeholder="Visit the shop" value={text.cta} onChange={(e) => setText({ ...text, cta: e.target.value })} /><p className="hint">Added under the caption.</p></div>
-          <div className="field"><label className="label" htmlFor={`${id}-h`}>Hashtags (optional)</label><input id={`${id}-h`} className="input" lang={language} value={text.hashtags} onChange={(e) => setText({ ...text, hashtags: e.target.value })} /><p className="hint">Separate with spaces. No # needed.</p></div>
-        </div>
-      </section>
-
-      <fieldset className="panel grid gap-3 p-5">
-        <legend className="sr-only">Post to</legend>
-        <h2 aria-hidden className="text-lg font-semibold">Post to</h2>
-        {channels.length ? channels.map((c) => (
-          <label key={c.id} className="flex items-start gap-2.5">
-            <input type="checkbox" className="mt-1 size-4" checked={!off.includes(c.id)} onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== c.id) : [...off, c.id])} />
-            <span className="grid min-w-0"><span className="font-medium break-words">{label(c.platform)} · {c.accountName}</span>{c.mode === 'manual' ? <span className="text-sm text-muted">Posted by hand: you get the finished post and confirm it with its link.</span> : null}</span>
-          </label>
-        )) : <p className="text-sm">No account is connected yet. <Link className="underline" href={`/app/b/${brandId}/publish/channels`}>Connect one in Channels</Link>.</p>}
+        ) : <p>No account is connected yet. <Link className="underline" href={`/app/b/${brandId}/publish/channels`}>Connect one</Link>.</p>}
       </fieldset>
 
-      {direct.can ? (
-        <fieldset className="panel grid gap-3 p-5">
+      {direct.can && later ? (
+        <fieldset className="grid gap-3">
           <legend className="sr-only">When</legend>
-          <h2 aria-hidden className="text-lg font-semibold">When</h2>
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <label className="flex items-center gap-2.5"><input type="radio" name={`${id}-w`} className="size-4" checked={!later} onChange={() => setLater(false)} />Now</label>
-            <label className="flex items-center gap-2.5"><input type="radio" name={`${id}-w`} className="size-4" checked={later} onChange={pickLater} />At a set time</label>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="field"><label className="label" htmlFor={`${id}-d`}>Day</label><input id={`${id}-d`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+            <div className="field"><label className="label" htmlFor={`${id}-i`}>Time</label><input id={`${id}-i`} type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} /></div>
           </div>
-          {later ? (
-            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
-              <div className="field"><label className="label" htmlFor={`${id}-d`}>Day</label><input id={`${id}-d`} type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
-              <div className="field"><label className="label" htmlFor={`${id}-i`}>Time ({tz})</label><input id={`${id}-i`} type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} /></div>
-            </div>
-          ) : null}
           {settings ? (
             <p className="text-sm text-muted">
-              Posts go out between {pad(settings.windowStart)} and {pad(settings.windowEnd)}{settings.quietDays.length ? `, never on ${settings.quietDays.map((d) => WEEKDAYS[d]).join(' or ')}` : ''}{settings.minSpacingMinutes ? `, at least ${settings.minSpacingMinutes} minutes apart` : ''}. <Link className="underline" href={`/app/b/${brandId}/publish/settings`}>Change this in Settings</Link>.
+              {tz} time, between {pad(settings.windowStart)} and {pad(settings.windowEnd)}{settings.quietDays.length ? `, never on ${settings.quietDays.map((d) => WEEKDAYS[d]).join(' or ')}` : ''}{settings.minSpacingMinutes ? `, at least ${settings.minSpacingMinutes} minutes apart` : ''}. <Link className="underline" href={`/app/b/${brandId}/publish/settings`}>Change</Link>
             </p>
           ) : null}
         </fieldset>
       ) : null}
 
+      <details>
+        <summary className="cursor-pointer font-medium">More options</summary>
+        <div className="panel mt-3 grid gap-4 p-4">
+          {brand && brand.languages.length > 1 ? (
+            <div className="field max-w-xs">
+              <label className="label" htmlFor={`${id}-l`}>Language</label>
+              <select id={`${id}-l`} className="input" value={language} disabled={locked} onChange={(e) => setLang(e.target.value)}>{brand.languages.map((l) => <option key={l} value={l}>{LANGUAGE_LABEL[l] ?? l}</option>)}</select>
+            </div>
+          ) : null}
+          <div className="field"><label className="label" htmlFor={`${id}-a`}>Call to action (optional)</label><input id={`${id}-a`} className="input" lang={language} placeholder="Visit the shop" value={text.cta} onChange={(e) => setText({ ...text, cta: e.target.value })} /></div>
+          <div className="field"><label className="label" htmlFor={`${id}-h`}>Hashtags (optional)</label><input id={`${id}-h`} className="input" lang={language} placeholder="nepal handmade" value={text.hashtags} onChange={(e) => setText({ ...text, hashtags: e.target.value })} /></div>
+          {media.map((m) => {
+            const a = assets.data?.find((x) => x.id === m.assetId);
+            return a && a.kind !== 'video' ? <AltField key={m.assetId} media={m} name={a.name} onAlt={(alt) => setMedia(media.map((x) => (x.assetId === m.assetId ? { ...x, alt } : x)))} /> : null;
+          })}
+          <button type="button" className="btn btn-secondary justify-self-start" disabled={busy || !brand || draftIssues.length > 0 || !picked.length} onClick={() => keep.mutate()}>{keep.isPending ? 'Saving…' : 'Save draft'}</button>
+        </div>
+      </details>
       {direct.note}
       {note !== null ? (
         <div className="field">
@@ -229,9 +233,9 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
         </div>
       ) : null}
       <MutationError error={go.error ?? keep.error} />
-      <div className="flex flex-wrap gap-2">
-        <button type="submit" className="btn btn-primary" disabled={busy || !brand || !direct.loaded || !channels.length}>{go.isPending ? 'Working…' : verb}</button>
-        <button type="button" className="btn btn-secondary" disabled={busy || !brand || draftIssues.length > 0 || !picked.length} onClick={() => keep.mutate()}>{keep.isPending ? 'Saving…' : 'Save draft'}</button>
+      <div className="grid gap-2">
+        <button type="submit" className="btn btn-primary h-14 text-lg" disabled={busy || !brand || !direct.loaded || !channels.length}>{uploading ? 'Uploading…' : go.isPending ? 'Working…' : verb}</button>
+        {direct.can ? <button type="button" className="btn btn-quiet h-11" disabled={busy} onClick={() => (later ? setLater(false) : pickLater())}>{later ? 'Post now instead' : 'Post later'}</button> : null}
       </div>
     </form>
   );
@@ -252,7 +256,7 @@ function useDirect(brandId: string) {
   const note = q.error ? <MutationError error={q.error} /> : !loaded || can ? null : (
     <div className="panel flex flex-wrap items-center gap-3 p-4">
       <p className="min-w-0 flex-1 basis-72 text-sm">
-        {role === 'owner' ? 'This brand needs a second person to approve every post. If you work alone, let Owners approve and post their own.' : 'Someone else approves what you write. They choose the accounts and the time.'}
+        {role === 'owner' ? 'Someone else must approve this post. Work alone? You can let Owners post without that.' : 'Someone else approves this, then it goes out.'}
       </p>
       {role === 'owner' ? <button type="button" className="btn btn-secondary" disabled={allow.isPending} onClick={() => allow.mutate()}>Let Owners post their own work</button> : null}
       <MutationError error={allow.error} />
@@ -261,13 +265,13 @@ function useDirect(brandId: string) {
   return { can, loaded, note };
 }
 
-/** Uploads files straight into the library and into the post. The tick is the licence record every posted file needs. */
-function Upload({ brandId, onAdded }: { brandId: string; onAdded: (assetId: string) => void }) {
+/** Uploads files straight into the library and into the post. Adding a file, with the line beside it, is the licence record every posted file needs. */
+function Upload({ brandId, more, onAdded }: { brandId: string; more: boolean; onAdded: (assetId: string) => void }) {
   const id = useId();
   const client = useQueryClient();
-  const [mine, setMine] = useState(false);
   const [pct, setPct] = useState(0);
   const up = useMutation({
+    mutationKey: uploadKey(brandId),
     mutationFn: async (files: File[]) => {
       for (const f of files) {
         const max = isVideo(f) ? 300 : 25;
@@ -284,12 +288,12 @@ function Upload({ brandId, onAdded }: { brandId: string; onAdded: (assetId: stri
   });
   return (
     <div className="grid gap-2">
-      <label className="flex items-center gap-2.5 text-sm"><input type="checkbox" className="size-4" checked={mine} onChange={(e) => setMine(e.target.checked)} />I own these files, or have permission to post them</label>
-      <div className="field">
-        <label className="label" htmlFor={id}>Upload</label>
-        <input id={id} type="file" multiple accept={UPLOAD_TYPES} className="input py-1.5" disabled={!mine || up.isPending} aria-describedby={`${id}-h`} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) up.mutate(files); }} />
-        <p id={`${id}-h`} className="hint">{mine ? 'PNG, JPEG or WebP up to 25 MB, or one MP4 or MOV video up to 300 MB.' : 'Tick the box above to upload, or pick from the library below.'}</p>
-      </div>
+      <label className={`relative flex cursor-pointer items-center justify-center gap-3 rounded-lg border-2 border-dashed border-line-strong bg-panel px-4 text-center font-semibold hover:border-brand has-focus-visible:border-brand has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand has-disabled:cursor-wait has-disabled:opacity-60 ${more ? 'min-h-14' : 'min-h-36 text-lg'}`}>
+        <ImagePlus className="size-6 text-brand" strokeWidth={1.75} aria-hidden />
+        {up.isPending ? 'Uploading…' : more ? 'Add another photo' : 'Add a photo or video'}
+        <input type="file" multiple accept={UPLOAD_TYPES} className="absolute inset-0 cursor-pointer opacity-0" disabled={up.isPending} aria-describedby={`${id}-h`} onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) up.mutate(files); }} />
+      </label>
+      <p id={`${id}-h`} className="hint">Only add files you own or may post.</p>
       {up.isPending ? <div role="progressbar" aria-label="Uploading" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} className="h-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} /></div> : null}
       <MutationError error={up.error} />
     </div>
@@ -304,12 +308,12 @@ function Result({ brandId, done, onAgain }: { brandId: string; done: Done; onAga
     <section aria-labelledby="done-h" className="panel grid max-w-3xl gap-4 p-5">
       <div className="grid gap-1">
         <h2 id="done-h" ref={heading} tabIndex={-1} className="text-lg font-semibold">{done.kind === 'sent' ? 'Sent for approval' : done.now ? 'Posting now' : `Scheduled for ${instantLabel(done.at, done.tz)}`}</h2>
-        <p className="text-sm text-muted">{done.kind === 'sent' ? 'An Approver picks the accounts and the time, then it goes out.' : done.now ? 'Each account is sent within a minute or two. This updates on its own.' : 'You can move or cancel each one in Publish until then.'}</p>
+        <p className="text-sm text-muted">{done.kind === 'sent' ? 'An Approver picks the accounts and the time, then it goes out.' : done.now ? 'Each account is sent within a minute or two. This updates on its own.' : 'You can move or cancel each one in Posts until then.'}</p>
       </div>
       {done.kind === 'posted' ? <ul aria-label="Accounts" className="grid gap-2">{done.jobs.map((j) => <Live key={j.id} brandId={brandId} job={j} poll={done.now} />)}</ul> : null}
       <div className="flex flex-wrap gap-2">
-        {done.kind === 'sent' ? <Link className="btn btn-primary" href={`${base}/approve/${done.draftId}`}>Open in Approve</Link> : <Link className="btn btn-primary" href={`${base}/publish`}>See it in Publish</Link>}
-        <button type="button" className="btn btn-secondary" onClick={onAgain}>New post</button>
+        {done.kind === 'sent' ? <Link className="btn btn-primary" href={`${base}/approve/${done.draftId}`}>Open in Approve</Link> : <Link className="btn btn-primary" href={`${base}/publish`}>See your posts</Link>}
+        <button type="button" className="btn btn-secondary" onClick={onAgain}>Create another</button>
       </div>
     </section>
   );

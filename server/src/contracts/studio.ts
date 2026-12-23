@@ -55,7 +55,7 @@ export const Scene = z
   })
   .openapi('StudioScene', { description: 'Each scene becomes one card of the video. There is no voice: voiceover is script text only.' });
 export const OwnMedia = z
-  .object({ assetId: z.string(), alt: z.string().trim().max(500).optional().openapi({ description: 'Alt text of a photo; every photo needs it before the post can be marked ready. A video has none.' }) })
+  .object({ assetId: z.string(), alt: z.string().trim().max(500).optional().openapi({ description: 'Alt text of a photo: what a screen reader says for it. Optional; a photo without it gets a finding that does not block. A video has none.' }) })
   .openapi('StudioOwnMedia');
 export const Content = z
   .object({

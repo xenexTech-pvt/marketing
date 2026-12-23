@@ -53,7 +53,7 @@ export function slaLabel(dueIso: string, now: number): { text: string; late: boo
   const ms = new Date(dueIso).getTime() - now;
   const m = Math.floor(Math.abs(ms) / 60_000);
   const span = m >= 1440 ? `${Math.floor(m / 1440)} d` : m >= 60 ? `${Math.floor(m / 60)} h` : `${Math.max(m, 1)} min`;
-  return ms < 0 ? { text: `Overdue ${span}`, late: true } : { text: `SLA ${span}`, late: false };
+  return ms < 0 ? { text: `Overdue ${span}`, late: true } : { text: `Reply within ${span}`, late: false };
 }
 
 export const REPLY_STATE: Record<Reply['state'], string> = {

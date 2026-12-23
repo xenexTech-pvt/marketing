@@ -18063,7 +18063,7 @@ export interface components {
         };
         StudioOwnMedia: {
             assetId: string;
-            /** @description Alt text of a photo; every photo needs it before the post can be marked ready. A video has none. */
+            /** @description Alt text of a photo: what a screen reader says for it. Optional; a photo without it gets a finding that does not block. A video has none. */
             alt?: string;
         };
         /** @description A copy written for one channel, under that channel's limits. At most one per channel and language. */

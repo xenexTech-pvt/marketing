@@ -74,7 +74,7 @@ test.describe('publish, full flow against the real API and mock model', () => {
 
     // ---- the settings screen: open every hour of the day, so a time a minute ahead is inside the publishing hours
     await page.goto(`/app/b/${brand.id}/publish`);
-    await expect(page.getByText('Add a channel to start')).toBeVisible();
+    await expect(page.getByText('Connect an account to start')).toBeVisible();
     await page.getByRole('link', { name: 'Settings', exact: true }).first().click();
     await expect(page.getByLabel('From')).toHaveValue('7');
     await page.getByLabel('From').selectOption('0');
@@ -184,7 +184,7 @@ test.describe('publish, full flow against the real API and mock model', () => {
     await expect(page.getByRole('button', { name: 'Confirm it is posted' })).toHaveCount(0);
 
     // ---- the edited draft's job is blocked at send time, with the reason, and nothing is offered to post
-    await page.getByRole('link', { name: 'Back to Publish' }).click();
+    await page.getByRole('link', { name: 'Back to Posts' }).click();
     await expect(page.locator('[data-job-state="published"]')).toContainText(`${ig.time} ${TZ}`);
     const blocked = page.locator('[data-job-state="blocked"]');
     await expect(blocked).toHaveCount(1, { timeout: 5 * 60_000 });

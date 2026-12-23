@@ -33,7 +33,7 @@ function Body({ brandId, d }: { brandId: string; d: Detail }) {
   const what = `${ch ? `${label(ch.platform)} ` : ''}${job.kind ? label(job.kind).toLowerCase() : 'post'}`;
   return (
     <>
-      <BackLink href={`/app/b/${brandId}/publish`}>Back to Publish</BackLink>
+      <BackLink href={`/app/b/${brandId}/publish`}>Back to Posts</BackLink>
       <PageHeader
         title={manual ? `Post this ${what}` : ch ? what[0]!.toUpperCase() + what.slice(1) : `Channel removed: ${what}`}
         description={

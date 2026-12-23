@@ -22,10 +22,11 @@ test('post an existing photo without a plan and require explicit owner self-appr
   await page.goto('/app/b' + b + '/assets');
   await page.getByLabel('Select Garden').check();
   await page.getByRole('link', { name: /Make a post/ }).click();
-  await page.getByLabel(/^Alt text for/).fill('Morning in the garden');
   await expect(page.getByLabel(/Facebook · Garden/)).toBeChecked();
   await page.getByLabel('Caption').fill('Morning in the garden');
-  await page.getByLabel('Call to action').fill('Visit us');
+  await page.getByText('More options').click();
+  await page.getByLabel(/^Alt text for/).fill('Morning in the garden');
+  await page.getByLabel('Call to action (optional)').fill('Visit us');
   await page.getByRole('button', { name: 'Save draft' }).click();
   await expect(page).toHaveURL(/studio\/drafts\//);
   const draftId = page.url().split('/').pop();
@@ -48,14 +49,13 @@ test('post an existing photo without a plan and require explicit owner self-appr
   await now.click();
   expect((await job).status()).toBe(201);
 
-  // The same from one screen: write, press once, and it is queued for the account.
+  // The same from one screen: a photo, a caption, press once, and it is queued for the account.
   await page.goto('/app/b' + b + '/publish');
-  await page.getByRole('link', { name: 'New post' }).click();
+  await page.getByRole('link', { name: 'Create a post' }).click();
+  await page.getByText('Choose from your library').click();
   await page.getByRole('button', { name: 'Add Garden' }).click();
-  await page.getByLabel(/^Alt text for/).fill('The garden gate');
   await page.getByLabel('Caption').fill('The gate is open');
-  await page.getByLabel('Call to action').fill('Visit us');
-  await page.getByRole('button', { name: 'Post now to 1 account' }).click();
+  await page.getByRole('button', { name: 'Post now' }).click();
   await expect(page.getByRole('heading', { name: 'Posting now' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Accounts' })).toContainText('Facebook · Garden');
 });

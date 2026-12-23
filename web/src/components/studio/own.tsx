@@ -48,8 +48,23 @@ export function Facts({ a }: { a: Asset }) {
   );
 }
 
-/** The files of an own post in posting order, with alt text for photos, and the library to add from. */
-export function MediaPicker({ brandId, value, onChange }: { brandId: string; value: OwnMedia[]; onChange: (m: OwnMedia[]) => void }) {
+/** Alt text for one photo. Optional: a photo without it is said in the checks and still goes out. */
+export function AltField({ media, name, onAlt }: { media: OwnMedia; name: string; onAlt: (alt: string) => void }) {
+  const id = `alt-${media.assetId}`;
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>Alt text for {name}</label>
+      <input id={id} className="input" maxLength={500} value={media.alt} onChange={(e) => onAlt(e.target.value)} />
+      <p className="hint">Optional. Says what is in the photo, for people who cannot see it.</p>
+    </div>
+  );
+}
+
+/**
+ * The files of an own post in posting order, with alt text for photos, and the library to add from. `simple` is the New post
+ * screen: no alt text here (it is under More options), the library folded, and nothing said while nothing is chosen.
+ */
+export function MediaPicker({ brandId, value, onChange, simple }: { brandId: string; value: OwnMedia[]; onChange: (m: OwnMedia[]) => void; simple?: boolean }) {
   const q = useAssets(brandId);
   const move = (i: number, by: number) => { const n = [...value]; [n[i], n[i + by]] = [n[i + by]!, n[i]!]; onChange(n); };
   return (
@@ -57,43 +72,9 @@ export function MediaPicker({ brandId, value, onChange }: { brandId: string; val
       {(all) => {
         const usable = all.filter(postable);
         const left = usable.filter((a) => !value.some((m) => m.assetId === a.id));
-        return (
-          <div className="grid gap-4">
-            <section aria-label="Chosen files" className="grid gap-2">
-              <h3 className="text-sm font-semibold">Chosen, in posting order ({value.length})</h3>
-              {value.length === 0 ? <p className="text-sm text-muted">Nothing chosen yet. Pick up to ten photos or one video below.</p> : (
-                <ol className="grid gap-2">
-                  {value.map((m, i) => {
-                    const a = all.find((x) => x.id === m.assetId);
-                    const name = a?.name ?? 'A file that is no longer in the library';
-                    return (
-                      <li key={m.assetId} className="grid gap-2 rounded-md border border-line p-2.5">
-                        <div className="flex items-center gap-2.5">
-                          {a ? <Thumb a={a} /> : null}
-                          <div className="grid min-w-0 flex-1 gap-0.5">
-                            <span className="text-sm font-medium break-words">{i + 1}. {name}</span>
-                            {a ? <Facts a={a} /> : null}
-                            {a && whyUnavailable(a) ? <span className="text-xs text-danger">{whyUnavailable(a)}</span> : null}
-                          </div>
-                          <button type="button" className="btn btn-quiet px-2" disabled={i === 0} aria-label={`Move ${name} up`} onClick={() => move(i, -1)}><ArrowUp className="size-4" aria-hidden /></button>
-                          <button type="button" className="btn btn-quiet px-2" disabled={i === value.length - 1} aria-label={`Move ${name} down`} onClick={() => move(i, 1)}><ArrowDown className="size-4" aria-hidden /></button>
-                          <button type="button" className="btn btn-quiet px-2" aria-label={`Remove ${name}`} onClick={() => onChange(value.filter((x) => x.assetId !== m.assetId))}><Trash2 className="size-4" aria-hidden /></button>
-                        </div>
-                        {a?.kind === 'video' ? null : (
-                          <div className="field">
-                            <label className="label" htmlFor={`alt-${m.assetId}`}>Alt text for {name}</label>
-                            <input id={`alt-${m.assetId}`} className="input" maxLength={500} value={m.alt} onChange={(e) => onChange(value.map((x) => (x.assetId === m.assetId ? { ...x, alt: e.target.value } : x)))} />
-                            {m.alt.trim() ? null : <p className="hint text-danger">Required before the post can be marked ready: what a screen reader says for this photo.</p>}
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </section>
+        const library = (
             <section aria-label="Library" className="grid gap-2">
-              <h3 className="text-sm font-semibold">Library</h3>
+              {simple ? null : <h3 className="text-sm font-semibold">Library</h3>}
               {usable.length === 0 ? (
                 <p className="text-sm text-muted">There are no photos or videos yet. <Link className="underline" href={`/app/b/${brandId}/assets`}>Upload them in Assets</Link>, with their rights.</p>
               ) : left.length === 0 ? <p className="text-sm text-muted">Every file in the library is already chosen.</p> : (
@@ -114,8 +95,41 @@ export function MediaPicker({ brandId, value, onChange }: { brandId: string; val
                   })}
                 </ul>
               )}
-              <Link className="text-sm underline" href={`/app/b/${brandId}/assets`}>Upload in Assets</Link>
+              {simple ? null : <Link className="text-sm underline" href={`/app/b/${brandId}/assets`}>Upload in Assets</Link>}
             </section>
+        );
+        return (
+          <div className="grid gap-4">
+            <section aria-label="Chosen files" className="grid gap-2" hidden={simple && !value.length}>
+              {simple ? null : <h3 className="text-sm font-semibold">Chosen, in posting order ({value.length})</h3>}
+              {value.length === 0 ? <p className="text-sm text-muted">Nothing chosen yet. Pick up to ten photos or one video below.</p> : (
+                <ol className="grid gap-2">
+                  {value.map((m, i) => {
+                    const a = all.find((x) => x.id === m.assetId);
+                    const name = a?.name ?? 'A file that is no longer in the library';
+                    return (
+                      <li key={m.assetId} className="grid gap-2 rounded-md border border-line p-2.5">
+                        <div className="flex items-center gap-2.5">
+                          {a ? <Thumb a={a} /> : null}
+                          <div className="grid min-w-0 flex-1 gap-0.5">
+                            <span className="text-sm font-medium break-words">{i + 1}. {name}</span>
+                            {a ? <Facts a={a} /> : null}
+                            {a && whyUnavailable(a) ? <span className="text-xs text-danger">{whyUnavailable(a)}</span> : null}
+                          </div>
+                          <button type="button" className="btn btn-quiet px-2" hidden={simple && value.length < 2} disabled={i === 0} aria-label={`Move ${name} up`} onClick={() => move(i, -1)}><ArrowUp className="size-4" aria-hidden /></button>
+                          <button type="button" className="btn btn-quiet px-2" hidden={simple && value.length < 2} disabled={i === value.length - 1} aria-label={`Move ${name} down`} onClick={() => move(i, 1)}><ArrowDown className="size-4" aria-hidden /></button>
+                          <button type="button" className="btn btn-quiet px-2" aria-label={`Remove ${name}`} onClick={() => onChange(value.filter((x) => x.assetId !== m.assetId))}><Trash2 className="size-4" aria-hidden /></button>
+                        </div>
+                        {simple || a?.kind === 'video' ? null : <AltField media={m} name={name} onAlt={(alt) => onChange(value.map((x) => (x.assetId === m.assetId ? { ...x, alt } : x)))} />}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+            {!simple ? library : left.length ? (
+              <details><summary className="cursor-pointer text-sm font-medium">Choose from your library ({left.length})</summary><div className="pt-3">{library}</div></details>
+            ) : null}
           </div>
         );
       }}

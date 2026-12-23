@@ -12,7 +12,7 @@ export function PauseButton({ brandId }: { brandId: string }) {
   const paused = q.data.paused;
   return (
     <Can need="approver">
-      <button type="button" className={paused ? 'btn btn-primary' : 'btn btn-danger'} disabled={set.isPending} onClick={() => set.mutate(!paused)}>
+      <button type="button" className={paused ? 'btn btn-primary' : 'btn btn-quiet'} disabled={set.isPending} onClick={() => set.mutate(!paused)}>
         {paused ? 'Resume publishing' : 'Pause all'}
       </button>
       <MutationError error={set.error} />

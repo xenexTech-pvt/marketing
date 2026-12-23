@@ -168,9 +168,9 @@ describe('your own post', () => {
     expect(made.body.renders.map((r: any) => [r.index, r.width, r.height, r.type])).toEqual([[0, 1080, 1080, 'image'], [1, 1080, 1350, 'image']]);
     expect(await t.adminQuery(`select 1 from cost_events where brand_id = $1`, [b])).toHaveLength(0); // no model, no money
 
-    // Every photo needs alt text before the post can be ready.
-    expect(checksOf(made)).toContain('missing_alt!:media 2');
-    expect(made.body.canMarkReady).toBe(false);
+    // A photo with no alt text is said, and does not stop the post.
+    expect(checksOf(made)).toContain('missing_alt:media 2');
+    expect(made.body.canMarkReady).toBe(true);
     expect((await call('POST', `/brands/${b}/studio/drafts/${id}/render`)).status).toBe(409); // nothing to render
 
     // An edit makes a new version with the files untouched.

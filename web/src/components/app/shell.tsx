@@ -1,12 +1,12 @@
 'use client';
 
-import { Check, ChevronsUpDown, Layers, Plus } from 'lucide-react';
+import { Check, ChevronDown, ChevronsUpDown, Ellipsis, Layers, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {Identity} from './identity';
 import { Mark } from '@/components/brand';
-import { NAV } from '@/nav';
+import { MORE_GROUPS, NAV, type NavItem } from '@/nav';
 import { useBrand, useBrandId, useBrands } from './brand-scope';
 
 /** The product frame: the side navigation with the active brand always in view (FR-TEN-003), and the page. */
@@ -39,47 +39,69 @@ export function Shell({ children }: { children: ReactNode }) {
   );
 }
 
+function isCurrent(item: NavItem, brandId: string | undefined, pathname: string): boolean {
+  const href = item.href(brandId);
+  return href !== null && (item.id === 'home' ? pathname === href || pathname === '/app' || pathname.startsWith('/app/brands') : pathname === href || pathname.startsWith(`${href}/`));
+}
+
+const BASE = 'w-full items-center rounded-md font-medium whitespace-nowrap transition-colors duration-150';
+/** An item always in view: icon over label on a phone, where five share one row; a row from md up. */
+const MAIN = `${BASE} flex h-14 flex-col justify-center gap-1 text-xs md:h-11 md:flex-row md:justify-start md:gap-2.5 md:px-2.5 md:text-base`;
+const SMALL = `${BASE} flex h-9 gap-2.5 px-2.5 text-sm`;
+const REST = 'text-muted hover:bg-[color-mix(in_oklab,var(--theme-ink)_6%,transparent)] hover:text-ink';
+
+function NavLink({ item, small }: { item: NavItem; small?: boolean }) {
+  const pathname = usePathname();
+  const brandId = useBrandId();
+  const href = item.href(brandId);
+  const Icon = item.icon;
+  const current = isCurrent(item, brandId, pathname);
+  const row = small ? SMALL : MAIN;
+  return href ? (
+    <Link href={href} aria-current={current ? 'page' : undefined} className={`${row} ${current ? 'bg-panel text-ink shadow-[0_1px_2px_var(--color-line)]' : REST}`}>
+      <Icon className={`size-4 shrink-0 ${current ? 'text-brand' : ''}`} strokeWidth={1.75} aria-hidden />
+      {item.label}
+    </Link>
+  ) : (
+    <span aria-disabled="true" title="Choose a brand first" className={`${row} cursor-not-allowed text-muted opacity-55`}>
+      <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+      {item.label}
+    </span>
+  );
+}
+
+/** The few items everyone needs, and More for the rest. From md up More opens by itself on a page inside it; on a phone that would push the page off the screen. */
 function Nav() {
   const pathname = usePathname();
   const brandId = useBrandId();
-  const list = useRef<HTMLUListElement>(null);
-  // On a phone the row scrolls sideways: bring the current module into view, or the owner cannot see where they are.
-  useEffect(() => {
-    const ul = list.current;
-    const a = ul?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (ul && a && ul.scrollWidth > ul.clientWidth) ul.scrollLeft += a.getBoundingClientRect().left - ul.getBoundingClientRect().left - (ul.clientWidth - a.offsetWidth) / 2;
-  }, [pathname]);
+  const id = useId();
+  const inside = NAV.some((n) => n.more && isCurrent(n, brandId, pathname));
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(inside && window.matchMedia('(min-width: 48rem)').matches), [inside, pathname]);
   return (
-    <nav aria-label="Product" className="-mx-1 w-full md:mx-0">
-      <ul ref={list} className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-        {NAV.map((item) => {
-          const href = item.href(brandId);
-          const current = href !== null && (item.id === 'home' ? pathname === href || pathname === '/app' || pathname.startsWith('/app/brands') : pathname.startsWith(href));
-          const Icon = item.icon;
-          const base = 'flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap';
-          return (
-            <li key={item.id}>
-              {href ? (
-                <Link
-                  href={href}
-                  aria-current={current ? 'page' : undefined}
-                  className={`${base} transition-colors duration-150 ${
-                    current ? 'bg-panel text-ink shadow-[0_1px_2px_var(--color-line)]' : 'text-muted hover:bg-[color-mix(in_oklab,var(--theme-ink)_6%,transparent)] hover:text-ink'
-                  }`}
-                >
-                  <Icon className={`size-4 ${current ? 'text-brand' : ''}`} strokeWidth={1.75} aria-hidden />
-                  {item.label}
-                </Link>
-              ) : (
-                <span aria-disabled="true" title="Choose a brand first" className={`${base} cursor-not-allowed text-muted opacity-55`}>
-                  <Icon className="size-4" strokeWidth={1.75} aria-hidden />
-                  {item.label}
-                </span>
-              )}
-            </li>
-          );
-        })}
+    <nav aria-label="Product" className="w-full">
+      <ul className="grid grid-cols-5 gap-1 md:flex md:flex-col">
+        {NAV.filter((n) => !n.more).map((n) => <li key={n.id}><NavLink item={n} /></li>)}
+        {brandId ? (
+          <li>
+            <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className={`${MAIN} cursor-pointer ${inside && !open ? 'bg-panel text-ink' : REST}`}>
+              <Ellipsis className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+              More
+              <ChevronDown className={`ml-auto hidden size-4 shrink-0 md:block ${open ? 'rotate-180' : ''}`} strokeWidth={1.75} aria-hidden />
+            </button>
+          </li>
+        ) : null}
       </ul>
+      {brandId ? (
+        <div id={id} hidden={!open} className="mt-2 grid grid-cols-2 gap-3 border-t border-line pt-3 md:grid-cols-1">
+          {MORE_GROUPS.map((g) => (
+            <div key={g}>
+              <p className="px-2.5 pb-1 text-xs text-muted">{g}</p>
+              <ul aria-label={g}>{NAV.filter((n) => n.more === g).map((n) => <li key={n.id}><NavLink item={n} small /></li>)}</ul>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </nav>
   );
 }

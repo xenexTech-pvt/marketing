@@ -133,7 +133,7 @@ test.describe('dashboard', () => {
   test('one job in each state, each with its reason and its next action', async ({ page }) => {
     await stub(page);
     await page.goto(`/app/b/${B}/publish`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Publish' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Posts' })).toBeVisible();
     // "Post by hand now" comes first
     await expect(page.getByRole('heading', { level: 2 }).first()).toHaveText('Post by hand now');
     const heads = await page.getByRole('heading', { level: 2 }).allTextContents();

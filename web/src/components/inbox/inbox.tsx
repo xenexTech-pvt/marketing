@@ -1,6 +1,7 @@
 'use client';
 
 import { RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Async, Can, LiveStatus, MutationError, PageHeader, ReadOnlyNote, StateBlock, Time, useBrandId } from '@/components/app';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
@@ -23,12 +24,12 @@ export function Inbox() {
   return (
     <>
       <PageHeader
-        title="Inbox"
-        description="Comments and messages on your published posts, in one queue. AI drafts a reply from your approved facts, you approve it, and some topics never get an AI reply."
+        title="Messages"
+        description="Comments and messages from your customers. AI can draft a reply; nothing is sent until you approve it."
         actions={
           <Can need="editor">
             <button type="button" className="btn btn-secondary" disabled={sync.isPending} onClick={() => sync.mutate()}>
-              <RefreshCw className={`size-4 ${sync.isPending ? 'motion-safe:animate-spin' : ''}`} aria-hidden /> {sync.isPending ? 'Syncing…' : 'Sync and classify'}
+              <RefreshCw className={`size-4 ${sync.isPending ? 'motion-safe:animate-spin' : ''}`} aria-hidden /> {sync.isPending ? 'Checking…' : 'Check for new messages'}
             </button>
           </Can>
         }
@@ -39,26 +40,24 @@ export function Inbox() {
       <Async q={q} what="inbox">
         {(list) => (
           <div className="grid gap-6">
-            <Banners list={list} />
+            <Banners list={list} brandId={brandId} />
             <dl className="flex flex-wrap gap-2" aria-label="Counts">
-              <Stat label="Open" n={list.counts.open} />
-              <Stat label="Waiting" n={list.counts.waiting} />
-              <Stat label="Human only" n={list.counts.humanOnly} />
-              <Stat label="Past answer time" n={list.counts.breached} />
-              <Stat label="Spam hidden" n={list.counts.hidden} />
+              {([['Open', list.counts.open], ['Waiting', list.counts.waiting], ['Reply yourself', list.counts.humanOnly], ['Late', list.counts.breached], ['Spam hidden', list.counts.hidden]] as const).map(([l, n]) => (n ? <Stat key={l} label={l} n={n} /> : null))}
             </dl>
-            <div role="tablist" aria-label="Queue" className="flex flex-wrap gap-1">
-              {VIEWS.map(([v, label]) => (
-                <button key={v} type="button" role="tab" aria-selected={view === v} className={`btn ${view === v ? 'btn-primary' : 'btn-quiet'}`} onClick={() => { setView(v); setSelected(null); }}>{label}</button>
-              ))}
-            </div>
-            {list.items.length === 0 ? (
-              <StateBlock state="empty" title={view === 'open' ? 'Inbox is clear' : 'Nothing here'}>
+            {list.capabilities.length || Object.values(list.counts).some(Boolean) ? (
+              <div role="tablist" aria-label="Queue" className="flex flex-wrap gap-1">
+                {VIEWS.map(([v, label]) => (
+                  <button key={v} type="button" role="tab" aria-selected={view === v} className={`btn ${view === v ? 'btn-primary' : 'btn-quiet'}`} onClick={() => { setView(v); setSelected(null); }}>{label}</button>
+                ))}
+              </div>
+            ) : null}
+            {list.items.length === 0 ? (list.capabilities.length === 0 ? null : (
+              <StateBlock state="empty" title={view === 'open' ? 'No new messages' : 'Nothing here'}>
                 {view === 'open'
-                  ? 'New comments and messages appear here. Spam is hidden and counted. Nothing here is sample data: empty means no real comments or messages have been pulled yet.'
+                  ? 'New comments and messages appear here.'
                   : 'No items in this view.'}
               </StateBlock>
-            ) : (
+            )) : (
               <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
                 <ul aria-label={`${VIEWS.find(([v]) => v === view)![1]} conversations (${list.items.length})`} className="panel divide-y divide-line overflow-hidden">
                   {list.items.map((i) => (
@@ -101,7 +100,7 @@ function SyncNote({ r }: { r: Schemas['InboxSyncResult'] }) {
   );
 }
 
-function Banners({ list }: { list: Schemas['InboxList'] }) {
+function Banners({ list, brandId }: { list: Schemas['InboxList']; brandId: string }) {
   const missing = list.capabilities.filter((c) => c.reason);
   const human = list.counts.humanOnly;
   return (
@@ -112,7 +111,7 @@ function Banners({ list }: { list: Schemas['InboxList'] }) {
         </p>
       ) : null}
       {list.capabilities.length === 0 ? (
-        <StateBlock state="unavailable" size="inline" title="No Facebook or Instagram channel is connected">Connect one in Publish, then comments on your published posts arrive here. You can still reply inside each platform.</StateBlock>
+        <StateBlock state="unavailable" size="inline" title="Connect Facebook or Instagram" action={<Link href={`/app/b/${brandId}/publish/channels`} className="btn btn-primary">Connect an account</Link>}>Then comments and messages from your customers arrive here.</StateBlock>
       ) : null}
       {missing.map((c) => (
         <StateBlock key={c.platform + c.accountName} state="partial" size="inline" title={`${c.accountName} (${c.platform}): not everything can be read here`}>{c.reason}</StateBlock>

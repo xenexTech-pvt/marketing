@@ -44,14 +44,13 @@ type World = {
 const byId = (w: World, id: string) => w.assets.find((a) => a.id === id);
 const mediumOf = (a: A) => (a.kind === 'video' ? { kind: 'video', ...a.source.meta.video } : { kind: 'image', ...a.source.meta.image });
 
-/** What the server's own-post checks say about a draft: alt text on each photo, a call to action, and each platform's fit. */
+/** What the server's own-post checks say about a draft: alt text on each photo (it does not block) and each platform's fit. */
 function findingsOf(w: World, d: Own) {
   const out: A[] = [];
   d.media.forEach((m, n) => {
     const a = byId(w, m.assetId)!;
-    if (a.kind !== 'video' && !m.alt?.trim()) out.push({ check: 'missing_alt', blocking: true, where: `media ${n + 1}`, message: `Photo ${n + 1} has no alt text` });
+    if (a.kind !== 'video' && !m.alt?.trim()) out.push({ check: 'missing_alt', blocking: false, where: `media ${n + 1}`, message: `Photo ${n + 1} has no alt text` });
   });
-  for (const c of d.copies) if (!c.cta.trim()) out.push({ check: 'missing_cta', blocking: true, where: `cta ${c.language}`, message: 'No call to action' });
   for (const ch of d.channels) {
     if (ch !== 'instagram') continue;
     d.media.forEach((m) => {
@@ -217,11 +216,19 @@ const newPost = (page: Page, q = '') => page.goto(`/app/b/${B}/publish/new${q}`)
 const composer = (page: Page) => page.getByRole('form', { name: 'New post' });
 const mp4 = (name: string) => ({ name, mimeType: 'video/mp4', buffer: Buffer.from('not a real video, the stub does not read it') });
 
+/** More options holds what most posts do not need: call to action, hashtags, alt text and Save draft. */
+async function openOptions(page: Page) {
+  const d = composer(page).locator('details', { has: page.getByText('More options') });
+  if (!(await d.evaluate((e: HTMLDetailsElement) => e.open))) await d.locator('summary').click();
+}
+const openLibrary = (page: Page) => composer(page).getByText('Choose from your library').click();
+
 async function fillCopy(page: Page, caption = 'Hand-woven in Patan.', cta = 'Visit the shop') {
   const f = composer(page);
   await f.getByLabel('Caption').fill(caption);
+  await openOptions(page);
   await f.getByLabel('Hashtags (optional)').fill('#pashmina, nepal');
-  await f.getByLabel('Call to action').fill(cta);
+  await f.getByLabel('Call to action (optional)').fill(cta);
 }
 
 test.describe('video upload in Assets', () => {
@@ -263,8 +270,9 @@ test.describe('making an own post', () => {
     await expect(chosen.getByRole('listitem')).toHaveCount(2);
     await expect(chosen.getByRole('listitem').nth(0)).toContainText('Shawl 2');
     await expect(chosen.getByRole('listitem').nth(1)).toContainText('Shawl 1');
-    await chosen.getByLabel('Alt text for Shawl 2').fill('A grey shawl on a loom');
-    await chosen.getByLabel('Alt text for Shawl 1').fill('A red shawl, folded');
+    await openOptions(page);
+    await f.getByLabel('Alt text for Shawl 2').fill('A grey shawl on a loom');
+    await f.getByLabel('Alt text for Shawl 1').fill('A red shawl, folded');
     await fillCopy(page);
     await f.getByRole('button', { name: 'Save draft' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Your own post' })).toBeVisible();
@@ -283,8 +291,10 @@ test.describe('making an own post', () => {
     await expect(page.getByRole('heading', { name: /Your own posts/ })).toHaveCount(0);
     await page.getByRole('link', { name: 'New post' }).click();
     const f = composer(page);
-    await expect(f.getByText('Nothing chosen yet.')).toBeVisible();
+    await expect(f.getByText('Add a photo or video')).toBeVisible();
+    await openOptions(page);
     await expect(f.getByRole('button', { name: 'Save draft' })).toBeDisabled(); // nothing to save yet
+    await openLibrary(page);
     const lib = f.getByRole('region', { name: 'Library' });
     await expect(lib).toContainText('Video · 0:04');
     await expect(lib.getByRole('listitem').filter({ hasText: 'Unlicensed photo' })).toContainText('Unavailable: No licence is on file'); // said, and not addable
@@ -298,7 +308,7 @@ test.describe('making an own post', () => {
     await chosen.getByRole('button', { name: 'Move Shawl 1 down' }).click();
     await chosen.getByRole('button', { name: 'Remove Shawl 3' }).click();
     await expect(chosen.getByRole('listitem')).toHaveCount(2);
-    for (const n of ['Shawl 1', 'Wide banner']) await chosen.getByLabel(`Alt text for ${n}`).fill(`${n} alt`);
+    for (const n of ['Shawl 1', 'Wide banner']) await f.getByLabel(`Alt text for ${n}`).fill(`${n} alt`);
     await f.getByLabel(/Instagram · @himal/).uncheck();
     await fillCopy(page);
     await f.getByRole('button', { name: 'Save draft' }).click();
@@ -325,20 +335,18 @@ test.describe('making an own post', () => {
 });
 
 test.describe('posting from the composer', () => {
-  const alt = (page: Page) => composer(page).getByLabel('Alt text for Shawl 1').fill('A grey shawl');
-
   test('one press saves, approves and posts to every connected account, then follows each one', async ({ page }) => {
     const w = await stub(page);
     await newPost(page, '?media=p1');
     const f = composer(page);
     await expect(f.getByLabel(/Facebook · Himal Page/)).toBeChecked();
     await expect(f.getByLabel(/Instagram · @himal/)).toBeChecked();
-    await f.getByRole('button', { name: 'Post now to 2 accounts' }).click(); // says what is missing, sends nothing
+    await f.getByRole('button', { name: 'Post now' }).click(); // says what is missing, sends nothing
     await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('Write a caption.');
     expect(w.calls).not.toContain('POST /studio/drafts/own');
-    await alt(page);
-    await fillCopy(page);
-    await f.getByRole('button', { name: 'Post now to 2 accounts' }).click();
+    await expect(f.getByLabel('Call to action (optional)')).toBeHidden(); // a photo and a caption are enough
+    await f.getByLabel('Caption').fill('Hand-woven in Patan.');
+    await f.getByRole('button', { name: 'Post now' }).click();
     await expect(page.getByRole('heading', { name: 'Posting now' })).toBeFocused();
     expect(bodyOf(w, 'POST /studio/drafts/own')).toMatchObject({ channels: ['facebook', 'instagram'], copies: [{ language: 'en', caption: 'Hand-woven in Patan.' }] });
     expect(bodyOf(w, 'POST /publish/post')).toEqual({ draftId: 'own-1', payloadHash: 'h-1', channelIds: ['ch-fb', 'ch-ig'] });
@@ -346,7 +354,7 @@ test.describe('posting from the composer', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toContainText('Published');
     await expect(rows.nth(0).getByRole('link', { name: 'Open the post' })).toHaveAttribute('href', 'https://facebook.com/p/1');
-    await page.getByRole('button', { name: 'New post' }).click();
+    await page.getByRole('button', { name: 'Create another' }).click();
     await expect(composer(page).getByLabel('Caption')).toHaveValue('');
   });
 
@@ -354,17 +362,16 @@ test.describe('posting from the composer', () => {
     const w = await stub(page, { postError: '2026-12-23 23:00 Asia/Kathmandu is outside the publishing hours, 7:00 to 21:00' });
     await newPost(page, '?media=p1');
     const f = composer(page);
-    await alt(page);
     await fillCopy(page);
     await f.getByLabel(/Instagram · @himal/).uncheck();
-    await f.getByLabel('At a set time').check();
+    await f.getByRole('button', { name: 'Post later' }).click();
     await f.getByLabel('Day').fill('2026-12-23');
     await f.getByLabel(/^Time/).fill('23:00');
-    await f.getByRole('button', { name: 'Schedule to 1 account' }).click();
+    await f.getByRole('button', { name: 'Schedule' }).click();
     await expect(f.getByText('outside the publishing hours')).toBeVisible();
     w.postError = null;
     await f.getByLabel(/^Time/).fill('18:00');
-    await f.getByRole('button', { name: 'Schedule to 1 account' }).click();
+    await f.getByRole('button', { name: 'Schedule' }).click();
     await expect(page.getByRole('heading', { name: /^Scheduled for/ })).toBeVisible();
     expect(bodyOf(w, 'POST /publish/post')).toEqual({ draftId: 'own-1', payloadHash: 'h-1', channelIds: ['ch-fb'], scheduledAt: '2026-12-23T18:00:00+05:45' });
     expect(w.drafts).toHaveLength(1);
@@ -374,26 +381,24 @@ test.describe('posting from the composer', () => {
     const w = await stub(page);
     await newPost(page, '?media=wide');
     const f = composer(page);
-    await f.getByLabel('Alt text for Wide banner').fill('A banner');
     await fillCopy(page);
-    await f.getByRole('button', { name: 'Post now to 2 accounts' }).click();
+    await f.getByRole('button', { name: 'Post now' }).click();
     await expect(f.getByRole('alert').filter({ hasText: 'Not posted' })).toContainText("Instagram's feed takes shapes from 4:5");
     expect(w.calls).not.toContain('POST /publish/post');
     await f.getByLabel(/Instagram · @himal/).uncheck();
-    await f.getByRole('button', { name: 'Post now to 1 account' }).click();
+    await f.getByRole('button', { name: 'Post now' }).click();
     await expect(page.getByRole('heading', { name: 'Posting now' })).toBeVisible();
     expect(w.drafts).toHaveLength(1);
     expect(bodyOf(w, 'PATCH /studio/drafts/own-1')).toMatchObject({ channels: ['facebook'], baseVersion: 1 });
     expect(bodyOf(w, 'POST /publish/post')).toMatchObject({ payloadHash: 'h-2', channelIds: ['ch-fb'] });
   });
 
-  test('files upload into the post once the person says they may post them', async ({ page }) => {
+  test('files upload straight into the post, and the form says only files they may post', async ({ page }) => {
     const w = await stub(page);
     await newPost(page);
     const f = composer(page);
-    await expect(f.getByLabel('Upload')).toBeDisabled();
-    await f.getByLabel('I own these files, or have permission to post them').check();
-    await f.getByLabel('Upload').setInputFiles([{ name: 'garden.png', mimeType: 'image/png', buffer: PNG }, { name: 'gate.png', mimeType: 'image/png', buffer: PNG }]);
+    await expect(f.getByText('Only add files you own or may post.')).toBeVisible();
+    await f.getByLabel('Add a photo or video').setInputFiles([{ name: 'garden.png', mimeType: 'image/png', buffer: PNG }, { name: 'gate.png', mimeType: 'image/png', buffer: PNG }]);
     const chosen = f.getByRole('region', { name: 'Chosen files' }).getByRole('listitem');
     await expect(chosen).toHaveCount(2);
     await expect(chosen.nth(0)).toContainText('garden');
@@ -406,13 +411,12 @@ test.describe('posting from the composer', () => {
     const f = composer(page);
     await expect(f.getByRole('button', { name: 'Send for approval' })).toBeVisible();
     await f.getByRole('button', { name: 'Let Owners post their own work' }).click();
-    await expect(f.getByRole('button', { name: 'Post now to 2 accounts' })).toBeVisible();
+    await expect(f.getByRole('button', { name: 'Post now' })).toBeVisible();
     expect(bodyOf(w, 'PUT /approve/settings')).toEqual({ maxAgeDays: 14, approvers: ['Sita'], ownerSelfApprove: true });
 
     await signInAs(page, roleOn(B, 'editor'));
     await newPost(page, '?media=p1');
     await expect(f.getByRole('button', { name: 'Let Owners post their own work' })).toHaveCount(0);
-    await alt(page);
     await fillCopy(page);
     await f.getByRole('button', { name: 'Send for approval' }).click();
     await expect(page.getByRole('heading', { name: 'Sent for approval' })).toBeVisible();
@@ -427,15 +431,15 @@ const draftWith = (o: Partial<Own> = {}): Own => ({
 });
 
 test.describe('the own-post editor and its checks', () => {
-  test('a photo with no alt text blocks Ready until it has some; saving makes a new version with the order and channels as set', async ({ page }) => {
+  test('a photo with no alt text is said but does not block Ready; saving makes a new version with the order and channels as set', async ({ page }) => {
     const w = await stub(page, { drafts: [draftWith()] });
     await page.goto(`/app/b/${B}/studio/drafts/own-1`);
     await expect(page.getByRole('heading', { level: 1, name: 'Your own post' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: '2 things block Ready' })).toBeVisible();
+    await expect(page.getByText('Photo 1 has no alt text')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Rendered previews' }).getByRole('img')).toHaveCount(2);
     await expect(page.getByLabel('Summary')).toContainText('Alt text missing on 2');
     const mark = page.getByRole('button', { name: 'Mark ready' });
-    await expect(mark).toBeDisabled();
+    await expect(mark).toBeEnabled();
     const form = page.getByRole('form', { name: 'Edit the draft' });
     await form.getByLabel('Alt text for Shawl 1').fill('A grey shawl');
     await form.getByLabel('Alt text for Shawl 2').fill('A red shawl');
