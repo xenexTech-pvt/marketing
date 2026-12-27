@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { testDb, type TestDb } from '../../../test/helpers.ts';
 import { mockAi } from '../../ai/index.ts';
+import { createApp as createAppAs } from '../../app.ts';
 import { createApp } from '../../test-app.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { approveFact, enterFact } from '../knowledge/index.ts';
@@ -143,6 +144,21 @@ describe('inbox: the reply', () => {
     // A number the owner typed that no fact carries is flagged again.
     const bad = await call('PUT', `${q}/reply`, { text: 'Yes we deliver to Pokhara in 9 days.' });
     expect(bad.body.reply.flags[0].reason).toContain('number 9');
+  });
+
+  it('an Approver answers on their own only once the Owner has allowed it', async () => {
+    const { p, q, brand } = await withItem();
+    const person = createAppAs(async () => ({ tenantId: t.tenantId, userId: 'marketer', email: 'm@example.test', name: 'Marketer', isOwner: false, brandRoles: { [brand]: 'approver' } }));
+    const as = async (method: string, path: string, body?: unknown) => {
+      const res = await person.request(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    const r = (await as('PUT', `${q}/reply`, { text: 'Yes, we do. Send us your address.' })).body.reply;
+    const alone = await as('POST', `${q}/reply/approve`, { revision: r.revision, payloadHash: r.payloadHash });
+    expect(alone.status).toBe(409);
+    expect(alone.body.error.message).toMatch(/Another person must approve/);
+    await call('PUT', `${p}/approve/settings`, { approverSelfApprove: true, maxAgeDays: 14, approvers: [] });
+    expect((await as('POST', `${q}/reply/approve`, { revision: r.revision, payloadHash: r.payloadHash })).body.reply).toMatchObject({ state: 'approved', approved: true });
   });
 
   it('sends only after the owner approves exactly this text, and never twice', async () => {

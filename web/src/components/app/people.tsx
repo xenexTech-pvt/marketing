@@ -34,6 +34,7 @@ function RoleFields({ brands, owner, grants, idPrefix }: { brands: { id: string;
               </select>
             </div>
           ))}
+          {brands.length ? <p className="hint">For someone who runs your accounts, choose Approver. To let them post without a second person, turn on “Approvers can post and reply on their own” in the brand’s Approve settings.</p> : null}
           {brands.length === 0 ? <p className="hint">There are no brands yet. Make an Owner, or create a brand first.</p> : null}
         </div>
       )}

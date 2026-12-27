@@ -59,3 +59,45 @@ test('post an existing photo without a plan and require explicit owner self-appr
   await expect(page.getByRole('heading', { name: 'Posting now' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Accounts' })).toContainText('Facebook · Garden');
 });
+
+test('an Owner hands the accounts to a marketing person, who posts to all of them without anyone else', async ({ page, request, browser }) => {
+  const ok = async (r: import('@playwright/test').APIResponse) => { expect(r.ok(), `${r.url()} ${await r.text()}`).toBe(true); return r.json(); };
+  const name = 'Handed ' + Date.now();
+  const { id } = await ok(await request.post('/api/brands', { data: { name, defaultLanguage: 'en', languages: ['en'], timezone: 'Asia/Kathmandu' } }));
+  const b = `/api/brands/${id}`;
+  for (const platform of ['facebook', 'instagram']) await ok(await request.post(`${b}/publish/channels`, { data: { platform, accountName: 'Handed' } }));
+  await ok(await request.put(`${b}/publish/settings`, { data: { windowStart: 0, windowEnd: 24, maxAttempts: 3, minSpacingMinutes: 0, quietDays: [] } }));
+
+  // The Owner: let Approvers post, then invite one.
+  await page.goto(`/app/b/${id}/approve/settings`);
+  await page.getByLabel('Approvers can post and reply on their own').check();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await page.goto('/app/people');
+  await page.getByLabel('Email').fill(`marketer-${id}@example.test`);
+  await page.getByLabel(name).selectOption('approver');
+  const invited = page.waitForResponse((r) => r.url().endsWith('/api/people/invitations') && r.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  const invitation = (await (await invited).json()).id;
+
+  // The marketing person, in their own browser: accept, see the accounts, post.
+  const theirs = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+  await theirs.goto(`/accept-invitation/${invitation}`);
+  await theirs.getByLabel('Your name').fill('Marketer');
+  await theirs.getByLabel(/password/i).first().fill(crypto.randomUUID());
+  await theirs.getByRole('button', { name: /Accept|Create|Join/ }).click();
+  await theirs.waitForURL(/\/app/);
+  await theirs.goto('/app/brands');
+  await expect(theirs.getByRole('list', { name: 'Brands' }).getByRole('list')).toHaveCount(1); // only the brand they were given
+  await expect(theirs.getByRole('list', { name: `Accounts of ${name}` }).getByRole('listitem')).toHaveCount(2);
+  await theirs.getByRole('link', { name: `Create a post for ${name}` }).click();
+  await theirs.getByLabel('Add a photo or video').setInputFiles('../server/test/fixtures/studio/render/photo.jpg');
+  await expect(theirs.getByRole('region', { name: 'Chosen files' }).getByRole('listitem')).toHaveCount(1);
+  await theirs.getByLabel('Caption').fill('Dashain offer: Rs 500 off until 5 January. Call 9800000000.');
+  await theirs.getByRole('button', { name: 'Post now' }).click();
+  await expect(theirs.getByRole('heading', { name: 'Posting now' })).toBeVisible();
+  await expect(theirs.getByRole('list', { name: 'Accounts' }).getByRole('listitem')).toHaveCount(2);
+  const { jobs } = await ok(await theirs.request.get(`${b}/publish/jobs`, { params: { from: new Date(Date.now() - 3_600_000).toISOString(), to: new Date(Date.now() + 3_600_000).toISOString() } }));
+  expect(jobs).toHaveLength(2);
+  await theirs.context().close();
+});

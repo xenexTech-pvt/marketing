@@ -79,6 +79,8 @@ export const approveSettings = pgTable(
     approvers: jsonb('approvers').$type<string[]>().notNull().default([]),
     // An Owner may approve a version they wrote themselves only while this is on. Off by default.
     ownerSelfApprove: boolean('owner_self_approve').notNull().default(false),
+    // An Approver may approve their own posts and their own replies only while this is on. Off by default.
+    approverSelfApprove: boolean('approver_self_approve').notNull().default(false),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('approve_settings_brand').on(t.brandId), ...brandPolicies('approve_settings')],

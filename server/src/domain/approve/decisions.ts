@@ -10,10 +10,10 @@ import { usableAssets } from '../knowledge/index.ts';
 import { getSettings as getPlanSettings, weekStartOf } from '../plan/index.ts';
 import { instantOf, payloadHash, payloadOf, type Destination } from './hash.ts';
 import { plain, riskOf, textOf } from './risk.ts';
-import { getSettings, type ApproveSettings } from './settings.ts';
+import { getSettings, needsAnother, type ApproveSettings } from './settings.ts';
 import { approvalState, expiryOf, MIN_NOTE, noteLength, type Approval } from './state.ts';
 import { draftOf, studioReads, type ReadyDraft, type StudioReads } from './studio.ts';
-import { currentActor, actorUserId, principal } from '../../auth/context.ts';
+import { currentActor } from '../../auth/context.ts';
 
 const CHANGED = 'changed since you opened it';
 /** A 409; its code is `changed` when the payload changed since the screen showed it, so screens need not match the message. */
@@ -21,6 +21,7 @@ const refused = (why: string, message = why) => (why === CHANGED ? new HttpError
 
 /** Everything the rules read besides the draft and its decisions, as of one instant. */
 export type RuleContext = {
+  brandId: string;
   now: Date; settings: ApproveSettings; facts: ApprovedFact[]; approvedFactIds: Set<string>;
   factExpiry: Map<string, Date | null>;
   /** Assets with a licence recorded and not past their rights expiry, with that expiry. */
@@ -40,7 +41,7 @@ export async function ruleContext(tx: Tx, brandId: string, facts: ApprovedFact[]
     .map((f) => (typeof f.value === 'string' ? f.value : JSON.stringify(f.value)))
     .join(' ');
   return {
-    now, settings: await getSettings(tx, brandId), facts: live, approvedFactIds: new Set(live.map((f) => f.id)),
+    brandId, now, settings: await getSettings(tx, brandId), facts: live, approvedFactIds: new Set(live.map((f) => f.id)),
     factExpiry: new Map(live.map((f) => [f.id, f.expiresAt ? new Date(f.expiresAt) : null])), rights, industry: industry || null,
     keyPrefix: brandPrefix(await currentTenantId(), brandId),
   };
@@ -70,8 +71,7 @@ export function refusal(ctx: RuleContext, d: ReadyDraft, kind: 'approve' | 'reje
   if (!payload) return 'not ready';
   if (sentHash !== undefined && payloadHash(payload) !== sentHash) return CHANGED;
   if (kind !== 'approve') return null;
-  const who=principal();
-  if(who && actorUserId(d.author)===who.userId && !(who.isOwner && ctx.settings.ownerSelfApprove)) return 'Another person must approve this version';
+  if (needsAnother(ctx.brandId, d.author, ctx.settings, d.kind === 'own')) return 'Another person must approve this version';
   const blocking = d.findings.find((f) => f.blocking);
   if (blocking) return `blocked: ${blocking.message}`;
   if (foreignRenders(ctx, d).length) return 'a render is not stored under this brand';

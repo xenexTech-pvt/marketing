@@ -314,15 +314,16 @@ test('the settings screen, linked from the queue, saves the approvers and the va
   await page.goto(`/app/b/${B}/approve`);
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page).toHaveURL(new RegExp('/approve/settings$'));
-  await expect(page.getByLabel('Approvers')).toHaveValue('Sita');
+  await expect(page.getByLabel('Approvers', { exact: true })).toHaveValue('Sita');
   await expect(page.getByLabel('Days an approval stays valid')).toHaveValue('14');
-  await page.getByLabel('Approvers').fill('Sita\n  Ram  \n');
+  await page.getByLabel('Approvers', { exact: true }).fill('Sita\n  Ram  \n');
   await page.getByLabel('Days an approval stays valid').fill('0');
   await expect(page.getByRole('button', { name: 'Save settings' })).toBeDisabled();
   await page.getByLabel('Days an approval stays valid').fill('7');
+  await page.getByLabel('Approvers can post and reply on their own').check();
   await page.getByRole('button', { name: 'Save settings' }).click();
   await expect(page.getByRole('status')).toContainText('Saved.');
-  expect(w.bodies['PUT /approve/settings']).toEqual([{ ownerSelfApprove:false,maxAgeDays: 7, approvers: ['Sita', 'Ram'] }]);
+  expect(w.bodies['PUT /approve/settings']).toEqual([{ ownerSelfApprove: false, approverSelfApprove: true, maxAgeDays: 7, approvers: ['Sita', 'Ram'] }]);
 });
 
 test('bulk selection explains why an item cannot join, then approves two valid items', async ({ page }) => {

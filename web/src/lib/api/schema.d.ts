@@ -18596,7 +18596,10 @@ export interface components {
             pausedAt: string | null;
         };
         ApproveSettings: {
+            /** @description An Owner may approve what they wrote themselves. Left out, it keeps its value. */
             ownerSelfApprove?: boolean;
+            /** @description An Approver may approve the own posts and message replies they wrote themselves, so they can post without a second person. Generated drafts, ads and emails still need one. Left out, it keeps its value. */
+            approverSelfApprove?: boolean;
             /** @description How many days an approval stays valid at most. Default 14. */
             maxAgeDays: number;
             /** @description Names of the people who approve. */
@@ -18859,7 +18862,7 @@ export interface components {
             /** @description One per account, in the order asked. */
             jobs: components["schemas"]["PublishJob"][];
         };
-        /** @description Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner, with ownerSelfApprove on), and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing. */
+        /** @description Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner with ownerSelfApprove on, or an Approver with approverSelfApprove on), and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing. */
         PublishPostCreate: {
             draftId: string;
             /** @description The payloadHash of the approve preview, sent back unchanged: what is posted is what was on screen. */

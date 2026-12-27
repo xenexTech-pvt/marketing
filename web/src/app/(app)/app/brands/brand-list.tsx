@@ -2,7 +2,10 @@
 
 import { ArrowRight, Plus } from 'lucide-react';
 import Link from 'next/link';
-import { PageHeader, StateBlock, StatusBadge, Time, useBrands, viewStateOf } from '@/components/app';
+import { PageHeader, StateBlock, StatusBadge, Time, useBrands, useCan, viewStateOf } from '@/components/app';
+import { useChannels } from '@/components/publish/lib';
+import type { Schemas } from '@/lib/api/client';
+import { label } from '@/lib/labels';
 
 export function BrandList() {
   const brands = useBrands();
@@ -17,7 +20,7 @@ export function BrandList() {
     <>
       <PageHeader
         title="Brands"
-        description="Each brand keeps its own facts, sources, costs and audit trail. Pick one to work on."
+        description="Every brand and the accounts it posts to. Create a post for one, or open it."
         actions={brands.data?.length ? newBrand : undefined}
       />
       {brands.isPending ? <StateBlock state="loading" rows={4} title="Loading brands" /> : null}
@@ -58,10 +61,40 @@ export function BrandList() {
                 <span className="num hidden text-sm text-muted sm:block">Added <Time iso={b.createdAt} tz={b.timezone} year /></span>
                 <ArrowRight className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-ink" strokeWidth={1.75} aria-hidden />
               </Link>
+              {b.status === 'archived' ? null : <Accounts brand={b} />}
             </li>
           ))}
         </ul>
       ) : null}
     </>
+  );
+}
+
+/** The accounts a brand posts to, which of them need someone, and the way to post to them. */
+function Accounts({ brand }: { brand: Schemas['Brand'] }) {
+  const q = useChannels(brand.id);
+  const canPost = useCan('editor', brand.id);
+  const canConnect = useCan('owner', brand.id);
+  const list = q.data?.filter((c) => c.status !== 'disabled') ?? [];
+  const connect = `/app/b/${brand.id}/publish/channels`;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 pb-4 sm:pr-5 sm:pl-[4.5rem]">
+      <div className="min-w-0 flex-1 basis-56 text-sm">
+        {q.isError ? <p className="text-muted">The accounts could not be loaded.</p> : null}
+        {q.data && !list.length ? <p className="text-muted">No account is connected yet.</p> : null}
+        {list.length ? (
+          <ul aria-label={`Accounts of ${brand.name}`} className="flex flex-wrap gap-x-4 gap-y-1">
+            {list.map((c) => (
+              <li key={c.id} className="break-words">
+                <span className="font-medium">{label(c.platform)}</span> <span className="text-muted">{c.accountName}</span>
+                {c.status === 'needs_reconnect' ? <span className="font-medium text-danger"> needs reconnecting</span> : c.mode === 'manual' ? <span className="text-muted"> (by hand)</span> : null}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {list.length && canPost ? <Link href={`/app/b/${brand.id}/publish/new`} className="btn btn-primary">Create a post<span className="sr-only"> for {brand.name}</span></Link> : null}
+      {q.data && canConnect && (!list.length || list.some((c) => c.status === 'needs_reconnect')) ? <Link href={connect} className="btn btn-secondary">{list.length ? 'Reconnect' : 'Connect accounts'}<span className="sr-only"> for {brand.name}</span></Link> : null}
+    </div>
   );
 }

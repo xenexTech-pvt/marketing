@@ -38,7 +38,7 @@ const seed = (): A[] => [
 type Own = { id: string; media: { assetId: string; alt?: string }[]; channels: string[]; copies: A[]; version: number; status: 'draft' | 'ready'; approved?: { channelIds: string[]; scheduledAt: string } };
 type World = {
   assets: A[]; drafts: Own[]; calls: string[]; bodies: Record<string, any[]>; uploads: number; failAssets: boolean; failOverview: boolean; failDraft: boolean; createError: string | null;
-  holdAssets: Promise<void> | null; refuse: Record<string, string>; jobs: A[]; selfApprove: boolean; postError: string | null;
+  holdAssets: Promise<void> | null; refuse: Record<string, string>; jobs: A[]; selfApprove: boolean; approversPost?: boolean; postError: string | null;
 };
 
 const byId = (w: World, id: string) => w.assets.find((a) => a.id === id);
@@ -183,7 +183,7 @@ async function stub(page: Page, init: Partial<World> = {}) {
     if ((x = path.match(/^\/approve\/queue\/([\w-]+)$/))) return send(previewOf(w, w.drafts.find((s) => s.id === x![1])!));
     if (path === '/approve/settings') {
       if (m === 'PUT') w.selfApprove = body.ownerSelfApprove;
-      return send({ ownerSelfApprove: w.selfApprove, maxAgeDays: 14, approvers: ['Sita'], paused: false, pausedReason: null, pausedAt: null });
+      return send({ ownerSelfApprove: w.selfApprove, approverSelfApprove: w.approversPost ?? false, maxAgeDays: 14, approvers: ['Sita'], paused: false, pausedReason: null, pausedAt: null });
     }
     if (path === '/publish/settings') return send(SETTINGS);
     if (path === '/publish/post') {
@@ -403,6 +403,20 @@ test.describe('posting from the composer', () => {
     await expect(chosen).toHaveCount(2);
     await expect(chosen.nth(0)).toContainText('garden');
     expect(bodyOf(w, 'POST /knowledge/assets')).toMatchObject({ kind: 'photo', name: 'gate', rights: { licence: expect.stringContaining('permission') } });
+  });
+
+  test('an Approver posts their own work to the accounts once the Owner allows it, and sends it for approval until then', async ({ page }) => {
+    const w = await stub(page, { selfApprove: true });
+    await signInAs(page, roleOn(B, 'approver'));
+    await newPost(page, '?media=p1');
+    const f = composer(page);
+    await expect(f.getByRole('button', { name: 'Send for approval' })).toBeVisible(); // what Owners may do is not theirs
+    w.approversPost = true;
+    await newPost(page, '?media=p1');
+    await fillCopy(page);
+    await f.getByRole('button', { name: 'Post now' }).click();
+    await expect(page.getByRole('heading', { name: 'Posting now' })).toBeVisible();
+    expect(w.calls).toContain('POST /publish/post');
   });
 
   test('an Owner may turn on posting their own work; until then, and for an Editor, it goes for approval', async ({ page }) => {

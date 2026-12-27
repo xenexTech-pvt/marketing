@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../test/helpers.ts';
+import { createApp as createAppAs } from './app.ts';
 import { createApp } from './test-app.ts';
 import { withBrand } from './db/tenant.ts';
 import { MockConnector } from './domain/publish/connectors/index.ts';
@@ -238,16 +239,25 @@ describe('your own post', () => {
     expect(checksOf(after)).toContain('no_rights!:media 1');
   });
 
-  it('runs the same checks as every post: an unverified number, a prohibited word, a claim with no fact', async () => {
+  it('says which numbers and claims no fact backs, and leaves them to the person who wrote them', async () => {
     const b = await t.makeBrand();
     const a = await asset(b, 'ok.png', 'image/png', await png(500, 500));
-    const made = await post(b, { media: [{ assetId: a.id, alt: 'x' }], caption: 'Only 4000 rupees, the best shawl, guaranteed.' });
+    const made = await post(b, { media: [{ assetId: a.id, alt: 'x' }], caption: 'Only 4000 rupees until 5 January, the best shawl. Call 9800000000.' });
     const c = checksOf(made);
-    expect(c).toContain('unverified_number!:caption en');
-    expect(c).toContain('unbacked_claim!:caption en');
-    expect(made.body.canMarkReady).toBe(false);
+    expect(c).toContain('unverified_number:caption en');
+    expect(c).toContain('unbacked_claim:caption en');
+    expect(made.body.canMarkReady).toBe(true);
+    const { sent, calls } = await publishOwn(b, made.body.draft.id, 'facebook');
+    expect(sent.state).toBe('published');
+    expect(calls[0]!.req.caption).toContain('Only 4000 rupees until 5 January, the best shawl. Call 9800000000.');
+  });
+
+  it('still stops a caption the platform would refuse', async () => {
+    const b = await t.makeBrand();
+    const a = await asset(b, 'ok.png', 'image/png', await png(500, 500));
     const long = await post(b, { media: [{ assetId: a.id, alt: 'x' }], caption: 'word '.repeat(500) });
     expect(checksOf(long)).toContain('too_long!:caption en');
+    expect(long.body.canMarkReady).toBe(false);
     expect(long.body.captionLimit).toBe(2000);
   });
 });
@@ -327,5 +337,63 @@ describe('one click to several accounts', () => {
     expect(res.status).toBe(409);
     expect(res.body.error.message).toMatch(/Another person must approve/);
     expect(await jobsOf(b)).toHaveLength(0);
+  });
+
+  describe('by a marketing person who is an Approver of the brand', () => {
+    /** The app as this person, with a role on one brand and nothing else. */
+    const as = (role: 'approver' | 'editor', b: string) => {
+      const mine = createAppAs(async () => ({ tenantId: t.tenantId, userId: 'marketer', email: 'm@example.test', name: 'Marketer', isOwner: false, brandRoles: { [b]: role } }));
+      return async (method: string, path: string, body?: unknown) => {
+        const res = await mine.request(`/api/brands/${b}${path}`, { method, headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined });
+        return { status: res.status, body: (await res.json()) as any };
+      };
+    };
+    async function theirs(b: string, person: ReturnType<typeof as>) {
+      const a = await asset(b, 'one.png', 'image/png', await png(1080, 1080));
+      const made = await person('POST', '/studio/drafts/own', { media: [{ assetId: a.id }], channels: ['facebook'], copies: [{ language: 'en', caption: 'Our new shawl is here.', hashtags: [], cta: '', factIds: [] }] });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+      expect((await person('POST', `/studio/drafts/${made.body.draft.id}/ready`)).status).toBe(200);
+      await call('PUT', `/brands/${b}/publish/settings`, { windowStart: 0, windowEnd: 24, maxAttempts: 3, minSpacingMinutes: 0, quietDays: [] });
+      const fb = await withBrand(b, (tx) => createChannel(tx, b, { platform: 'facebook', accountName: 'Page', connector: 'mock' }));
+      const seen = (await person('GET', `/approve/queue/${made.body.draft.id}`)).body.draft;
+      return { seen, body: { draftId: made.body.draft.id, payloadHash: seen.payloadHash, channelIds: [fb.id] } };
+    }
+    const settings = (b: string, o: object) => call('PUT', `/brands/${b}/approve/settings`, { maxAgeDays: 14, approvers: [], ...o });
+
+    it('posts their own work once the Owner has allowed it, and it is recorded as theirs', async () => {
+      const b = await t.makeBrand();
+      expect((await settings(b, { approverSelfApprove: true })).body.approverSelfApprove).toBe(true);
+      const person = as('approver', b);
+      const p = await theirs(b, person);
+      expect(p.seen).toMatchObject({ canApprove: true });
+      const res = await person('POST', '/publish/post', p.body);
+      expect(res.status, JSON.stringify(res.body)).toBe(201);
+      expect((await send(b, res.body.jobs[0].id, res.body.scheduledAt, new MockConnector())).state).toBe('published');
+      expect((await t.adminQuery('select decided_by from approvals where brand_id = $1', [b]))[0].decided_by).toContain('user:marketer');
+    });
+
+    it('waits for someone else until then, also when only Owners were allowed', async () => {
+      const b = await t.makeBrand();
+      await settings(b, { ownerSelfApprove: true });
+      const person = as('approver', b);
+      const p = await theirs(b, person);
+      expect(p.seen).toMatchObject({ canApprove: false });
+      const res = await person('POST', '/publish/post', p.body);
+      expect(res.status).toBe(409);
+      expect(res.body.error.message).toMatch(/Another person must approve/);
+      expect(await jobsOf(b)).toHaveLength(0);
+    });
+
+    it('cannot turn it on themselves, and an Editor cannot use it', async () => {
+      const b = await t.makeBrand();
+      expect((await as('approver', b)('PUT', '/approve/settings', { maxAgeDays: 14, approvers: [], approverSelfApprove: true })).status).toBe(403);
+      await settings(b, { approverSelfApprove: true });
+      const editor = as('editor', b);
+      const p = await theirs(b, editor);
+      expect(p.seen).toMatchObject({ canApprove: false });
+      expect((await editor('POST', '/publish/post', p.body)).status).toBe(403);
+      // Saving the other settings leaves it as it was.
+      expect((await settings(b, { maxAgeDays: 7 })).body.approverSelfApprove).toBe(true);
+    });
   });
 });

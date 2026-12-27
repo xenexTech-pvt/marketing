@@ -10062,7 +10062,12 @@
         "type": "object",
         "properties": {
           "ownerSelfApprove": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "An Owner may approve what they wrote themselves. Left out, it keeps its value."
+          },
+          "approverSelfApprove": {
+            "type": "boolean",
+            "description": "An Approver may approve the own posts and message replies they wrote themselves, so they can post without a second person. Generated drafts, ads and emails still need one. Left out, it keeps its value."
           },
           "maxAgeDays": {
             "type": "integer",
@@ -10882,7 +10887,7 @@
           "payloadHash",
           "channelIds"
         ],
-        "description": "Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner, with ownerSelfApprove on), and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing."
+        "description": "Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner with ownerSelfApprove on, or an Approver with approverSelfApprove on), and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing."
       },
       "PublishJobDetail": {
         "type": "object",

@@ -24,6 +24,13 @@ describe('checkDraft', () => {
     expect(only(f, 'no_rights')).toEqual([]);
   });
 
+  it('on an own post a number or claim no fact backs is a note, and a prohibited word still blocks', () => {
+    const own = run({ kind: 'own', content: sent('Best price: NPR 999. Call 9800000000.', []), renders: [render()], prohibited: ['price'] });
+    expect(only(own, 'unverified_number').map((f) => f.blocking)).toEqual([false, false]);
+    expect(only(own, 'unbacked_claim').map((f) => f.blocking)).toEqual([false]);
+    expect(only(own, 'prohibited_word').map((f) => f.blocking)).toEqual([true]);
+  });
+
   it('unverified_number (blocking): 15% and 24 pass when the fact has both, 24 fails when it has only 15', () => {
     expect(only(run({ content: sent('15% off until 24 October') }), 'unverified_number')).toEqual([]);
     const f = run({ content: sent('15% off until 24 October'), facts: [fact(F1, 'offer', '15% off')] });

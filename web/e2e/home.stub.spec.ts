@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './signed';
+import { expect, OWNER_ME, signInAs, test, type Page } from './signed';
 
 // The Home screen against a stubbed API. Bodies follow server/openapi.json; the server is not needed.
 const B = 'brand-1';
@@ -79,4 +79,34 @@ test('Home leads with Create a post, then the three most urgent things, and fold
   await expect(page).toHaveURL(new RegExp('/audit$'));
   await expect(more).toHaveAttribute('aria-expanded', 'true');
   await expect(nav.getByRole('link', { name: 'Audit' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('the brand list shows every brand\'s accounts, and creates a post for one', async ({ page }) => {
+  const other = { ...brand, id: 'brand-2', name: 'Everest Tea', slug: 'everest' };
+  const none = { ...brand, id: 'brand-3', name: 'Patan Crafts', slug: 'patan' };
+  const channel = (id: string, platform: string, accountName: string, o: object = {}) => ({ id, platform, mode: 'api', connector: 'meta', accountName, accountUrl: null, status: 'connected', lastVerifiedAt: NOW, createdAt: NOW, ...o });
+  const channels: Record<string, object[]> = {
+    [B]: [channel('c1', 'facebook', 'Himal Page'), channel('c2', 'instagram', '@himal'), channel('c3', 'tiktok', '@himaltok', { mode: 'manual', connector: 'manual' })],
+    'brand-2': [channel('c4', 'facebook', 'Everest Page', { status: 'needs_reconnect' })],
+    'brand-3': [],
+  };
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const send = (data: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) });
+    const m = path.match(/^\/api\/brands\/([^/]+)\/publish\/channels$/);
+    return path === '/api/brands' ? send([brand, other, none]) : m ? send(channels[m[1]!]) : send({ error: { code: 'not_found', message: 'Not stubbed' } }, 404);
+  });
+  await page.goto('/app/brands');
+  await expect(page.getByRole('list', { name: 'Accounts of Himal Pashmina' }).getByRole('listitem')).toHaveText(['Facebook Himal Page', 'Instagram @himal', 'TikTok @himaltok (by hand)']);
+  await expect(page.getByRole('link', { name: 'Create a post for Himal Pashmina' })).toHaveAttribute('href', at('/publish/new'));
+  await expect(page.getByRole('list', { name: 'Accounts of Everest Tea' })).toContainText('needs reconnecting');
+  await expect(page.getByRole('link', { name: 'Reconnect for Everest Tea' })).toHaveAttribute('href', '/app/b/brand-2/publish/channels');
+  await expect(page.getByRole('link', { name: 'Connect accounts for Patan Crafts' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create a post for Patan Crafts' })).toHaveCount(0);
+
+  // A person who runs the accounts posts from here; connecting stays with an Owner.
+  await signInAs(page, { ...OWNER_ME, isOwner: false, brands: [B, 'brand-2', 'brand-3'].map((id) => ({ id, role: 'approver' })) });
+  await page.goto('/app/brands');
+  await expect(page.getByRole('link', { name: 'Create a post for Himal Pashmina' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Connect accounts|Reconnect/ })).toHaveCount(0);
 });

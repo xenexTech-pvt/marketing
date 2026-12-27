@@ -165,15 +165,18 @@ export function checkDraft(i: {
   const units = unitsOf(c);
   const texts = units.map(([where, text]) => [where, text] as const);
 
+  // A model may state only what a cited fact says, so there an unbacked number or claim blocks. An own post is a person's own words
+  // (a price, a date, a phone number): the same findings are notes, for them and for whoever approves it.
+  const strict = i.kind !== 'own';
   const allowed = new Set(cited.flatMap((id) => numbersIn(flat(byId.get(id)?.value))));
   for (const [where, , parts] of units)
     for (const n of new Set(parts.flatMap(numbersIn)))
-      if (!allowed.has(n)) add('unverified_number', true, where, `${n} is not in any approved fact this draft cites`);
+      if (!allowed.has(n)) add('unverified_number', strict, where, `${n} is not in any approved fact this draft cites`);
 
   // Words that claim something (superlatives, guarantees, health, finance, credentials) need a cited approved fact that says the same.
   // Numbers and prices are judged just above, so they are not blocked twice.
   for (const k of claimsOf(c, i.facts))
-    if (!k.backed && k.kind !== 'number' && k.kind !== 'price') add('unbacked_claim', true, k.where, `"${k.text}" is a ${k.kind} claim and no approved fact this draft cites says it. Remove it, or cite the fact that backs it`);
+    if (!k.backed && k.kind !== 'number' && k.kind !== 'price') add('unbacked_claim', strict, k.where, `"${k.text}" is a ${k.kind} claim and no approved fact this draft cites says it. Remove it, or cite the fact that backs it`);
 
   // A hashtag runs words together ("PashminaGuaranteed"), so there the word is looked for anywhere in it.
   const runTogether = (s: string) => foldText(s).replace(/[\s_]+/g, '');

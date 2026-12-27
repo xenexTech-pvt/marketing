@@ -1,0 +1,1 @@
+ALTER TABLE "approve_settings" ADD COLUMN "approver_self_approve" boolean DEFAULT false NOT NULL;

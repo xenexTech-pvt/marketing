@@ -7,9 +7,9 @@ import { approvals } from '../../db/schema/approve.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
-import { getSettings } from './settings.ts';
+import { getSettings, needsAnother } from './settings.ts';
 import type { Approval } from './state.ts';
-import { actorUserId, currentActor, principal } from '../../auth/context.ts';
+import { currentActor } from '../../auth/context.ts';
 
 /** A template approval lasts a month: a journey runs for days, and an old approval should not outlive the offer it carried. */
 export const TEMPLATE_APPROVAL_DAYS = 30;
@@ -31,8 +31,7 @@ const latest = async (tx: Tx, brandId: string, templateId: string, version: numb
 /** Records the approval of this version of a template. Refused while approvals are paused, and for the person who wrote this version. */
 export async function approveTemplate(tx: Tx, brandId: string, t: TemplateTarget, sentHash: string, author?: string): Promise<Approval> {
   const settings = await getSettings(tx, brandId);
-  const who = principal();
-  if (who && actorUserId(author) === who.userId && !(who.isOwner && settings.ownerSelfApprove)) throw new ConflictError('Another person must approve this email');
+  if (needsAnother(brandId, author, settings)) throw new ConflictError('Another person must approve this email');
   if (settings.paused) throw new ConflictError('Approvals are paused for this brand');
   const hash = templateHash(t);
   if (hash !== sentHash) throw new ConflictError('The email changed since you opened it: reload it');

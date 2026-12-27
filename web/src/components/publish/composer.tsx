@@ -81,6 +81,7 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   const [date, setDate] = useState('');
   const [time, setTime] = useState('10:00');
   const [note, setNote] = useState<string | null>(null); // a string once the server asked for one
+  const [risks, setRisks] = useState<string[]>([]); // why it asked
   const [tried, setTried] = useState(false);
   const [blocked, setBlocked] = useState<DraftView['findings']>([]);
   const [done, setDone] = useState<Done | null>(null);
@@ -136,7 +137,7 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
       if (!direct.can) return setDone({ kind: 'sent', draftId });
       const { draft } = await unwrap(api.GET('/api/brands/{brandId}/approve/queue/{draftId}', { params: { path: { brandId, draftId } } }));
       if (!draft?.canApprove || !draft.payloadHash) throw new Error(draft?.cannotApproveReason ? `Not posted: ${draft.cannotApproveReason}.` : 'Not posted: the draft is not ready.');
-      if (draft.noteRequired && (note ?? '').trim().length < NOTE_MIN) return setNote(note ?? '');
+      if (draft.noteRequired && (note ?? '').trim().length < NOTE_MIN) { setRisks(draft.riskReasons); return setNote(note ?? ''); }
       const r = await unwrap(api.POST('/api/brands/{brandId}/publish/post', {
         params: { path: { brandId } },
         body: { draftId, payloadHash: draft.payloadHash, channelIds: picked.map((c) => c.id), ...(later ? { scheduledAt: wallToIso(date, time, tz) } : {}), ...(draft.noteRequired ? { reviewNote: note!.trim() } : {}) },
@@ -222,7 +223,7 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
         <div className="field">
           <label className="label" htmlFor={`${id}-n`}>Review note (required, at least {NOTE_MIN} characters)</label>
           <textarea id={`${id}-n`} autoFocus className="input h-auto min-h-20 py-2" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-          <p className="hint">This post makes a high-risk claim. Say why it is fine to publish, then press the button again.</p>
+          <p className="hint">This post needs extra care{risks.length ? ` (${risks.join('; ')})` : ''}. Say why it is fine to publish, then press the button again.</p>
         </div>
       ) : null}
       {tried ? <Issues issues={issues} /> : null}
@@ -241,7 +242,7 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   );
 }
 
-/** Whether this person's own press may post: an Owner, once the brand lets Owners approve their own work. Everyone else sends it for approval. */
+/** Whether this person's own press may post: an Owner or an Approver, once the brand lets them approve their own work. Everyone else sends it for approval. */
 function useDirect(brandId: string) {
   const role = useRole(brandId);
   const client = useQueryClient();
@@ -251,7 +252,7 @@ function useDirect(brandId: string) {
     mutationFn: () => unwrap(api.PUT('/api/brands/{brandId}/approve/settings', { params: { path: { brandId } }, body: { maxAgeDays: q.data!.maxAgeDays, approvers: q.data!.approvers, ownerSelfApprove: true } })),
     onSuccess: (s) => client.setQueryData(key, s),
   });
-  const can = role === 'owner' && !!q.data?.ownerSelfApprove;
+  const can = (role === 'owner' && !!q.data?.ownerSelfApprove) || ((role === 'owner' || role === 'approver') && !!q.data?.approverSelfApprove);
   const loaded = !!role && !!q.data;
   const note = q.error ? <MutationError error={q.error} /> : !loaded || can ? null : (
     <div className="panel flex flex-wrap items-center gap-3 p-4">

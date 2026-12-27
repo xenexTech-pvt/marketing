@@ -61,6 +61,20 @@ describe('studio: variants, rewrite actions and the brief panel', () => {
     expect(claim.body.leftOut.some((l: any) => l.where === '@instagram')).toBe(true);
   });
 
+  it('on an own post proposes no number or claim that neither the person nor a fact stated, however the model labels it', async () => {
+    const { id, base } = await draftOf();
+    await t.adminQuery(`update studio_drafts set kind = 'own', plan_item_id = null where id = $1`, [id]);
+    const ask = (text: string) => {
+      mockAi.queue({ sentences: [{ text, claim: false, factIds: [] }], hashtags: [], cta: 'Order today' });
+      return call('POST', `${base}/rewrite`, { action: 'warmer', language: 'en' });
+    };
+    const invented = await ask('A warm shawl, now 50% off.');
+    expect(invented.status).toBe(400);
+    expect(invented.body.error.message).toContain('50');
+    expect((await ask('The best shawl, at NPR 4,000.')).status).toBe(400);
+    expect((await ask('A cosy shawl at NPR 4,000, made in Nepal.')).status).toBe(200); // the person's own number stays
+  });
+
   it('makes a priced proposal for each action, saves nothing, and keeps the claim rules', async () => {
     const { s, id, base } = await draftOf();
     mockAi.queue({ sentences: [{ text: 'Warm shawls, NPR 4,000.', claim: true, factIds: [s.price.id] }, { text: 'The best in the world.', claim: true, factIds: [] }], hashtags: ['shawl'], cta: 'Order today' });

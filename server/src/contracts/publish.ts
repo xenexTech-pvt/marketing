@@ -127,7 +127,7 @@ export const PostCreate = z
   })
   .openapi('PublishPostCreate', {
     description:
-      'Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner, with ownerSelfApprove on), ' +
+      'Approves a ready draft for several accounts at one time and schedules it to each, all or nothing. The person needs the right to approve it (their own work only as an Owner with ownerSelfApprove on, or an Approver with approverSelfApprove on), ' +
       'and every check of an approval and of scheduling applies, publishing hours and spacing included. A refusal approves and schedules nothing.',
   });
 export const Reschedule = z.object({ scheduledAt: at }).openapi('PublishReschedule', { description: 'The same checks as scheduling, approval included.' });

@@ -7,7 +7,7 @@ import type { ApprovedFact, Money } from '../../contracts/common.ts';
 import type { DraftContent } from '../../db/schema/studio.ts';
 import { withBrand } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../../http/errors.ts';
-import { cleanCut } from '../../text/normalise.ts';
+import { cleanCut, foldText } from '../../text/normalise.ts';
 import { getItem } from '../plan/index.ts';
 import { claimsOf, captionLimit, hashtagLimit, type Claim } from './checks.ts';
 import { composeCopy, planCta, saysSame, withoutClosingCta } from './compose.ts';
@@ -113,9 +113,18 @@ export async function rewrite(brandId: string, draftId: string, req: RewriteRequ
   const proposal: Copy = { language, sentences: r.sentences, hashtags, cta };
   // The claims of the text as it would be saved: the proposal alone, judged against the facts it cites.
   const would: DraftContent = { ...v.content, slides: [], scenes: [], copies: channel ? [] : [proposal], variants: channel ? [{ ...proposal, channel }] : [] };
+  const claims = claimsOf(would, facts);
+  // On an own post a number or claim no fact backs is only a note, since a person wrote it (checks.ts). What the model adds is not theirs.
+  if (d.kind === 'own') {
+    const base = source ?? before;
+    const theirs = new Set(base ? claimsOf({ ...would, copies: [base], variants: [] }, facts).map((c) => foldText(c.text)) : []);
+    // The claim words are English, so a translation is judged on its numbers alone.
+    const added = claims.filter((c) => !c.backed && !theirs.has(foldText(c.text)) && (req.action !== 'translate' || c.kind === 'number' || c.kind === 'price'));
+    if (added.length) throw new ValidationError(`The model added ${added.map((c) => `"${c.text}"`).join(', ')}, which neither your copy nor an approved fact says, so nothing is proposed. Try again or write it by hand`);
+  }
   return {
     action: req.action, baseVersion: d.currentVersion, channel, language, proposal, before,
-    leftOut: r.leftOut.map((x) => ({ text: x.text, reason: x.reason })), claims: claimsOf(would, facts),
+    leftOut: r.leftOut.map((x) => ({ text: x.text, reason: x.reason })), claims,
     captionLimit: caption, hashtagLimit: hashtagLimit(limitChannel), cost: { npr: cost.npr, usd: cost.usd },
   };
 }

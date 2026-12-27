@@ -8,9 +8,9 @@ import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
 import { canonical } from './hash.ts';
-import { getSettings } from './settings.ts';
+import { getSettings, needsAnother } from './settings.ts';
 import type { Approval } from './state.ts';
-import { currentActor, actorUserId, principal } from '../../auth/context.ts';
+import { currentActor } from '../../auth/context.ts';
 
 /** An ad approval lapses in three days: a launch is meant to follow it. */
 export const AD_APPROVAL_HOURS = 72;
@@ -35,8 +35,7 @@ const latest = async (tx: Tx, brandId: string, campaignId: string, revision: num
 /** Records an approver's approval of this exact campaign. The person who planned it cannot approve it (an Owner may only with the brand's own-approval switch on). */
 export async function approveAd(tx: Tx, brandId: string, t: AdTarget, sentHash: string, author: string): Promise<Approval> {
   const settings = await getSettings(tx, brandId);
-  const who = principal();
-  if (who && actorUserId(author) === who.userId && !(who.isOwner && settings.ownerSelfApprove)) throw new ConflictError('Another person must approve this campaign');
+  if (needsAnother(brandId, author, settings)) throw new ConflictError('Another person must approve this campaign');
   if (settings.paused) throw new ConflictError('Approvals are paused for this brand');
   const hash = adHash(t);
   if (hash !== sentHash) throw new ConflictError('The campaign changed since you opened it: reload it');
