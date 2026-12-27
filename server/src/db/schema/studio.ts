@@ -1,3 +1,4 @@
+import type { PostOptions } from '../../platforms/options.ts';
 import { sql } from 'drizzle-orm';
 import { index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { brandColumns, brandPolicies, runColumns } from './core.ts';
@@ -33,6 +34,8 @@ export type DraftContent = {
   channels?: string[];
   /** Per-channel variants of the master copies, at most one per channel and language. */
   variants?: StoredVariant[];
+  /** An own post: what the person chose for one platform (a YouTube title, TikTok's labels). */
+  options?: PostOptions;
 };
 /** `where` is the slide or scene a left-out card was ("slide 2"); a caption sentence has none. */
 export type LeftOut = { language: string; text: string; reason: string; where?: string };

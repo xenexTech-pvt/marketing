@@ -1,5 +1,7 @@
 // The send workflow and the every-minute scheduler.
 import { DBOS } from '@dbos-inc/dbos-sdk';
+import { clearExpiredPlatformLogins } from '../domain/publish/login/flow.ts';
+import { renewDueLogins } from '../domain/publish/login/renew.ts';
 import { clearExpiredLogins } from '../domain/publish/meta/login.ts';
 import { dueJobs, reconcileJob, sendJob, sweepStalled, type DueJob, type Stalled } from '../domain/publish/send.ts';
 import { QUEUE } from './index.ts';
@@ -31,13 +33,15 @@ async function startReconcile(s: Stalled) {
   return DBOS.startWorkflow(reconcileWorkflow, { queueName: QUEUE, workflowID: `publish-reconcile:${s.idempotencyKey}:${s.attempts}` })(s.brandId, s.jobId);
 }
 
-/** One check: sends that never finished become unknown and are reconciled, every due job is started, and expired Meta logins drop their tokens. */
+/** One check: sends that never finished become unknown and are reconciled, every due job is started, expired sign-ins drop their tokens, and logins near their end are renewed. */
 export async function publishTick(): Promise<void> {
   // The real time decides, so a late or replayed tick sends nothing early.
   // DBOS refuses to start a workflow from inside a step; started here, each becomes a recorded child run.
   for (const s of await DBOS.runStep(() => sweepStalled(new Date()), { name: 'sweep' })) await startReconcile(s);
   for (const j of await DBOS.runStep(() => dueJobs(new Date()), { name: 'due' })) await startSend(j);
   await DBOS.runStep(clearExpiredLogins, { name: 'logins' }); // last, so a tick recorded before it replays the same steps
+  await DBOS.runStep(clearExpiredPlatformLogins, { name: 'platform-logins' });
+  await DBOS.runStep(() => renewDueLogins(new Date()), { name: 'renew' });
 }
 
 const everyMinute = DBOS.registerWorkflow(

@@ -252,6 +252,21 @@ describe('your own post', () => {
     expect(calls[0]!.req.caption).toContain('Only 4000 rupees until 5 January, the best shawl. Call 9800000000.');
   });
 
+  it('sends the choices made for one platform and the photo\'s alt text, and a changed choice needs a new approval', async () => {
+    const b = await t.makeBrand();
+    const a = await asset(b, 'ok.png', 'image/png', await png(1080, 1080));
+    const tiktok = { comments: true, duet: false, stitch: false, ownBrand: true, paidPartnership: false };
+    const make = async () => (await call('POST', `/brands/${b}/studio/drafts/own`, { media: [{ assetId: a.id, alt: 'A shawl' }], channels: ['tiktok'], copies: [{ language: 'en', caption: 'New shawl.', hashtags: [], cta: '' }], options: { tiktok } })).body;
+    const made = await make();
+    expect(made.content.options).toEqual({ tiktok });
+    const { calls } = await publishOwn(b, made.draft.id, 'tiktok');
+    expect(calls[0]!.req).toMatchObject({ options: { tiktok }, media: [{ alt: 'A shawl' }] });
+    const id = (await make()).draft.id;
+    expect((await call('POST', `/brands/${b}/studio/drafts/${id}/ready`)).status).toBe(200);
+    const edited = await call('PATCH', `/brands/${b}/studio/drafts/${id}`, { options: { tiktok: { ...tiktok, paidPartnership: true } } });
+    expect(edited.body.draft).toMatchObject({ status: 'draft', currentVersion: 2 });
+  });
+
   it('still stops a caption the platform would refuse', async () => {
     const b = await t.makeBrand();
     const a = await asset(b, 'ok.png', 'image/png', await png(500, 500));

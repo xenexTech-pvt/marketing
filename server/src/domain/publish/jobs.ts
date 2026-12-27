@@ -1,11 +1,11 @@
 // Reading a job and applying a state change to it. The change is decided by nextState; this file only
 // writes it, with a conditional update on the state that was read, and audits it.
 import { and, eq, type SQL } from 'drizzle-orm';
-import { publishChannels, publishJobs } from '../../db/schema/publish.ts';
+import { publishJobs } from '../../db/schema/publish.ts';
 import { isUuid, type Tx } from '../../db/tenant.ts';
 import { ConflictError, NotFoundError } from '../../http/errors.ts';
 import { audit } from '../audit/index.ts';
-import { safeLink } from './channels.ts';
+import { needsReconnect, safeLink } from './channels.ts';
 import { nextState, type JobState, type Outcome } from './state.ts';
 import { currentActor } from '../../auth/context.ts';
 
@@ -57,7 +57,7 @@ export async function applyOutcome(
   if (opts.claim) where.push(eq(publishJobs.workflowId, opts.claim));
   const [row] = await tx.update(publishJobs).set(set).where(and(...where)).returning();
   if (!row) return { job: (await findJob(tx, brandId, job.id)) ?? job, changed: false, refused: 'The job changed meanwhile; reload it' };
-  if (n.channelStatus) await tx.update(publishChannels).set({ status: n.channelStatus }).where(and(eq(publishChannels.id, job.channelId), eq(publishChannels.brandId, brandId)));
+  if (n.channelStatus) await needsReconnect(tx, brandId, job.channelId);
   await auditJob(tx, brandId, row, o.type, job.state, n.state, n.error, opts.actor);
   return { job: row, changed: true };
 }

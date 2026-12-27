@@ -62,6 +62,10 @@ function onError(attempts: number, o: { kind: ConnectorErrorKind; retryAfterSeco
       return { state: 'scheduled', retryInSeconds: 60 * 2 ** attempts, error: 'The platform had a server error; sending again later' };
     case 'timeout':
       return { state: 'unknown', error: 'The send timed out: it may have been posted. Nothing is sent again until that is known' };
+    case 'unpaid':
+      return { state: 'failed', retryable: true, error: `Not posted: ${o.message ?? 'the platform\'s paid credit is used up'}. Top it up, then retry` };
+    case 'altered':
+      return { state: 'failed', retryable: false, error: o.message ?? 'It was posted, but not as asked: look at the account' };
     case 'unsupported':
       return { state: 'failed', retryable: false, error: o.message ? `The platform refused this post: ${o.message}` : 'The platform does not support this post' };
   }
@@ -82,7 +86,8 @@ export function nextState(job: { state: JobState; attempts: number; retryable?: 
     case 'manual':
       return from('publishing') ? { state: 'awaiting_manual' } : refuse(`Not sending: the job is ${s}`);
     case 'sent':
-      return from('publishing') ? { state: 'published', published: { externalId: o.externalId, url: o.url, manual: false } } : refuse(`Not sending: the job is ${s}`);
+      // Also from unknown: a send that outlived the sweep knows better than the sweep did.
+      return from('publishing', 'unknown') ? { state: 'published', published: { externalId: o.externalId, url: o.url, manual: false } } : refuse(`Not sending: the job is ${s}`);
     case 'error':
       return from('publishing') ? onError(job.attempts, o, maxAttempts) : refuse(`Not sending: the job is ${s}`);
     case 'reconciled': {

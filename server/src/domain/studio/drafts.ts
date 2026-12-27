@@ -146,7 +146,7 @@ export async function invalidateReady(tx: Tx, brandId: string, d: Draft, reason:
   await audit(tx, { brandId, actor: currentActor(), action: 'approval_invalidated', objectType: 'studio_draft', objectId: d.id, objectVersion: d.readyVersion ?? d.currentVersion, result: 'ok', reason });
 }
 
-type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios' | 'variants'>> & { media?: StoredMedia[]; channels?: string[]; slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
+type Edit = Partial<Pick<DraftContent, 'copies' | 'scenes' | 'template' | 'ratios' | 'variants' | 'options'>> & { media?: StoredMedia[]; channels?: string[]; slides?: (StoredSlide & { from?: number })[]; baseVersion?: number };
 
 /** An owner edit: a new version with no renders. Copy, slides and scenes go through the caption's rule, so an unknown fact id is stripped and an unbacked claim is left out. */
 export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: Edit, facts: ApprovedFact[]): Promise<Draft> {
@@ -219,7 +219,8 @@ export async function editDraft(tx: Tx, brandId: string, draftId: string, edit: 
       next.channel = next.channels[0]!;
       if (next.variants) next.variants = next.variants.filter((v) => next.channels!.includes(v.channel));
     }
-  } else if (edit.media || edit.channels) throw new ValidationError(`A ${d.kind} draft takes its media from its plan item`);
+    if (edit.options) next.options = edit.options;
+  } else if (edit.media || edit.channels || edit.options) throw new ValidationError(`A ${d.kind} draft takes its media from its plan item`);
   if (edit.variants) {
     // The whole set of variants is sent: each is a copy written for one channel the draft goes to, under the caption's rule.
     const allowed = d.kind === 'own' && next.channels?.length ? next.channels : [next.channel];

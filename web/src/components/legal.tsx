@@ -1,7 +1,7 @@
 import { Lockup } from '@/components/brand';
 
 export const CONTACT = 'prachaar@xenextech.com';
-export const UPDATED = '22 December 2026';
+export const UPDATED = '27 December 2026';
 
 /** The frame of a legal page on the public site: the logo home, the text, and links between the two pages. */
 export function LegalPage({ title, children }: { title: string; children: React.ReactNode }) {

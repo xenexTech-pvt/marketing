@@ -23,7 +23,7 @@ export const STATES: [RightsState, string][] = [
 ];
 export const stateName = (s: RightsState) => STATES.find(([k]) => k === s)?.[1] ?? s;
 
-export const CHANNELS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'whatsapp', 'email', 'website'] as const;
+export const CHANNELS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'threads', 'whatsapp', 'email', 'website'] as const;
 
 const key = (b: string, f: Filters) => ['kb', b, 'library', f] as const;
 

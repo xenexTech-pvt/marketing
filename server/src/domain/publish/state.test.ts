@@ -101,7 +101,7 @@ describe('nextState: every state and outcome', () => {
     publishing: ['gate_refused', 'channel_unavailable', 'manual', 'sent', 'error', 'stalled'],
     awaiting_manual: ['cancel', 'confirm_manual'],
     published: [],
-    unknown: ['reconciled', 'resolve_unknown'],
+    unknown: ['sent', 'reconciled', 'resolve_unknown'],
     blocked: ['cancel', 'reschedule', 'retry'],
     failed: ['cancel', 'confirm_manual'], // retry too, when retryable (below)
     cancelled: [],

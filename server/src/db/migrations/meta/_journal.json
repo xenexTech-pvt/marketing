@@ -113,6 +113,13 @@
       "when": 1798383651636,
       "tag": "0015_approver_self_approve",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798387727383,
+      "tag": "0016_platform_logins",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@
 import { z } from '@hono/zod-openapi';
 import { namedMoney, orNull } from './common.ts';
 import { channels, formats } from '../domain/plan/enums.ts';
+import { YOUTUBE_TITLE_MAX } from '../platforms/options.ts';
 import { draftKinds, ratios, templates } from '../db/schema/studio.ts';
 
 const iso = z.string().openapi({ example: '2026-11-27T06:00:00.000Z', description: 'ISO 8601 timestamp' });
@@ -57,6 +58,21 @@ export const Scene = z
 export const OwnMedia = z
   .object({ assetId: z.string(), alt: z.string().trim().max(500).optional().openapi({ description: 'Alt text of a photo: what a screen reader says for it. Optional; a photo without it gets a finding that does not block. A video has none.' }) })
   .openapi('StudioOwnMedia');
+export const PostOptions = z
+  .object({
+    youtube: z.object({
+      title: z.string().trim().min(1).max(YOUTUBE_TITLE_MAX).regex(/^[^<>]*$/, 'A YouTube title cannot hold < or >'),
+      visibility: z.enum(['public', 'unlisted', 'private']),
+      madeForKids: z.boolean().openapi({ description: 'The person\'s own answer to YouTube\'s "made for kids" question.' }),
+    }),
+    tiktok: z.object({
+      comments: z.boolean(), duet: z.boolean(), stitch: z.boolean(),
+      ownBrand: z.boolean().openapi({ description: 'It promotes the brand itself: TikTok labels it "Promotional content".' }),
+      paidPartnership: z.boolean().openapi({ description: 'It promotes someone else for payment: TikTok labels it "Paid partnership".' }),
+    }),
+  })
+  .partial()
+  .openapi('StudioPostOptions', { description: 'What the person chose for one platform. Part of the post, so the approval covers it.' });
 export const Content = z
   .object({
     copies: z.array(Copy), slides: z.array(SlideText).openapi({ description: 'static and carousel drafts. Empty for others.' }),
@@ -64,6 +80,7 @@ export const Content = z
     media: z.array(OwnMedia).optional().openapi({ description: 'own drafts: the library assets posted, in order.' }),
     channels: z.array(z.enum(channels)).optional().openapi({ description: 'own drafts: the platforms picked.' }),
     variants: z.array(Variant).optional().openapi({ description: 'Per-channel variants of the master copies.' }),
+    options: PostOptions.optional().openapi({ description: 'own drafts: the choices made for one platform.' }),
   })
   .openapi('StudioContent');
 export const ContentPatch = z
@@ -74,7 +91,8 @@ export const ContentPatch = z
     })).max(10),
     scenes: z.array(Scene).max(10), template: Template, ratios: z.array(Ratio).min(1).max(4),
     media: z.array(OwnMedia).max(10).optional().openapi({ description: 'own drafts only: replaces the media and their order. One video, or 1 to 10 photos.' }),
-    channels: z.array(z.enum(channels)).min(1).max(9).optional().openapi({ description: 'own drafts only: replaces the platforms.' }),
+    channels: z.array(z.enum(channels)).min(1).max(10).optional().openapi({ description: 'own drafts only: replaces the platforms.' }),
+    options: PostOptions.optional().openapi({ description: 'own drafts only: replaces every platform choice.' }),
     variants: z.array(Variant).max(30).optional().openapi({ description: 'Replaces the whole set of per-channel variants (an empty list removes them). Each channel must be one of the draft\'s channels.' }),
     baseVersion: z.number().int().optional().openapi({ description: 'The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one.' }),
   })
@@ -190,8 +208,9 @@ export const OwnCopy = z
 export const OwnCreate = z
   .object({
     media: z.array(OwnMedia).min(1).max(10).openapi({ description: 'Library assets: 1 to 10 photos (PNG, JPEG, WebP) or exactly one video (MP4, MOV). Each must have usable rights.' }),
-    channels: z.array(z.enum(channels)).min(1).max(9),
+    channels: z.array(z.enum(channels)).min(1).max(10),
     copies: z.array(OwnCopy).min(1).max(10),
+    options: PostOptions.optional(),
   })
   .openapi('StudioOwnCreate', { description: 'Makes a draft of kind `own` with no plan item and no model call. The media go out as uploaded.' });
 export const DraftCreate = z

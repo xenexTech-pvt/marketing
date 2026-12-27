@@ -39,7 +39,7 @@ const toView = async (v: DraftView, brandId: string, run: StudioRunRow | null): 
   versions: v.versions.map((x) => ({ ...x, createdAt: x.createdAt.toISOString() })),
   planItem: v.planItem && { ...v.planItem, channel: v.planItem.channel as never, format: v.planItem.format as never },
   planApproved: v.planApproved, weekStart: v.weekStart, channel: v.channel, channels: v.channels, languages: v.languages, missingLanguages: v.missingLanguages,
-  content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios, ...(v.kind === 'own' ? { media: v.content.media ?? [], channels: v.channels as never } : {}), ...(v.content.variants?.length ? { variants: v.content.variants as never } : {}) },
+  content: { copies: v.content.copies, slides: v.content.slides, scenes: v.content.scenes, template: v.content.template, ratios: v.content.ratios, ...(v.kind === 'own' ? { media: v.content.media ?? [], channels: v.channels as never, ...(v.content.options ? { options: v.content.options } : {}) } : {}), ...(v.content.variants?.length ? { variants: v.content.variants as never } : {}) },
   leftOut: v.leftOut, facts: v.facts.map(toFact), findings: v.findings, claims: v.claims, captionLimit: v.captionLimit, limits: v.limits, brief: v.brief ?? null, blockingCount: v.blockingCount,
   renders: await Promise.all(v.renders.map(async (r) => ({ ratio: r.ratio, width: r.width, height: r.height, overflow: r.overflow, index: r.index, type: r.type, url: await presignDownload(r.key) }))),
   canMarkReady: v.canMarkReady, cannotMarkReadyReason: v.cannotMarkReadyReason, latestRun: run && toRun(run),

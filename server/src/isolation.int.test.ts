@@ -43,6 +43,7 @@ const UNSCOPED = [
   'GET /api/health', 'GET /api/brands', 'POST /api/brands',
   'GET /api/unsubscribe/:token', 'POST /api/unsubscribe/:token', // public: the signed token names the brand and contact, and a token that does not verify finds nothing
   'GET /api/publish/meta/callback', // Meta needs one fixed redirect URI; the brand is read from state and checked with withBrand
+  'GET /api/publish/connect/tiktok/callback/', 'GET /api/publish/connect/:provider/callback', // the same for TikTok, LinkedIn, YouTube, X and Threads
 ];
 
 // "$kind" is the path brand's object of that kind (swapped for brand B's one at a time below). "cite:kind" is a citation:
@@ -169,6 +170,7 @@ const BODY: Record<string, unknown> = {
   'PUT /api/brands/:brandId/seo/topics/:id/status': { status: 'planned' },
   'POST /api/brands/:brandId/seo/answers': { engine: 'Engine A', prompt: 'Where to buy?', answer: 'Try Pahad Tea.', mentioned: true, answeredOn: '2026-12-14' },
   'POST /api/brands/:brandId/publish/meta/logins/:id/channels': { facebook: [], instagram: [] },
+  'POST /api/brands/:brandId/publish/sign-ins/:id/channels': { ids: ['x'] },
 };
 
 /** Query parameters that carry an ID. Another brand's ID must find nothing, not a 404: it is a filter. */
@@ -181,7 +183,7 @@ const QUERY: Record<string, Record<string, string>> = {
 /** The table a path parameter names, by the segment before it (and the module, for runs). */
 const KIND: Record<string, string> = {
   competitors: 'competitor', sources: 'source', facts: 'fact', products: 'product', assets: 'asset', imports: 'importRun', campaigns: 'campaign', 'paid/campaigns': 'adCampaign',
-  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', journeys: 'journey', templates: 'journeyTemplate', suppressions: 'journeySuppression', contacts: 'contact', logins: 'metaLogin', pictures: 'picture',
+  items: 'item', targets: 'target', opportunities: 'opportunity', drafts: 'draft', queue: 'draft', channels: 'channel', jobs: 'job', learnings: 'learning', experiments: 'experiment', outcomes: 'outcome', 'inbox/items': 'inboxItem', journeys: 'journey', templates: 'journeyTemplate', suppressions: 'journeySuppression', contacts: 'contact', logins: 'metaLogin', 'sign-ins': 'platformLogin', pictures: 'picture',
   runs: 'studioRun', 'plan/runs': 'planRun', 'research/runs': 'watchRun', 'studio/runs': 'studioRun', discoveries: 'discoveryRun', candidates: 'candidate', briefs: 'researchBrief',
   'seo/audits': 'seoAudit', 'seo/topics': 'seoTopic', 'seo/briefs': 'seoBrief', 'seo/answers': 'seoAnswer',
 };
@@ -194,7 +196,7 @@ const routes: Route[] = [...new Set(app.routes.filter((r) => r.method !== 'ALL')
   return { method, path, key, params: [...path.matchAll(/:(\w+)/g)].map((m) => m[1]!), body: BODY[key], query: QUERY[key] };
 });
 const scoped = routes.filter((r) => r.params.includes('brandId'));
-const idParams = (r: Route) => r.params.filter((p) => p !== 'brandId' && p !== 'weekStart');
+const idParams = (r: Route) => r.params.filter((p) => p !== 'brandId' && p !== 'weekStart' && p !== 'provider');
 
 function kindOf(path: string, param: string): string {
   const seg = path.split('/');
@@ -205,7 +207,7 @@ function kindOf(path: string, param: string): string {
 }
 
 const fill = (path: string, brand: string, ids: (param: string) => string) =>
-  path.replace(/:(\w+)/g, (_, p: string) => (p === 'brandId' ? brand : p === 'weekStart' ? SUN : ids(p)));
+  path.replace(/:(\w+)/g, (_, p: string) => (p === 'brandId' ? brand : p === 'weekStart' ? SUN : p === 'provider' ? 'tiktok' : ids(p)));
 
 /** The body with "$kind" from `own`, except `swap`, which comes from `foreign`; "cite:kind" always from `own`. */
 function resolve(v: unknown, own: Ids, swap?: string, foreign?: Ids | string): unknown {
@@ -331,6 +333,12 @@ async function seed(brand: string): Promise<Ids> {
   ids.metaLogin = await one(
     `insert into meta_logins (id, tenant_id, brand_id, nonce, status, expires_at, sealed) values ($3, $1, $2, $4, 'authorized', now() + interval '1 hour', $5) returning id`,
     [login, randomUUID(), seal('[]', `meta-login:${login}`)],
+  );
+  // The same for a finished sign-in at another platform.
+  const signIn = randomUUID();
+  ids.platformLogin = await one(
+    `insert into platform_logins (id, tenant_id, brand_id, provider, nonce, status, expires_at, sealed) values ($3, $1, $2, 'tiktok', $4, 'authorized', now() + interval '1 hour', $5) returning id`,
+    [signIn, randomUUID(), seal('[]', `platform-login:${signIn}`)],
   );
   return ids;
 }

@@ -166,7 +166,7 @@ describe('publish API', () => {
     s = (await call('GET', `${p}/summary`)).body;
     expect(s.published.map((j: any) => j.externalUrl)).toEqual(['https://instagram.com/p/abc']);
     expect((await call('GET', `/brands/${brand}/publish/capabilities`)).body.find((c: any) => c.platform === 'x')).toEqual({
-      platform: 'x', textLimit: 280, ratios: ['16:9', '1:1'], maxMedia: 4, lastVerified: null, verified: false, manualFallback: true,
+      platform: 'x', textLimit: 280, ratios: ['16:9', '1:1', '4:5', '9:16'], maxMedia: 10, lastVerified: null, verified: false, manualFallback: true,
     });
     expect((await call('POST', `${p}/channels`, { platform: 'instagram', accountName: '@shop' })).status).toBe(409);
   });
@@ -175,7 +175,7 @@ describe('publish API', () => {
     const { p, channel } = await brandWithJob();
     await t.adminQuery(`update channels set connector = 'meta', mode = 'api', external_id = 'page1', status = 'needs_reconnect' where id = $1`, [channel.id]);
     const r = await call('PATCH', `${p}/channels/${channel.id}`, { status: 'connected' });
-    expect(r).toMatchObject({ status: 409, body: { error: { message: expect.stringMatching(/Facebook Login/) } } });
+    expect(r).toMatchObject({ status: 409, body: { error: { message: expect.stringMatching(/sign in to the account again/) } } });
     expect((await t.adminQuery(`select status from channels where id = $1`, [channel.id]))[0].status).toBe('needs_reconnect');
     expect((await call('PATCH', `${p}/channels/${channel.id}`, { status: 'disabled' })).body.status).toBe('disabled');
     expect((await call('PATCH', `${p}/channels/${channel.id}`, { status: 'connected' })).body.status).toBe('connected'); // a disabled one may come back

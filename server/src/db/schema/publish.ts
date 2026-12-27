@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { platforms } from '../../domain/publish/capabilities.ts';
+import { PROVIDERS } from '../../domain/publish/login/types.ts';
 import { brandColumns, brandPolicies } from './core.ts';
 
 const id = () => uuid('id').primaryKey().default(sql`uuidv7()`);
@@ -17,13 +18,15 @@ export const publishChannels = pgTable(
     ...brandColumns,
     platform: text('platform', { enum: platforms }).notNull(),
     mode: text('mode', { enum: ['manual', 'api'] }).notNull().default('manual'),
-    connector: text('connector', { enum: ['manual', 'mock', 'meta'] }).notNull().default('manual'),
+    connector: text('connector', { enum: ['manual', 'mock', 'meta', ...PROVIDERS] }).notNull().default('manual'),
     accountName: text('account_name').notNull(),
     accountUrl: text('account_url'),
     /** The platform's own id for the account (a Page or Instagram id); finds the channel again after a rename. */
     externalId: text('external_id'),
     status: text('status', { enum: channelStatuses }).notNull().default('connected'),
     lastVerifiedAt: timestamptz('last_verified_at'),
+    /** When the login ends and the account must be connected again; null when it renews itself or never ends. */
+    loginEndsAt: timestamptz('login_ends_at'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -88,13 +91,14 @@ export const publishSettings = pgTable(
   (t) => [uniqueIndex('publish_settings_brand').on(t.brandId), ...brandPolicies('publish_settings')],
 );
 
-/** Sealed (encrypted) Page token for an API channel; never returned by the API. */
+/** Sealed (encrypted) login of an API channel; never returned by the API. renewAt: when to renew it even if nothing is sent. */
 export const channelSecrets = pgTable(
   'channel_secrets',
   {
     channelId: uuid('channel_id').primaryKey().references(() => publishChannels.id, { onDelete: 'cascade' }),
     ...brandColumns,
     sealed: text('sealed').notNull(),
+    renewAt: timestamptz('renew_at'),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
   },
   () => [...brandPolicies('channel_secrets')],
@@ -113,4 +117,20 @@ export const metaLogins = pgTable(
     createdAt: createdAt(),
   },
   () => [...brandPolicies('meta_logins')],
+);
+
+/** One sign-in attempt at a platform other than Meta: the nonce rides in the OAuth state; sealed holds the PKCE verifier while pending, then the accounts and their logins. */
+export const platformLogins = pgTable(
+  'platform_logins',
+  {
+    id: id(),
+    ...brandColumns,
+    provider: text('provider', { enum: PROVIDERS }).notNull(),
+    nonce: text('nonce').notNull().unique(),
+    status: text('status', { enum: ['pending', 'authorized', 'used'] }).notNull().default('pending'),
+    expiresAt: timestamptz('expires_at').notNull(),
+    sealed: text('sealed'),
+    createdAt: createdAt(),
+  },
+  () => [...brandPolicies('platform_logins')],
 );

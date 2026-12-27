@@ -9,7 +9,7 @@ import { useAssets, whyUnavailable, type Asset } from './lib';
 /** One picked file of an own post: a library asset and, for a photo, its alt text. */
 export type OwnMedia = { assetId: string; alt: string };
 
-const CHANNELS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'whatsapp', 'email', 'website'] as const;
+const CHANNELS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'threads', 'whatsapp', 'email', 'website'] as const;
 export type OwnChannel = (typeof CHANNELS)[number];
 const MAX_PHOTOS = 10;
 type Meta = { video?: { seconds?: number; width?: number; height?: number }; image?: { width?: number; height?: number } };

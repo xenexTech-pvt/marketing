@@ -22,7 +22,7 @@ const p = (b: string) => ({ params: { path: { brandId: b } } });
 
 // ---- labels --------------------------------------------------------------------------------
 
-export const CHANNELS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'whatsapp', 'email', 'website'] as const;
+export const CHANNELS = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'threads', 'whatsapp', 'email', 'website'] as const;
 export const PILLARS = ['education', 'product', 'proof', 'founder_team', 'behind_scenes', 'comparison', 'faq', 'culture', 'offer', 'industry_insight', 'community'] as const;
 export const FORMATS = ['text', 'image', 'carousel', 'infographic', 'poll', 'story', 'short_video', 'long_video', 'live', 'gif', 'blog', 'email', 'landing_page', 'podcast', 'case_study'] as const;
 export const FUNNELS = ['unaware', 'problem_aware', 'solution_aware', 'product_aware', 'most_aware', 'customer', 'advocate'] as const;

@@ -4,6 +4,7 @@ import { foldText, WORD_END, WORD_START } from '../../text/normalise.ts';
 import { contrast } from '../knowledge/index.ts';
 import type { BrandKit } from '../../render/index.ts';
 import { mediaProblem } from '../../platforms/media.ts';
+import { lengthOn } from '../../platforms/text.ts';
 import { CAPABILITIES, HASHTAG_LIMITS, isPlatform } from '../publish/capabilities.ts'; // the leaf file, not publish/index.ts: Publish reads Studio lazily to avoid an import cycle
 
 export type Finding = {
@@ -56,7 +57,6 @@ export function cardsOf(kind: DraftKind, c: DraftContent): { headline: string; s
 /** Every fact id the content cites: its sentences', slides' and scenes'. */
 export const citedIds = (c: DraftContent) => [...new Set([...c.copies.flatMap((x) => x.sentences), ...(c.variants ?? []).flatMap((x) => x.sentences), ...c.slides, ...c.scenes].flatMap((s) => s.factIds ?? []))];
 
-const len = (s: string) => Array.from(s.normalize('NFC')).length;
 const captionOf = (c: DraftContent['copies'][number]) => c.sentences.map((s) => s.text).join(' ');
 
 /** Text units: [where, text, parts]. Numbers are read part by part, as each part is shown apart: joined, a headline "NPR 1" and a badge "500 left" would read as 1500. */
@@ -76,6 +76,7 @@ export function unitsOf(c: DraftContent): [string, string, string[]][] {
     unit(`cta ${x.language} @${x.channel}`, [x.cta]);
     unit(`hashtags ${x.language} @${x.channel}`, x.hashtags);
   }
+  if (c.options?.youtube) unit('YouTube title', [c.options.youtube.title]);
   c.slides.forEach((s, n) => unit(`slide ${n + 1}`, [s.headline, s.subline, s.badge]));
   c.scenes.forEach((s, n) => unit(`scene ${n + 1}`, [s.onScreenText, s.voiceover]));
   return units;
@@ -189,9 +190,9 @@ export function checkDraft(i: {
   const channels = i.kind === 'own' && c.channels?.length ? c.channels : [i.channel];
   const hasVariant = (ch: string, language: string) => !!c.variants?.some((v) => v.channel === ch && v.language === language);
   const judge = (x: DraftContent['copies'][number], where: string, on: string[]) => {
-    const n = len(captionOf(x));
-    const cap = tightest(on, captionLimit);
-    if (cap && n > cap[1]) add('too_long', true, `caption ${where}`, `${n} characters; ${cap[0]} allows ${cap[1]}`);
+    // Each platform counts its own way (X weighs a link as 23), so each is measured against its own limit; the one furthest over is named.
+    const over = on.flatMap((ch) => { const max = captionLimit(ch); const n = lengthOn(ch, captionOf(x)); return max !== null && n > max ? [{ ch, n, max }] : []; }).sort((a, b) => b.n / b.max - a.n / a.max)[0];
+    if (over) add('too_long', true, `caption ${where}`, `${over.n} characters; ${over.ch} allows ${over.max}`);
     const tags = tightest(on, hashtagLimit);
     if (tags && x.hashtags.length > tags[1]) add('platform_fit', true, `hashtags ${where}`, `${x.hashtags.length} hashtags; ${tags[0]} allows ${tags[1]}`);
     if (x.hashtags.length > 10) add('many_hashtags', false, `hashtags ${where}`, `${x.hashtags.length} hashtags; 10 or fewer read better`);
@@ -216,7 +217,7 @@ export function checkDraft(i: {
     });
     if (!i.renders.length) add('platform_fit', true, 'media', 'An own post needs 1 to 10 photos or one video');
     for (const ch of channels) {
-      const problem = mediaProblem(ch, i.renders.map((r) => ({ kind: r.type, width: r.width, height: r.height, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}) })));
+      const problem = mediaProblem(ch, i.renders.map((r) => ({ kind: r.type, width: r.width, height: r.height, key: r.key, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}) })));
       if (problem && i.renders.length) add('platform_fit', true, `media ${ch}`, `${ch}: ${problem}`);
     }
   }

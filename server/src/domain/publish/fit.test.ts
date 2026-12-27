@@ -37,10 +37,10 @@ describe('fits', () => {
     expect(fit(draft(), 'facebook')).toEqual({ ok: true });
   });
 
-  it('refuses five images on x and accepts four', () => {
-    const five = [0, 1, 2, 3, 4].map((i) => r('1:1', i));
-    expect(fit(draft({ kind: 'carousel', renders: five }), 'x')).toEqual({ ok: false, reason: '5 images; x takes at most 4' });
-    expect(fit(draft({ kind: 'carousel', renders: five.slice(0, 4) }), 'x')).toEqual({ ok: true });
+  it('refuses eleven images on x and accepts ten', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => r('1:1', i));
+    expect(fit(draft({ kind: 'carousel', renders: eleven }), 'x')).toEqual({ ok: false, reason: '11 images; x takes at most 10' });
+    expect(fit(draft({ kind: 'carousel', renders: eleven.slice(0, 10) }), 'x')).toEqual({ ok: true });
   });
 
   it('accepts a post draft with no render on x, refuses a static draft with none, and refuses an unknown platform', () => {

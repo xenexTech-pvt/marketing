@@ -90,6 +90,14 @@ async function stub(page: Page, init: Partial<World> = {}) {
       w.channels.push({ ...ig, id: 'ch-meta', accountName: 'Himal Shop', connector: 'meta', mode: 'api', accountUrl: null, lastVerifiedAt: null, createdAt: NOW });
       return send(w.channels);
     }
+    if (path === '/publish/connect') return send(w.providers ?? [{ provider: 'tiktok', name: 'TikTok', ready: false }, { provider: 'linkedin', name: 'LinkedIn', ready: true }, { provider: 'youtube', name: 'YouTube', ready: true }]);
+    if ((r = path.match(/^\/publish\/connect\/([a-z]+)$/))) return send({ url: `https://platform.test/${r[1]}` });
+    if (path === '/publish/sign-ins/S1') return w.signInUsed ? err(404, 'not_found', 'That sign-in has ended') : send({ provider: 'linkedin', name: 'LinkedIn', accounts: [{ id: 'urn:li:organization:5', name: 'Himal Pvt Ltd', link: null, connected: false, replaces: 'Himal LinkedIn' }, { id: 'urn:li:person:x', name: 'Sita Rai', link: null, connected: false, replaces: null }] });
+    if (path === '/publish/sign-ins/S1/channels') {
+      w.signInUsed = true;
+      w.channels.push({ ...ig, id: 'ch-li', platform: 'linkedin', accountName: 'Himal Pvt Ltd', connector: 'linkedin', mode: 'api', accountUrl: null, lastVerifiedAt: null, createdAt: NOW, loginEndsAt: null });
+      return send(w.channels);
+    }
     if (path === '/plan/settings') return send({ weekStarts: w.weekStarts ?? 0 });
     if (path === '/publish/capabilities') return send(caps);
     if (path === '/publish/settings' && m === 'GET') return send(w.schedulable.settings);
@@ -349,6 +357,50 @@ test.describe('meta channels', () => {
     await expect(page.getByRole('button', { name: 'Add channels' })).toHaveCount(0);
     await expect(page.getByText('could not be found')).toHaveCount(0);
     expect(w.calls.filter((c) => c === 'GET /publish/meta/logins/L1')).toHaveLength(1);
+  });
+});
+
+test.describe('other platforms', () => {
+  test('each platform with an app has a button, one without says to post by hand, and the button goes to the platform', async ({ page }) => {
+    await stub(page);
+    await page.route('https://platform.test/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Sign in</h1>' }));
+    await page.goto(`/app/b/${B}/publish/channels`);
+    await expect(page.getByText('TikTok is not set up on this server yet.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Connect TikTok' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Connect LinkedIn' }).click();
+    await expect(page).toHaveURL('https://platform.test/linkedin');
+  });
+
+  test('back from the platform, the person picks the accounts, and a used sign-in says so', async ({ page }) => {
+    const w = await stub(page);
+    await page.goto(`/app/b/${B}/publish/channels?login=S1`);
+    await expect(page.getByRole('heading', { name: 'Choose what to post to on LinkedIn' })).toBeFocused();
+    await expect(page.getByText('Replaces your hand-posted channel Himal LinkedIn')).toBeVisible();
+    const add = page.getByRole('button', { name: 'Add channels' });
+    await expect(add).toBeDisabled();
+    await page.getByLabel('Himal Pvt Ltd').check();
+    await add.click();
+    await expect(page).toHaveURL(`/app/b/${B}/publish/channels`);
+    expect(w.bodies['POST /publish/sign-ins/S1/channels']).toEqual({ ids: ['urn:li:organization:5'] });
+    await expect(page.getByText('LinkedIn · Himal Pvt Ltd')).toBeVisible();
+    await page.goto(`/app/b/${B}/publish/channels?login=S1`);
+    await expect(page.getByText('This sign-in has ended')).toBeVisible();
+    await page.goto(`/app/b/${B}/publish/channels?connect_error=${encodeURIComponent('The LinkedIn login was cancelled.')}`);
+    await expect(page.getByText('The LinkedIn login was cancelled.')).toBeVisible();
+  });
+
+  test('a login near its end asks to be connected again, and one that ended reconnects at its own platform', async ({ page }) => {
+    const li = (o: object) => ({ ...ig, platform: 'linkedin', connector: 'linkedin', mode: 'api', accountUrl: null, lastVerifiedAt: null, createdAt: NOW, loginEndsAt: null, ...o });
+    await stub(page, { channels: [li({ id: 'a', accountName: 'Ends soon', loginEndsAt: new Date(Date.now() + 3 * 86_400_000).toISOString() }), li({ id: 'b', accountName: 'Later', loginEndsAt: new Date(Date.now() + 50 * 86_400_000).toISOString() }), li({ id: 'c', accountName: 'Ended', status: 'needs_reconnect' })] as World['channels'] });
+    await page.route('https://platform.test/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Sign in</h1>' }));
+    await page.goto(`/app/b/${B}/publish/channels`);
+    const row = (name: string) => page.getByRole('listitem').filter({ hasText: name });
+    await expect(row('Ends soon').getByRole('button', { name: 'Connect again' })).toBeVisible();
+    await expect(row('Later').getByRole('button', { name: 'Connect again' })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 }); // every button stays on a phone's screen
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await row('Ended').getByRole('button', { name: 'Reconnect' }).click();
+    await expect(page).toHaveURL('https://platform.test/linkedin');
   });
 });
 

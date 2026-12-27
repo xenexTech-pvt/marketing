@@ -4,10 +4,12 @@ import { withBrand, type Tx } from '../../db/tenant.ts';
 import { BrandItemParams, BrandParams } from '../../http/brand.ts';
 import { errorResponse as E, createRouter, json } from '../../http/router.ts';
 import { approvedFacts } from '../knowledge/index.ts';
+import { disconnectAccount } from './accounts.ts';
 import { CAPABILITIES, platforms } from './capabilities.ts';
 import { createChannel, listChannels, toChannel, updateChannel } from './channels.ts';
 import type { Job } from './jobs.ts';
 import { confirmManual, resolveUnknown, retryJob } from './manual.ts';
+import { routes as connect } from './login/routes.ts';
 import { routes as meta } from './meta/routes.ts';
 import { reads, type Reads } from './reads.ts';
 import { postDraft } from './post.ts';
@@ -45,6 +47,10 @@ export const routes = createRouter()
   .openapi(createRoute({ method: 'patch', path: `${P}/channels/{id}`, tags, request: { params: BrandItemParams, ...body(C.ChannelPatch) }, responses: { 200: json(C.Channel), 400: E, 404: E, 409: E } }), async (c) => {
     const { brandId, id } = c.req.valid('param');
     return c.json(toChannel(await withBrand(brandId, (tx) => updateChannel(tx, brandId, id, c.req.valid('json')))), 200);
+  })
+  .openapi(createRoute({ method: 'post', path: `${P}/channels/{id}/disconnect`, tags, request: { params: BrandItemParams }, responses: { 200: json(C.Channel, 'Its login is deleted and ended at the platform; its posts are blocked until the account is connected again'), 404: E, 409: E } }), async (c) => {
+    const { brandId, id } = c.req.valid('param');
+    return c.json(toChannel(await disconnectAccount(brandId, id)), 200);
   })
   .openapi(createRoute({ method: 'get', path: `${P}/capabilities`, tags, request: { params: BrandParams }, responses: { 200: json(z.array(C.Capability)), 404: E } }), async (c) => {
     const { brandId } = c.req.valid('param');
@@ -107,4 +113,5 @@ export const routes = createRouter()
     const { brandId } = c.req.valid('param');
     return c.json(await withBrand(brandId, (tx) => setPaused(tx, brandId, c.req.valid('json').paused)), 200);
   })
-  .route('/', meta);
+  .route('/', meta)
+  .route('/', connect);

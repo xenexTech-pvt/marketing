@@ -1,15 +1,20 @@
 // The connector contract (§20.2). A real platform connector is one file in this folder implementing Connector.
 import type { Capabilities } from '../capabilities.ts';
+import type { PostOptions } from '../../../platforms/options.ts';
+import type { ProviderId } from '../login/types.ts';
 
 export type PublishRequest = {
   platform: string; accountName: string; caption: string; hashtags: string[];
-  media: { key: string; ratio: string; kind: 'image' | 'video' }[];
+  media: { key: string; ratio: string; kind: 'image' | 'video'; alt?: string }[];
+  /** What the person chose for this platform when they made the post. */
+  options?: PostOptions;
 };
 export type PublishResult = { status: 'published'; externalId: string; url: string } | { status: 'manual' };
-export type ConnectorErrorKind = 'auth' | 'scope' | 'rate_limited' | 'server' | 'timeout' | 'unsupported';
+export type ConnectorErrorKind = 'auth' | 'scope' | 'rate_limited' | 'server' | 'timeout' | 'unpaid' | 'altered' | 'unsupported';
 export type Reconciled = { found: true; externalId: string; url: string } | { found: false } | { found: 'unknown' };
 
-/** auth 401, scope 403, rate_limited 429, server 5xx, timeout: no answer after the request was sent, unsupported: not offered. */
+/** auth 401, scope 403, rate_limited 429, server 5xx, timeout: no answer after the request was sent, unpaid: the platform's paid credit
+ * is used up, altered: posted, but not as asked (the message says how), unsupported: not offered. */
 export class ConnectorError extends Error {
   readonly kind: ConnectorErrorKind;
   readonly retryAfterSeconds?: number;
@@ -21,7 +26,7 @@ export class ConnectorError extends Error {
 }
 
 export interface Connector {
-  id: 'manual' | 'mock' | 'meta';
+  id: 'manual' | 'mock' | 'meta' | ProviderId;
   validateCredentials(): Promise<boolean>;
   listCapabilities(platform: string): Capabilities;
   /** Must be safe to call again with the same key: a repeated key is the same post, never a second one. */

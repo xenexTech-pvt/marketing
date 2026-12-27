@@ -3,6 +3,7 @@ import { z } from '@hono/zod-openapi';
 import { orNull } from './common.ts';
 import { channelStatuses, jobStates } from '../db/schema/publish.ts';
 import { platforms } from '../domain/publish/capabilities.ts';
+import { PROVIDERS } from '../domain/publish/login/types.ts';
 
 const iso = z.string().openapi({ example: '2026-12-01T04:15:00.000Z', description: 'ISO 8601 timestamp, UTC' });
 const at = z.string().openapi({
@@ -23,10 +24,11 @@ export const ChannelStatus = z.enum(channelStatuses).openapi('PublishChannelStat
 export const Channel = z
   .object({
     id: z.string(), platform: Platform,
-    mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account).' }),
-    connector: z.enum(['manual', 'mock', 'meta']),
+    mode: z.enum(['manual', 'api']).openapi({ description: 'manual: the owner posts by hand at the scheduled time. api: a connector posts it.' }),
+    connector: z.enum(['manual', 'mock', 'meta', ...PROVIDERS]),
     accountName: z.string(), accountUrl: z.string().nullable(), status: ChannelStatus,
     lastVerifiedAt: iso.nullable(), createdAt: iso,
+    loginEndsAt: iso.nullable().openapi({ description: 'When the account must be connected again, on a platform whose login cannot be renewed (LinkedIn). null otherwise.' }),
   })
   .openapi('PublishChannel');
 const httpUrl = z.string().trim().max(2000).openapi({ description: 'An http or https URL.', example: 'https://www.instagram.com/brand' });
@@ -70,6 +72,21 @@ export const MetaPick = z
   .openapi('PublishMetaPick', {
     description: 'Creates or reconnects one channel per id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login.',
   });
+
+// ---------- connecting TikTok, LinkedIn, YouTube, X and Threads
+export const Provider = z.enum(PROVIDERS).openapi('PublishProvider');
+export const ProviderState = z
+  .object({ provider: Provider, name: z.string(), ready: z.boolean().openapi({ description: 'False while this server lacks the platform\'s app settings: accounts there are posted to by hand.' }) })
+  .openapi('PublishProviderState');
+export const PlatformLogin = z
+  .object({
+    provider: Provider, name: z.string(),
+    accounts: z.array(z.object({ id: z.string(), name: z.string(), link: z.string().nullable(), connected, replaces, endsElsewhere: z.boolean().openapi({ description: 'Another brand here was connected to this account, and this sign-in has ended that connection (X allows one at a time).' }) })).openapi({ description: 'The accounts the login may post to; empty when it granted none.' }),
+  })
+  .openapi('PublishPlatformLogin', { description: 'A finished sign-in at a platform, for 15 minutes or until its accounts are added.' });
+export const PlatformPick = z.object({ ids: z.array(z.string().max(200)).min(1).max(100) }).openapi('PublishPlatformPick', {
+  description: 'Creates or reconnects one channel per account id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login.',
+});
 export const MetaCallbackQuery = z.object({ code: z.string().optional(), state: z.string().optional(), error: z.string().optional() });
 
 // ---------- settings

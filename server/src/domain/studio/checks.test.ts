@@ -31,6 +31,13 @@ describe('checkDraft', () => {
     expect(only(own, 'prohibited_word').map((f) => f.blocking)).toEqual([true]);
   });
 
+  it('reads the YouTube title like the rest of the text, and says early that LinkedIn takes no MOV', () => {
+    const own = (options: DraftContent['options'], channels: string[], file: string) => run({ kind: 'own', content: content({}, { options, channels, media: [{ assetId: 'a' }] }), prohibited: ['cheap'], assetsWithRights: new Set(['a']), renders: [render({ type: 'video', key: file, seconds: 20 })] });
+    expect(only(own({ youtube: { title: 'Cheap loans', visibility: 'public', madeForKids: false } }, ['youtube'], 'v.mp4'), 'prohibited_word')).toMatchObject([{ blocking: true, where: 'YouTube title' }]);
+    expect(only(own(undefined, ['linkedin'], 'v.mov'), 'platform_fit')).toMatchObject([{ blocking: true, message: expect.stringContaining('MP4') }]);
+    expect(only(own(undefined, ['linkedin'], 'v.mp4'), 'platform_fit')).toEqual([]);
+  });
+
   it('unverified_number (blocking): 15% and 24 pass when the fact has both, 24 fails when it has only 15', () => {
     expect(only(run({ content: sent('15% off until 24 October') }), 'unverified_number')).toEqual([]);
     const f = run({ content: sent('15% off until 24 October'), facts: [fact(F1, 'offer', '15% off')] });

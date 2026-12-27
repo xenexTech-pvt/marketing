@@ -8805,6 +8805,62 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/brands/{brandId}/publish/channels/{id}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Its login is deleted and ended at the platform; its posts are blocked until the account is connected again */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishChannel"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands/{brandId}/publish/capabilities": {
         parameters: {
             query?: never;
@@ -9756,6 +9812,283 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["PublishMetaPick"];
+                };
+            };
+            responses: {
+                /** @description The channels made or reconnected */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishChannel"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The platforms whose accounts can be connected through their own sign-in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishProviderState"][];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/connect/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    provider: components["schemas"]["PublishProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishMetaConnect"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/publish/connect/{provider}/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The platform's redirect after its consent page, outside /brands/{brandId} since a platform needs one fixed redirect URI. The brand comes from state. */
+        get: {
+            parameters: {
+                query?: {
+                    code?: string;
+                    state?: string;
+                    error?: string;
+                };
+                header?: never;
+                path: {
+                    provider: components["schemas"]["PublishProvider"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description To the Channels screen: ?login=<login id>, else ?connect_error=<reason> */
+                302: {
+                    headers: {
+                        Location?: string;
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description A state that is not one of ours */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": string;
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/sign-ins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublishPlatformLogin"];
+                    };
+                };
+                /** @description Error: `{ error: { code, message } }` */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brands/{brandId}/publish/sign-ins/{id}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    brandId: string;
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PublishPlatformPick"];
                 };
             };
             responses: {
@@ -17324,7 +17657,7 @@ export interface components {
             weekStarts: number;
         };
         /** @enum {string} */
-        PlanChannel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+        PlanChannel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website";
         /** @enum {string} */
         PlanPillar: "education" | "product" | "proof" | "founder_team" | "behind_scenes" | "comparison" | "faq" | "culture" | "offer" | "industry_insight" | "community";
         PlanCampaignCreate: {
@@ -17767,7 +18100,7 @@ export interface components {
              */
             day: string;
             /** @enum {string} */
-            channel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+            channel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website";
             format: ("text" | "image" | "carousel" | "infographic" | "poll" | "story" | "short_video" | "long_video" | "live" | "gif" | "blog" | "email" | "landing_page" | "podcast" | "case_study") | null;
             idea: string;
             cta: string;
@@ -18013,9 +18346,10 @@ export interface components {
             /** @description own drafts: the library assets posted, in order. */
             media?: components["schemas"]["StudioOwnMedia"][];
             /** @description own drafts: the platforms picked. */
-            channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
+            channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website")[];
             /** @description Per-channel variants of the master copies. */
             variants?: components["schemas"]["StudioVariant"][];
+            options?: components["schemas"]["StudioPostOptions"];
         };
         StudioCopy: {
             /** @description One of the brand languages. */
@@ -18072,7 +18406,26 @@ export interface components {
              * @description A channel of the draft. The variant replaces the master copy of its language when the draft goes there.
              * @enum {string}
              */
-            channel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+            channel: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website";
+        };
+        /** @description own drafts: the choices made for one platform. */
+        StudioPostOptions: {
+            youtube?: {
+                title: string;
+                /** @enum {string} */
+                visibility: "public" | "unlisted" | "private";
+                /** @description The person's own answer to YouTube's "made for kids" question. */
+                madeForKids: boolean;
+            };
+            tiktok?: {
+                comments: boolean;
+                duet: boolean;
+                stitch: boolean;
+                /** @description It promotes the brand itself: TikTok labels it "Promotional content". */
+                ownBrand: boolean;
+                /** @description It promotes someone else for payment: TikTok labels it "Paid partnership". */
+                paidPartnership: boolean;
+            };
         };
         StudioLeftOut: {
             language: string;
@@ -18130,8 +18483,9 @@ export interface components {
         StudioOwnCreate: {
             /** @description Library assets: 1 to 10 photos (PNG, JPEG, WebP) or exactly one video (MP4, MOV). Each must have usable rights. */
             media: components["schemas"]["StudioOwnMedia"][];
-            channels: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
+            channels: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website")[];
             copies: components["schemas"]["StudioOwnCopy"][];
+            options?: components["schemas"]["StudioPostOptions"] & unknown;
         };
         StudioOwnCopy: {
             /** @description One of the brand languages. */
@@ -18165,7 +18519,8 @@ export interface components {
             /** @description own drafts only: replaces the media and their order. One video, or 1 to 10 photos. */
             media?: components["schemas"]["StudioOwnMedia"][];
             /** @description own drafts only: replaces the platforms. */
-            channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website")[];
+            channels?: ("facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website")[];
+            options?: components["schemas"]["StudioPostOptions"] & unknown;
             /** @description Replaces the whole set of per-channel variants (an empty list removes them). Each channel must be one of the draft's channels. */
             variants?: components["schemas"]["StudioVariant"][];
             /** @description The version the editor started from; a different current version answers 409 so an edit never overwrites a newer one. */
@@ -18267,7 +18622,7 @@ export interface components {
              * @description Rewrite the variant for this channel; leave out for the master copy.
              * @enum {string}
              */
-            channel?: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+            channel?: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website";
             /** @description translate only: the language to translate from. Default: the first other language with a copy. */
             from?: string;
             baseVersion?: number;
@@ -18693,7 +19048,7 @@ export interface components {
             status: components["schemas"]["PublishChannelStatus"];
         };
         /** @enum {string} */
-        PublishPlatform: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "whatsapp" | "email" | "website";
+        PublishPlatform: "facebook" | "instagram" | "tiktok" | "youtube" | "linkedin" | "x" | "threads" | "whatsapp" | "email" | "website";
         /** @enum {string} */
         PublishChannelStatus: "connected" | "needs_reconnect" | "disabled";
         /**
@@ -18713,12 +19068,12 @@ export interface components {
             id: string;
             platform: components["schemas"]["PublishPlatform"];
             /**
-             * @description manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account).
+             * @description manual: the owner posts by hand at the scheduled time. api: a connector posts it.
              * @enum {string}
              */
             mode: "manual" | "api";
             /** @enum {string} */
-            connector: "manual" | "mock" | "meta";
+            connector: "manual" | "mock" | "meta" | "tiktok" | "linkedin" | "youtube" | "x" | "threads";
             accountName: string;
             accountUrl: string | null;
             status: components["schemas"]["PublishChannelStatus"];
@@ -18732,6 +19087,11 @@ export interface components {
              * @example 2026-12-01T04:15:00.000Z
              */
             createdAt: string;
+            /**
+             * @description When the account must be connected again, on a platform whose login cannot be renewed (LinkedIn). null otherwise.
+             * @example 2026-12-01T04:15:00.000Z
+             */
+            loginEndsAt: string | null;
         };
         /** @description Creates a manual channel. One per platform and account name (409). */
         PublishChannelCreate: {
@@ -18999,6 +19359,35 @@ export interface components {
             facebook: string[];
             /** @description Instagram account ids. */
             instagram: string[];
+        };
+        PublishProviderState: {
+            provider: components["schemas"]["PublishProvider"];
+            name: string;
+            /** @description False while this server lacks the platform's app settings: accounts there are posted to by hand. */
+            ready: boolean;
+        };
+        /** @enum {string} */
+        PublishProvider: "tiktok" | "linkedin" | "youtube" | "x" | "threads";
+        /** @description A finished sign-in at a platform, for 15 minutes or until its accounts are added. */
+        PublishPlatformLogin: {
+            provider: components["schemas"]["PublishProvider"];
+            name: string;
+            /** @description The accounts the login may post to; empty when it granted none. */
+            accounts: {
+                id: string;
+                name: string;
+                link: string | null;
+                /** @description Already a connected channel. Ticking it again replaces its login. */
+                connected: boolean;
+                /** @description The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically. */
+                replaces: string | null;
+                /** @description Another brand here was connected to this account, and this sign-in has ended that connection (X allows one at a time). */
+                endsElsewhere: boolean;
+            }[];
+        };
+        /** @description Creates or reconnects one channel per account id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login. */
+        PublishPlatformPick: {
+            ids: string[];
         };
         InboxList: {
             items: components["schemas"]["InboxItem"][];

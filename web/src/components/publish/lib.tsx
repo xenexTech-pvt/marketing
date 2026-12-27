@@ -28,6 +28,19 @@ export const useMetaLogin = (b: string, id: string, enabled = true) =>
     enabled,
   });
 
+/** A finished sign-in at TikTok, LinkedIn, YouTube, X or Threads: 404 once its accounts were added or it expired. */
+export const useSignIn = (b: string, id: string, enabled = true) =>
+  useQuery({
+    queryKey: [...root(b), 'sign-in', id],
+    queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/sign-ins/{id}', { params: { path: { brandId: b, id } } })),
+    retry: false,
+    enabled,
+  });
+
+/** The platforms whose accounts are connected through their own sign-in, and whether this server is set up for each. */
+export const useProviders = (b: string) =>
+  useQuery({ queryKey: [...root(b), 'connect'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/connect', { params: p(b) })), staleTime: 300_000 });
+
 export const useCapabilities = (b: string) =>
   useQuery({ queryKey: [...root(b), 'capabilities'], queryFn: () => unwrap(api.GET('/api/brands/{brandId}/publish/capabilities', { params: p(b) })) });
 
@@ -59,7 +72,7 @@ export const jobPath = (b: string, id: string) => ({ params: { path: { brandId: 
 
 // ---- labels --------------------------------------------------------------------------------
 
-export const PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'whatsapp', 'email', 'website'];
+export const PLATFORMS: Platform[] = ['facebook', 'instagram', 'tiktok', 'youtube', 'linkedin', 'x', 'threads', 'whatsapp', 'email', 'website'];
 
 /** Each state, what it means and what the owner can do about it. */
 export const STATE: Record<JobState, { label: string; badge: string; meaning: string; next: string }> = {

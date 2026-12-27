@@ -13,7 +13,7 @@ export type Channel = typeof publishChannels.$inferSelect;
 /** The channel as the API answers it. */
 export const toChannel = (c: Channel): z.infer<typeof C.Channel> => ({
   id: c.id, platform: c.platform, mode: c.mode, connector: c.connector, accountName: c.accountName, accountUrl: c.accountUrl,
-  status: c.status, lastVerifiedAt: c.lastVerifiedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(),
+  status: c.status, lastVerifiedAt: c.lastVerifiedAt?.toISOString() ?? null, createdAt: c.createdAt.toISOString(), loginEndsAt: c.loginEndsAt?.toISOString() ?? null,
 });
 
 /**
@@ -85,6 +85,10 @@ export async function createChannel(
   return c;
 }
 
+/** The platform refused the channel's login: its posts are blocked until the account is connected again. */
+export const needsReconnect = (tx: Tx, brandId: string, id: string) =>
+  tx.update(publishChannels).set({ status: 'needs_reconnect' }).where(and(eq(publishChannels.id, id), eq(publishChannels.brandId, brandId)));
+
 export async function updateChannel(
   tx: Tx, brandId: string, id: string, p: { accountName?: string; accountUrl?: string | null; status?: 'connected' | 'disabled' },
 ): Promise<Channel> {
@@ -94,8 +98,8 @@ export async function updateChannel(
   if (p.accountUrl !== undefined) v.accountUrl = p.accountUrl ? httpUrl(p.accountUrl, 'The account link') : null;
   if (p.status !== undefined) {
     if (p.status !== 'connected' && p.status !== 'disabled') throw new ValidationError('status is connected or disabled');
-    // Its login was refused: only a new one from Facebook Login makes it connected again.
-    if (p.status === 'connected' && c.connector === 'meta' && c.status === 'needs_reconnect') throw new ConflictError('This channel needs reconnecting: reconnect it through Facebook Login');
+    // Its login was refused: only a new one from the platform's own sign-in makes it connected again.
+    if (p.status === 'connected' && c.mode === 'api' && c.connector !== 'mock' && c.status === 'needs_reconnect') throw new ConflictError('This channel needs reconnecting: sign in to the account again');
     v.status = p.status;
     if (p.status === 'connected') v.lastVerifiedAt = new Date();
   }

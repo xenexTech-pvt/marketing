@@ -24,6 +24,21 @@ const schema = z.object({
   META_APP_SECRET: z.string().optional(),
   META_CONFIG_ID: z.string().optional(),
   PUBLIC_URL: z.string().optional(),
+  // The other platforms' apps (docs/platform-apps.md). Each set is all or none; without it that platform's Connect button says it is not set up.
+  X_CLIENT_ID: z.string().optional(),
+  X_CLIENT_SECRET: z.string().optional(),
+  LINKEDIN_CLIENT_ID: z.string().optional(),
+  LINKEDIN_CLIENT_SECRET: z.string().optional(),
+  // true once the id and secret are those of the app LinkedIn approved for the Community Management API: Pages as well as profiles.
+  LINKEDIN_PAGES: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),
+  YOUTUBE_CLIENT_ID: z.string().optional(),
+  YOUTUBE_CLIENT_SECRET: z.string().optional(),
+  THREADS_APP_ID: z.string().optional(),
+  THREADS_APP_SECRET: z.string().optional(),
+  // TikTok API for Business: the app's id and secret, and the "TikTok account holder authorization URL" its app page shows.
+  TIKTOK_APP_ID: z.string().optional(),
+  TIKTOK_APP_SECRET: z.string().optional(),
+  TIKTOK_AUTHORIZE_URL: z.string().url().optional(),
   // Sign-in (Better Auth). Required in production; the API refuses to start without it. 32 or more random characters.
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
   // Optional Google sign-in: both or none. Register `${PUBLIC_URL}/api/auth/callback/google` as the redirect URI.
@@ -50,6 +65,11 @@ type Config = z.infer<typeof schema>;
 
 /** The development defaults above, with the passwords of docker-compose.dev.yml: never a production value. */
 const DEV_ONLY = ['DATABASE_URL', 'DATABASE_ADMIN_URL', 'DBOS_SYSTEM_DATABASE_URL', 'S3_ENDPOINT', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
+/** Each platform app's settings: all or none. */
+const PLATFORM_APPS = [
+  ['X_CLIENT_ID', 'X_CLIENT_SECRET'], ['LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET'], ['YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET'],
+  ['THREADS_APP_ID', 'THREADS_APP_SECRET'], ['TIKTOK_APP_ID', 'TIKTOK_APP_SECRET', 'TIKTOK_AUTHORIZE_URL'],
+] as const;
 const DEV_PASSWORDS = new Set(['', 'marketing', 'marketing_app', 'dev']);
 
 /** Parses the environment. With NODE_ENV=production it refuses the development defaults, the mock models, the mock search provider and a missing key. */
@@ -68,6 +88,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
   if ((c.AI_MODEL.startsWith('openrouter:') || c.IMAGE_MODEL?.startsWith('openrouter:')) && !c.OPENROUTER_API_KEY) unsafe.push('OPENROUTER_API_KEY');
   const meta = ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID', 'PUBLIC_URL', 'SECRETS_KEY'] as const;
   if (meta.slice(0, 3).some((k) => c[k])) unsafe.push(...meta.filter((k) => !c[k]));
+  for (const set of PLATFORM_APPS) if (set.some((k) => c[k])) unsafe.push(...[...set, 'PUBLIC_URL' as const, 'SECRETS_KEY' as const].filter((k) => !c[k] && !unsafe.includes(k)));
   if (!c.BETTER_AUTH_SECRET) unsafe.push('BETTER_AUTH_SECRET');
   if (!c.SMTP_URL) unsafe.push('SMTP_URL');
   if (!c.MAIL_FROM) unsafe.push('MAIL_FROM');

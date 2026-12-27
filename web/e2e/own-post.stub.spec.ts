@@ -38,7 +38,7 @@ const seed = (): A[] => [
 type Own = { id: string; media: { assetId: string; alt?: string }[]; channels: string[]; copies: A[]; version: number; status: 'draft' | 'ready'; approved?: { channelIds: string[]; scheduledAt: string } };
 type World = {
   assets: A[]; drafts: Own[]; calls: string[]; bodies: Record<string, any[]>; uploads: number; failAssets: boolean; failOverview: boolean; failDraft: boolean; createError: string | null;
-  holdAssets: Promise<void> | null; refuse: Record<string, string>; jobs: A[]; selfApprove: boolean; approversPost?: boolean; postError: string | null;
+  holdAssets: Promise<void> | null; refuse: Record<string, string>; jobs: A[]; selfApprove: boolean; approversPost?: boolean; accounts?: A[]; postError: string | null;
 };
 
 const byId = (w: World, id: string) => w.assets.find((a) => a.id === id);
@@ -65,7 +65,7 @@ const rendersOf = (w: World, d: Own) => d.media.map((m, index) => {
   const x = mediumOf(a);
   return { ratio: x.width > x.height ? '16:9' : '4:5', width: x.width, height: x.height, overflow: false, index, type: x.kind, url: a.kind === 'video' ? VIDEO : IMG };
 });
-const contentOf = (d: Own) => ({
+const contentOf = (d: Own) => ({ ...((d as A).extra ?? {}),
   copies: d.copies.map((c) => ({ language: c.language, sentences: c.caption ? [{ text: c.caption, claim: false, factIds: [] }] : [], hashtags: c.hashtags, cta: c.cta })),
   slides: [], scenes: [], template: 'headline', ratios: [], channel: d.channels[0], channels: d.channels,
   media: d.media.map((m) => ({ assetId: m.assetId, ...(m.alt ? { alt: m.alt } : {}) })),
@@ -130,7 +130,7 @@ async function stub(page: Page, init: Partial<World> = {}) {
     let x: RegExpMatchArray | null;
     if (path === '/api/brands') return send([brand]);
     if (path === '/') return send(brand);
-    if (path === '/publish/channels') return send([FB, IG]);
+    if (path === '/publish/channels') return send(w.accounts ?? [FB, IG]);
     if (path === '/knowledge/library') {
       const items = w.assets.filter((a) => !a.archivedAt);
       return send({ items, counts: { total: items.length, archived: 0, byState: { ok: items.filter((a) => !a.rightsView.blocked).length, missing: items.filter((a) => a.rightsView.blocked).length }, byFolder: { product: items.length } } });
@@ -405,6 +405,41 @@ test.describe('posting from the composer', () => {
     expect(bodyOf(w, 'POST /knowledge/assets')).toMatchObject({ kind: 'photo', name: 'gate', rights: { licence: expect.stringContaining('permission') } });
   });
 
+  test('asks what YouTube, TikTok and X need, only for accounts Prachaar posts to, and sends it with the post', async ({ page }) => {
+    const api = (platform: string) => ({ ...FB, id: `ch-${platform}`, platform, mode: 'api', connector: platform, accountName: 'himal' });
+    const w = await stub(page, { accounts: [FB, api('youtube'), api('tiktok'), api('x')] });
+    await newPost(page, '?media=v1');
+    const f = composer(page);
+    await f.getByLabel('Caption').fill(`Dashain offer <today>\n${'a'.repeat(270)} https://brand.com.np`);
+    await expect(f.getByLabel('YouTube title')).toHaveValue('Dashain offer today'); // from the first line, until it is changed
+    await f.getByLabel('YouTube title').fill('Our Dashain offer');
+    await f.getByLabel('Who can see it on YouTube').selectOption('unlisted');
+    await f.getByLabel('Comment').uncheck();
+    await f.getByLabel(/It promotes our own brand/).check();
+    await expect(f.getByRole('link', { name: 'Branded Content Policy' })).toHaveCount(0);
+    await expect(f.getByLabel('Duet')).toBeChecked();
+    await f.getByRole('button', { name: 'Post now' }).click();
+    await expect(f.getByRole('alert', { name: 'Problems with this post' })).toContainText('Write a shorter text for X.');
+    await f.getByLabel('Shorter text for X').fill('Dashain offer: brand.com.np');
+    await expect(f.getByText('38 of 280 characters')).toBeVisible(); // a link counts as 23
+    await expect(f.getByText(/X charges more for a post with a link/)).toBeVisible();
+    await f.getByRole('button', { name: 'Post now' }).click();
+    await expect(page.getByRole('heading', { name: 'Posting now' })).toBeVisible();
+    expect(bodyOf(w, 'POST /studio/drafts/own').options).toEqual({ youtube: { title: 'Our Dashain offer', visibility: 'unlisted', madeForKids: false }, tiktok: { comments: false, duet: true, stitch: true, ownBrand: true, paidPartnership: false } });
+    expect(bodyOf(w, 'PATCH /studio/drafts/own-1')).toMatchObject({ baseVersion: 1, variants: [{ channel: 'x', language: 'en', sentences: [{ text: 'Dashain offer: brand.com.np' }] }] });
+
+    // Photos: YouTube takes none, so it is left out by itself, and TikTok has no duet or stitch for them.
+    await newPost(page, '?media=p1');
+    await expect(f.getByLabel(/YouTube · himal/)).toBeDisabled();
+    await expect(f.getByLabel(/YouTube · himal/)).not.toBeChecked();
+    await expect(f.getByText('takes videos only')).toBeVisible();
+    await expect(f.getByLabel('YouTube title')).toHaveCount(0);
+    await expect(f.getByLabel('Comment')).toBeVisible();
+    await expect(f.getByLabel('Duet')).toHaveCount(0);
+    await f.getByLabel(/TikTok · himal/).uncheck();
+    await expect(f.getByText('On TikTok, people may')).toHaveCount(0);
+  });
+
   test('an Approver posts their own work to the accounts once the Owner allows it, and sends it for approval until then', async ({ page }) => {
     const w = await stub(page, { selfApprove: true });
     await signInAs(page, roleOn(B, 'approver'));
@@ -488,6 +523,16 @@ test.describe('the own-post editor and its checks', () => {
 });
 
 test.describe('approving and posting', () => {
+  test('the approver sees everything that goes out: a text written for one platform, and the choices made for one', async ({ page }) => {
+    await stub(page, { drafts: [{ ...draftWith({ status: 'ready' }), extra: {
+      variants: [{ channel: 'x', language: 'en', sentences: [{ text: 'Only on X: apply today', claim: false, factIds: [] }], hashtags: [], cta: '' }],
+      options: { youtube: { title: 'Our Dashain offer', visibility: 'unlisted', madeForKids: false }, tiktok: { comments: true, duet: false, stitch: false, ownBrand: true, paidPartnership: true } },
+    } } as Own] });
+    await page.goto(`/app/b/${B}/approve/own-1`);
+    const own = page.getByRole('region', { name: 'Different on one platform' });
+    for (const text of ['Instead of the caption on X · English', 'Only on X: apply today', 'Our Dashain offer', 'Anyone with the link (unlisted)', 'Paid partnership']) await expect(own.getByText(text)).toBeVisible();
+  });
+
   const ready = (o: Partial<Own> = {}) => draftWith({ status: 'ready', media: [{ assetId: 'p2', alt: 'A red shawl' }, { assetId: 'p1', alt: 'A grey shawl' }], ...o });
 
   test('Approve shows the photos as uploaded, in order, with their alt text; the approval covers every ticked account at one time; the calendar starts from the same', async ({ page }) => {

@@ -14,7 +14,7 @@ import { composeCopy } from './compose.ts';
 import { loadEnv, normLang, type Env } from './env.ts';
 
 export type OwnCopy = { language: string; caption: string; hashtags: string[]; cta: string; factIds?: string[] };
-export type OwnInput = { media: StoredMedia[]; channels: string[]; copies: OwnCopy[] };
+export type OwnInput = { media: StoredMedia[]; channels: string[]; copies: OwnCopy[]; options?: DraftContent['options'] };
 
 /** Sentence text holds at most 1000 characters: a longer caption is cut at a single space (the join puts it back), else hard. */
 export function captionParts(caption: string): string[] {
@@ -91,7 +91,7 @@ export async function buildOwn(tx: Tx, brandId: string, env: Env, i: OwnInput, f
   const channels = [...new Set(i.channels)];
   const content: DraftContent = {
     copies, slides: [], scenes: [], template: 'headline', ratios: [], channel: channels[0]!, channels,
-    media: i.media.map((m) => ({ assetId: m.assetId, ...(m.alt?.trim() ? { alt: m.alt.trim() } : {}) })),
+    media: i.media.map((m) => ({ assetId: m.assetId, ...(m.alt?.trim() ? { alt: m.alt.trim() } : {}) })), ...(i.options ? { options: i.options } : {}),
   };
   return { content, renders, leftOut };
 }

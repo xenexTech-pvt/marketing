@@ -36,6 +36,16 @@ export default function Privacy() {
         <li>The reach, engagement and other numbers of the brand&apos;s own posts.</li>
       </ul>
       <p>We do not read anyone&apos;s personal Facebook profile, friends or posts on other Pages, and we do not sell or rent Facebook or Instagram data.</p>
+      <h3>When a brand connects TikTok, LinkedIn, YouTube, X or Threads</h3>
+      <ul>
+        <li>The account&apos;s name, link and id, and the login the platform gives us for it, stored encrypted. We use it only to publish the posts a person at the brand approved, and to check that a post went out.</li>
+        <li>We do not read messages, followers or anyone else&apos;s posts on these platforms, and we do not sell or rent their data or use it for advertising.</li>
+      </ul>
+      <p>
+        For YouTube, Prachaar uses the YouTube API Services: by connecting a channel you also agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and the{' '}
+        <a href="https://policies.google.com/privacy">Google Privacy Policy</a> applies. We read the channel&apos;s name and the status of the videos we uploaded for it. Our use of information received from
+        Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.
+      </p>
       <h3>Contacts a brand adds</h3>
       <p>
         A brand can add leads to Prachaar by hand, from a CSV file or from a comment that asked to buy. For each we keep the name, email address and phone number the brand gives,
@@ -49,6 +59,7 @@ export default function Privacy() {
       <p>We share data only with the services Prachaar needs to work, and only what each needs:</p>
       <ul>
         <li><strong>Meta (Facebook and Instagram):</strong> the posts and replies a brand approves, sent to its own Page and account.</li>
+        <li><strong>TikTok, LinkedIn, YouTube (Google), X and Threads (Meta):</strong> the posts a brand approves for its own account there, only once the brand has connected it.</li>
         <li><strong>AI model providers (DeepSeek for text, OpenAI for pictures):</strong> the brand&apos;s approved facts, briefs and drafts so they can write or picture a post; comment text so it can be sorted and a reply drafted. These providers are not given the brand&apos;s access tokens, contacts&apos; email addresses or phone numbers.</li>
         <li><strong>A web search provider:</strong> search queries about a brand&apos;s market and competitors, which contain no personal data.</li>
         <li><strong>Google:</strong> sign-in with Google, and our email sending (sign-in links, invitations, password resets and a brand&apos;s approved emails).</li>
@@ -59,7 +70,7 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <ul>
         <li>Account data: while the account is open. When an Owner removes a person, they lose access at once.</li>
-        <li>A brand&apos;s data, including its Facebook and Instagram data and its contacts: while the brand uses Prachaar, then deleted within 30 days of the brand leaving, or of a deletion request.</li>
+        <li>A brand&apos;s data, including the data from its connected accounts and its contacts: while the brand uses Prachaar, then deleted within 30 days of the brand leaving, or of a deletion request.</li>
         <li>The record of who approved and published what: kept as long as the brand&apos;s data, because it shows what went out under the brand&apos;s name.</li>
         <li>Daily backups of the database are kept for 14 days, then deleted.</li>
       </ul>
@@ -75,7 +86,11 @@ export default function Privacy() {
         <li>Ask us what we hold about you, or to correct it.</li>
         <li>Ask us to delete it: see <a href="/data-deletion">Delete your data</a>.</li>
         <li>Stop a brand&apos;s emails with the unsubscribe link in any of them.</li>
-        <li>Remove Prachaar&apos;s access to your Facebook Page or Instagram account at any time in your Facebook settings.</li>
+        <li>Disconnect an account at any time in Prachaar, under Posts, then Channels. For TikTok, LinkedIn, YouTube, X and Threads this deletes its login from Prachaar at once.</li>
+        <li>
+          Or remove Prachaar&apos;s access at the platform: in your Facebook, Instagram, TikTok, LinkedIn, X or Threads settings, and for YouTube on Google&apos;s{' '}
+          <a href="https://security.google.com/settings/security/permissions">permissions page</a>.
+        </li>
       </ul>
       <p>Write to <a href={`mailto:${CONTACT}`}>{CONTACT}</a>. We answer within 30 days.</p>
 

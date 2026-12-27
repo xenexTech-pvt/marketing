@@ -450,7 +450,7 @@ describe('MetaConnector: the rest', () => {
   });
 
   it('connectorFor builds it for a Meta channel with a login, and blocks one without', () => {
-    const channel = { mode: 'api', connector: 'meta', platform: 'facebook', externalId: 'page1' } as const;
+    const channel = { mode: 'api', connector: 'meta', platform: 'facebook', externalId: 'page1', accountName: 'Page' } as const;
     expect(connectorFor(channel, { token: TOKEN })).toBeInstanceOf(MetaConnector);
     for (const [c, s] of [[channel, null], [{ ...channel, externalId: null }, { token: TOKEN }], [channel, { token: '' }]] as const) {
       expect(() => connectorFor(c, s)).toThrow(expect.objectContaining({ kind: 'auth' }));

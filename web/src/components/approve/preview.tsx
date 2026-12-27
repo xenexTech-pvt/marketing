@@ -133,6 +133,7 @@ function Body({
                 The images or video are missing, so there is nothing to approve yet.
               </StateBlock>
             ) : null}
+            <ForOnePlatform d={d} />
             {copies.map((c) => (
               <div key={c.language} lang={c.language} className="grid gap-2 border-t border-line pt-4">
                 <p className="text-xs font-semibold tracking-wide text-muted uppercase">Caption · {languageName(c.language)}</p>
@@ -680,6 +681,44 @@ function History({ decisions }: { decisions: Preview['history'] }) {
           ))}
         </ol>
       )}
+    </section>
+  );
+}
+
+const WHO_SEES: Record<string, string> = { public: 'Everyone (public)', unlisted: 'Anyone with the link (unlisted)', private: 'Only the channel (private)' };
+
+/** What goes out on one platform only: a text written for it, and the choices made for it. The approval covers these too, so they are shown. */
+function ForOnePlatform({ d }: { d: Draft }) {
+  const { variants = [], options } = d.content;
+  const { youtube: yt, tiktok: tt } = options ?? {};
+  if (!variants.length && !yt && !tt) return null;
+  const row = (name: string, value: string) => <div key={name} className="flex flex-wrap gap-x-2"><dt className="text-muted">{name}</dt><dd className="min-w-0 font-medium break-words">{value}</dd></div>;
+  const allowed = tt ? [tt.comments && 'comment', tt.duet && 'duet', tt.stitch && 'stitch'].filter((x) => !!x).join(', ') : '';
+  return (
+    <section aria-label="Different on one platform" className="grid gap-4 border-t border-line pt-4">
+      {variants.map((v) => (
+        <div key={`${v.channel}-${v.language}`} lang={v.language} className="grid gap-2">
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">Instead of the caption on {label(v.channel)} · {languageName(v.language)}</p>
+          <p className="max-w-[65ch] text-lg leading-relaxed break-words whitespace-pre-wrap">{v.sentences.map((s) => s.text).join(' ')}</p>
+          {v.hashtags.length ? <p className="max-w-[65ch] break-words text-brand">{v.hashtags.map((h) => `#${h}`).join(' ')}</p> : null}
+          {v.cta ? <p className="max-w-[65ch] break-words"><span className="text-sm text-muted">Call to action: </span><strong className="font-semibold">{v.cta}</strong></p> : null}
+        </div>
+      ))}
+      {yt ? (
+        <div className="grid gap-1 text-sm">
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">On YouTube</p>
+          <dl className="grid gap-1">{row('Title', yt.title)}{row('Who can see it', WHO_SEES[yt.visibility] ?? yt.visibility)}{row('Made for kids', yt.madeForKids ? 'Yes' : 'No')}</dl>
+        </div>
+      ) : null}
+      {tt ? (
+        <div className="grid gap-1 text-sm">
+          <p className="text-xs font-semibold tracking-wide text-muted uppercase">On TikTok</p>
+          <dl className="grid gap-1">
+            {row('People may', allowed || 'Not comment, duet or stitch')}
+            {row('Label', tt.paidPartnership ? 'Paid partnership' : tt.ownBrand ? 'Promotional content' : 'None')}
+          </dl>
+        </div>
+      ) : null}
     </section>
   );
 }

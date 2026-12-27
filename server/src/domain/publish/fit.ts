@@ -1,5 +1,7 @@
 // What a draft posts on a platform, and whether it fits. Pure.
 import { mediaProblem } from '../../platforms/media.ts';
+import type { PostOptions } from '../../platforms/options.ts';
+import { lengthOn } from '../../platforms/text.ts';
 import { CAPABILITIES, isPlatform } from './capabilities.ts';
 import type { DraftForPublish, Render } from './reads.ts';
 
@@ -31,11 +33,18 @@ export function copiesOf(content: unknown, platform?: string): Copy[] {
   });
 }
 
+/** An own post's alt text for the file at this position, and its choices for single platforms. */
+export function altOf(content: unknown, index: number): string | undefined {
+  const m = (content as { media?: unknown } | null)?.media;
+  return (Array.isArray(m) && str(m[index]?.alt)) || undefined;
+}
+export const optionsOf = (content: unknown): PostOptions | undefined => (content as { options?: PostOptions } | null)?.options;
+
 /** The text that is posted: caption, call to action and hashtags. */
 const postText = (c: Copy) => [c.caption, c.cta, c.hashtags.join(' ')].filter(Boolean).join('\n\n');
 
-/** The longest posted text over the draft's languages, in characters (code points). */
-export const captionLength = (d: DraftForPublish, platform?: string) => Math.max(0, ...copiesOf(d.content, platform).map((c) => [...postText(c)].length));
+/** The longest posted text over the draft's languages, as the platform counts it. */
+export const captionLength = (d: DraftForPublish, platform?: string) => Math.max(0, ...copiesOf(d.content, platform).map((c) => lengthOn(platform ?? '', postText(c))));
 
 export const isVideo = (r: Render) => r.type === 'video' || /\.(mp4|webm|mov)$/i.test(r.key);
 
@@ -59,7 +68,7 @@ export function mediaFor(d: DraftForPublish, platform: string): { ratio: string 
 }
 
 /** Platforms that take no post without an image or a video. */
-const MEDIA_ONLY = ['instagram', 'tiktok'];
+const MEDIA_ONLY = ['instagram', 'tiktok', 'youtube'];
 
 export function fits(i: { draft: DraftForPublish; captionLength: number; platform: string }): { ok: true } | { ok: false; reason: string } {
   const { draft, platform } = i;
@@ -71,7 +80,7 @@ export function fits(i: { draft: DraftForPublish; captionLength: number; platfor
   if (draft.kind === 'own') {
     // The real size and length of each file decide, not the four named shapes: the same rule Studio checked when the post was saved.
     const problem = mediaProblem(platform, mediaFor(draft, platform).items.map((r) => ({
-      kind: isVideo(r) ? 'video' : 'image', width: r.width, height: r.height, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}),
+      kind: isVideo(r) ? 'video' : 'image', width: r.width, height: r.height, key: r.key, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}),
     })));
     if (problem) return { ok: false, reason: problem };
     return draft.renders.length ? { ok: true } : { ok: false, reason: 'The post has no photo or video' };

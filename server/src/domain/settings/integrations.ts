@@ -7,7 +7,7 @@ import { isUuid } from '../../db/tenant.ts';
 import { NotFoundError } from '../../http/errors.ts';
 import { bucketReachable } from '../../storage/index.ts';
 import { audit } from '../audit/index.ts';
-import { getChannel, listChannels, metaTokenInfo, testChannel } from '../publish/index.ts';
+import { getChannel, listChannels, metaTokenInfo, platformApps, testChannel } from '../publish/index.ts';
 import { currentActor } from '../../auth/context.ts';
 
 export type Status = 'connected' | 'untested' | 'needs_attention' | 'not_configured' | 'not_built' | 'disabled';
@@ -31,7 +31,7 @@ const missingMeta = () => META.filter((k) => !config[k]);
 const PROVIDER_USE: Record<string, string> = {
   anthropic: 'Text models', openrouter: 'Text and picture models', deepseek: 'Text models', openai: 'Picture models', serper: 'Web and Maps search for competitor discovery',
 };
-const PLATFORM: Record<string, string> = { facebook: 'Facebook Page', instagram: 'Instagram' };
+const PLATFORM: Record<string, string> = { facebook: 'Facebook Page', instagram: 'Instagram', tiktok: 'TikTok', linkedin: 'LinkedIn', youtube: 'YouTube', x: 'X', threads: 'Threads' };
 
 const providerOf = (key: string) => (key.startsWith('provider:') ? key.slice('provider:'.length) : null);
 const isProvider = (p: string | null): p is string => p !== null && (providerNames as string[]).includes(p);
@@ -63,6 +63,9 @@ export async function integrationList(tx: Tx, brandId: string): Promise<Integrat
   out.push(base('meta-app', 'publish', 'Meta app (Facebook and Instagram login)',
     miss.length ? `Missing on the server: ${miss.join(', ')}` : 'All five Meta settings are set; accounts connect on the Channels screen',
     miss.length ? 'not_configured' : tested('meta-app'), { canTest: !miss.length, needsOauth: true }));
+  for (const p of platformApps()) {
+    out.push(base(`app:${p.id}`, 'publish', `${p.name} app`, p.missing.length ? `Missing on the server: ${p.missing.join(', ')}` : 'Its settings are set; accounts connect on the Channels screen', p.missing.length ? 'not_configured' : 'connected', { needsOauth: !p.missing.length }));
+  }
   out.push(base('meta-insights', 'insights', 'Meta insights', 'Post results from Meta: the Results module is not built yet', 'not_built'));
   out.push(base('storage', 'storage', 'File storage (S3)', 'Where uploads, pictures and renders are kept', tested('storage'), { canTest: true }));
   for (const p of providerNames) {

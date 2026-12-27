@@ -44,6 +44,15 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function tenant_month_cost_npr_by(text[]) from public;
 grant execute on function tenant_month_cost_npr_by(text[]) to ${APP_ROLE};
+
+create or replace function tenant_account_elsewhere(not_brand uuid, on_platform text, account text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from channels
+    where tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+      and brand_id <> not_brand and platform = on_platform and external_id = account and mode = 'api' and status = 'connected')
+$$;
+revoke all on function tenant_account_elsewhere(uuid, text, text) from public;
+grant execute on function tenant_account_elsewhere(uuid, text, text) to ${APP_ROLE};
 `;
 
 /** Everything Drizzle cannot express. Runs after every schema change. */

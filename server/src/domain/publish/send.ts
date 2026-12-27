@@ -11,10 +11,10 @@ import { getBrand, listBrands } from '../brands/index.ts';
 import { controlsOf } from '../controls/index.ts';
 import { decide } from '../controls/schedules.ts';
 import { approvedFacts } from '../knowledge/index.ts';
-import { openChannelSecret } from './channel-secrets.ts';
+import { openChannelSecret, renewChannelSecret } from './channel-secrets.ts';
 import { findChannel } from './channels.ts';
-import { connectorFor, ConnectorError, type Connector, type PublishRequest, type Reconciled } from './connectors/index.ts';
-import { copiesOf, isVideo, mediaFor } from './fit.ts';
+import { connectorFor, ConnectorError, providerFor, type Connector, type PublishRequest, type Reconciled } from './connectors/index.ts';
+import { altOf, copiesOf, isVideo, mediaFor, optionsOf } from './fit.ts';
 import { applyOutcome, auditJob, dueAt, getJob, type Job } from './jobs.ts';
 import { approvalOf, draftOf, reads, type DraftForPublish, type Reads } from './reads.ts';
 import { nextWindowStart, safeTimezone } from './schedule.ts';
@@ -129,7 +129,8 @@ function requestFor(draft: Pick<DraftForPublish, 'kind' | 'content' | 'renders'>
   return {
     platform: channel.platform, accountName: channel.accountName,
     caption: copy ? [copy.caption, copy.cta].filter(Boolean).join('\n\n') : '', hashtags: copy?.hashtags ?? [],
-    media: items.map((m) => ({ key: m.key, ratio: m.ratio, kind: isVideo(m) ? 'video' : 'image' })),
+    media: items.map((m) => ({ key: m.key, ratio: m.ratio, kind: isVideo(m) ? 'video' : 'image', ...(altOf(draft.content, m.index ?? 0) ? { alt: altOf(draft.content, m.index ?? 0) } : {}) })),
+    ...(optionsOf(draft.content) ? { options: optionsOf(draft.content) } : {}),
   };
 }
 
@@ -173,7 +174,7 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
       withBrand(brandId, async (tx) => {
         const job = await getJob(tx, brandId, jobId);
         const c = await findChannel(tx, brandId, job.channelId);
-        return c && { platform: c.platform, accountName: c.accountName, mode: c.mode, connector: c.connector, externalId: c.externalId, status: c.status, key: job.idempotencyKey };
+        return c && { id: c.id, platform: c.platform, accountName: c.accountName, mode: c.mode, connector: c.connector, externalId: c.externalId, status: c.status, key: job.idempotencyKey };
       }),
     );
     if (!channel) return await done({ type: 'channel_unavailable', reason: 'The channel was removed' });
@@ -190,6 +191,8 @@ export async function sendJob(brandId: string, jobId: string, deps: SendDeps = {
       let gated: Outcome | { req: PublishRequest; connector: Connector } | null;
       try {
         const r = deps.reads ?? (await reads());
+        // In its own transaction, before the gate: a renewed login must stay stored whatever the gate then says.
+        if (!deps.connector) await renewChannelSecret(brandId, channel.id, providerFor(channel.connector), now());
         gated = await withBrand(brandId, async (tx): Promise<typeof gated> => {
           const job = await getJob(tx, brandId, jobId);
           if (job.state !== 'publishing' || job.workflowId !== token) return null;
@@ -254,6 +257,8 @@ async function lookFor(brandId: string, jobId: string, key: string, deps: SendDe
   let ask: { connector: Connector; req: PublishRequest } | null;
   try {
     const r = deps.reads ?? (await reads());
+    const target = await withBrand(brandId, async (tx) => findChannel(tx, brandId, (await getJob(tx, brandId, jobId)).channelId));
+    if (target && !deps.connector) await renewChannelSecret(brandId, target.id, providerFor(target.connector), new Date());
     ask = await withBrand(brandId, async (tx) => {
       const job = await getJob(tx, brandId, jobId);
       const channel = await findChannel(tx, brandId, job.channelId);

@@ -58,9 +58,9 @@ export const gate =
     const path = c.req.path;
     if (isPublic(path) || !/^\/api\/(brands|me|people|publish)(\/|$)/.test(path)) return next();
     const p = await resolve(c.req.raw.headers);
-    // Meta's redirect arrives in the browser of the person who started the login: it runs as them when the cookie came along, and is
+    // A platform's redirect arrives in the browser of the person who started the login: it runs as them when the cookie came along, and is
     // otherwise checked by its own single-use state. That state names the brand, where they need the role that connects accounts.
-    if (path === '/api/publish/meta/callback') {
+    if (/^\/api\/publish\/(meta|connect\/[a-z]+)\/callback\/?$/.test(path)) {
       if (!p) return next();
       const have = roleOn(p, (c.req.query('state') ?? '').split('.')[0]!.toLowerCase());
       if (!atLeast(have, 'approver')) return c.json(forbidden(have, 'approver'), 403);

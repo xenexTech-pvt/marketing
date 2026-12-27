@@ -13,12 +13,22 @@ import { LANGUAGE_LABEL, useAssets, type DraftView } from '@/components/studio/l
 import { AltField, Issues, MediaPicker, ownIssues, toBody, type OwnMedia } from '@/components/studio/own';
 import { api, unwrap, type Schemas } from '@/lib/api/client';
 import { label } from '@/lib/labels';
+import { xLength, xLinks } from '@/lib/x-length';
 import { clockOf, dayKey, instantLabel, wallToIso, WEEKDAYS } from '@/lib/time';
 import { JobBadge, STATE, useChannels, useJob, useSettings, type Job } from './lib';
 import { PausedBanner } from './pause';
 
 type Channel = Schemas['PublishChannel'];
 type Text = { caption: string; hashtags: string; cta: string };
+type TikTok = NonNullable<Schemas['StudioPostOptions']['tiktok']>;
+const X_MAX = 280;
+const YOUTUBE_TITLE = 100;
+/** The first line of the caption as a YouTube title, until the person writes one. */
+function titleFrom(caption: string): string {
+  let out = '';
+  for (const ch of (caption.trim().split('\n')[0] ?? '').replace(/[<>]/g, '')) { if (out.length + ch.length > YOUTUBE_TITLE) break; out += ch; }
+  return out.trim();
+}
 /** What pressing a button ended in, once there is nothing left to fill in. */
 type Done = { kind: 'posted'; now: boolean; at: string; tz: string; jobs: Job[] } | { kind: 'sent'; draftId: string };
 
@@ -77,6 +87,11 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   const [off, setOff] = useState<string[]>([]); // every connected account is ticked until it is unticked
   const [lang, setLang] = useState<string | null>(null);
   const [text, setText] = useState<Text>({ caption: '', hashtags: '', cta: '' });
+  const [forX, setForX] = useState('');
+  const [title, setTitle] = useState<string | null>(null);
+  const [kids, setKids] = useState(false);
+  const [visibility, setVisibility] = useState<'public' | 'unlisted' | 'private'>('public');
+  const [tiktok, setTikTok] = useState<TikTok>({ comments: true, duet: true, stitch: true, ownBrand: false, paidPartnership: false });
   const [later, setLater] = useState(false);
   const [date, setDate] = useState('');
   const [time, setTime] = useState('10:00');
@@ -90,8 +105,18 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   const [locked, setLocked] = useState(false);
 
   const language = lang ?? brand?.defaultLanguage ?? 'en';
-  const picked = channels.filter((c) => !off.includes(c.id));
+  const photosOnly = media.length > 0 && !media.some((m) => assets.data?.find((a) => a.id === m.assetId)?.kind === 'video');
+  /** Why this account cannot take what was added, or null: it is then left out, not an error to fix. */
+  const cannot = (c: Channel) => (c.platform === 'youtube' && photosOnly ? 'takes videos only' : null);
+  const picked = channels.filter((c) => !off.includes(c.id) && !cannot(c));
   const platforms = [...new Set(picked.map((c) => c.platform))];
+  /** Whether a ticked account of this platform is posted to by Prachaar, so the platform's own questions need an answer here. */
+  const auto = (platform: Channel['platform']) => picked.some((c) => c.platform === platform && c.mode === 'api');
+  const whole = [text.caption.trim(), text.cta.trim(), tagsOf(text.hashtags).map((h) => `#${h}`).join(' ')].filter(Boolean).join('\n\n');
+  const tooLongForX = platforms.includes('x') && xLength(whole) > X_MAX;
+  /** What X gets: the shorter text, then the call to action, which every platform's text ends with. */
+  const textForX = [forX.trim(), text.cta.trim()].filter(Boolean).join('\n\n');
+  const youtubeTitle = title ?? titleFrom(text.caption);
   // What a draft cannot be saved without, then what a post also needs.
   const draftIssues = [
     ...(channels.length && !picked.length ? ['Tick at least one account.'] : []),
@@ -100,6 +125,9 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   const issues = [
     ...draftIssues,
     ...(!text.caption.trim() ? ['Write a caption.'] : []),
+    ...(tooLongForX && !forX.trim() ? ['Write a shorter text for X.'] : []),
+    ...(tooLongForX && xLength(textForX) > X_MAX ? [`The text for X is longer than ${X_MAX} characters.`] : []),
+    ...(auto('youtube') && !youtubeTitle.trim() ? ['Write a title for YouTube.'] : []),
     ...(later && (!date || !time) ? ['Choose the day and time.'] : []),
   ];
 
@@ -107,14 +135,21 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
   async function save(): Promise<DraftView | null> {
     const bodyMedia = toBody(media, assets.data ?? []);
     const copy = { language, hashtags: tagsOf(text.hashtags), cta: text.cta.trim() };
-    const body = JSON.stringify([bodyMedia, platforms, copy, text.caption.trim()]);
+    const options: Schemas['StudioPostOptions'] = {
+      ...(auto('youtube') && youtubeTitle.trim() ? { youtube: { title: youtubeTitle.trim(), visibility, madeForKids: kids } } : {}),
+      ...(auto('tiktok') ? { tiktok } : {}),
+    };
+    const variants = tooLongForX && forX.trim() ? [{ channel: 'x' as const, language, hashtags: [], cta: '', sentences: captionParts(forX).map((t) => ({ text: t, claim: false, factIds: [] })) }] : [];
+    const body = JSON.stringify([bodyMedia, platforms, copy, text.caption.trim(), options, variants]);
     if (saved.current?.body === body) return saved.current.ready ? null : unwrap(api.GET('/api/brands/{brandId}/studio/drafts/{id}', { params: { path: { brandId, id: saved.current.id } } }));
-    const v = saved.current
+    let v = saved.current
       ? await unwrap(api.PATCH('/api/brands/{brandId}/studio/drafts/{id}', {
           params: { path: { brandId, id: saved.current.id } },
-          body: { media: bodyMedia, channels: platforms, copies: [{ ...copy, sentences: captionParts(text.caption).map((t) => ({ text: t, claim: false, factIds: [] })) }], baseVersion: saved.current.version },
+          body: { media: bodyMedia, channels: platforms, copies: [{ ...copy, sentences: captionParts(text.caption).map((t) => ({ text: t, claim: false, factIds: [] })) }], options, variants, baseVersion: saved.current.version },
         }))
-      : await unwrap(api.POST('/api/brands/{brandId}/studio/drafts/own', { params: { path: { brandId } }, body: { media: bodyMedia, channels: platforms, copies: [{ ...copy, factIds: [], caption: text.caption.trim() }] } }));
+      : await unwrap(api.POST('/api/brands/{brandId}/studio/drafts/own', { params: { path: { brandId } }, body: { media: bodyMedia, channels: platforms, copies: [{ ...copy, factIds: [], caption: text.caption.trim() }], ...(Object.keys(options).length ? { options } : {}) } }));
+    if (!saved.current && variants.length)
+      v = await unwrap(api.PATCH('/api/brands/{brandId}/studio/drafts/{id}', { params: { path: { brandId, id: v.draft.id } }, body: { variants, baseVersion: v.draft.currentVersion } }));
     saved.current = { id: v.draft.id, version: v.draft.currentVersion, body, ready: false };
     setLocked(true);
     return v;
@@ -176,14 +211,36 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
         {channels.length ? (
           <div className="grid gap-2 sm:grid-cols-2">
             {channels.map((c) => (
-              <label key={c.id} className="panel flex cursor-pointer items-center gap-3 p-3.5 has-checked:border-brand">
-                <input type="checkbox" className="size-5 shrink-0" checked={!off.includes(c.id)} onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== c.id) : [...off, c.id])} />
-                <span className="grid min-w-0"><span className="font-medium">{label(c.platform)}<span className="sr-only"> · </span></span><span className="text-sm break-words text-muted">{c.accountName}{c.mode === 'manual' ? ' · you post it by hand' : ''}</span></span>
+              <label key={c.id} className="panel flex cursor-pointer items-center gap-3 p-3.5 has-checked:border-brand has-disabled:cursor-default has-disabled:opacity-60">
+                <input type="checkbox" className="size-5 shrink-0" checked={!off.includes(c.id) && !cannot(c)} disabled={!!cannot(c)} onChange={(e) => setOff(e.target.checked ? off.filter((x) => x !== c.id) : [...off, c.id])} />
+                <span className="grid min-w-0"><span className="font-medium">{label(c.platform)}<span className="sr-only"> · </span></span><span className="text-sm break-words text-muted">{c.accountName}{cannot(c) ? ` · ${cannot(c)}` : c.mode === 'manual' ? ' · you post it by hand' : ''}</span></span>
               </label>
             ))}
           </div>
         ) : <p>No account is connected yet. <Link className="underline" href={`/app/b/${brandId}/publish/channels`}>Connect one</Link>.</p>}
       </fieldset>
+
+      {tooLongForX ? (
+        <div className="field">
+          <label className="label" htmlFor={`${id}-x`}>Shorter text for X</label>
+          <textarea id={`${id}-x`} className="input h-auto py-2.5" rows={3} lang={language} value={forX} aria-describedby={`${id}-xh`} onChange={(e) => setForX(e.target.value)} />
+          <p id={`${id}-xh`} className={`hint num ${xLength(textForX) > X_MAX ? 'text-danger' : ''}`}>Your caption is too long for X. {xLength(textForX)} of {X_MAX} characters{text.cta.trim() ? ', with your call to action, which is added at the end' : ''}.</p>
+        </div>
+      ) : null}
+      {auto('x') && xLinks(tooLongForX ? textForX : whole).length ? <p className="text-sm text-muted">X charges more for a post with a link: about USD 0.20 instead of 0.015.</p> : null}
+      {auto('youtube') ? (
+        <fieldset className="panel grid gap-3 p-4">
+          <legend className="sr-only">For YouTube</legend>
+          <div className="field"><label className="label" htmlFor={`${id}-yt`}>YouTube title</label><input id={`${id}-yt`} className="input" lang={language} maxLength={YOUTUBE_TITLE} value={youtubeTitle} onChange={(e) => setTitle(e.target.value.replace(/[<>]/g, ''))} /></div>
+          <div className="field max-w-xs">
+            <label className="label" htmlFor={`${id}-yv`}>Who can see it on YouTube</label>
+            <select id={`${id}-yv`} className="input" value={visibility} onChange={(e) => setVisibility(e.target.value as typeof visibility)}><option value="public">Everyone (public)</option><option value="unlisted">Anyone with the link (unlisted)</option><option value="private">Only the channel (private)</option></select>
+          </div>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={kids} onChange={(e) => setKids(e.target.checked)} />This video is made for kids</label>
+          <p className="hint">The law asks this of every video. By posting, you confirm that the video follows the <a className="underline" href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">YouTube Terms of Service</a> and Community Guidelines, and breaks nobody’s copyright or privacy.</p>
+        </fieldset>
+      ) : null}
+      {auto('tiktok') ? <ForTikTok value={tiktok} photos={photosOnly} onChange={setTikTok} /> : null}
 
       {direct.can && later ? (
         <fieldset className="grid gap-3">
@@ -239,6 +296,26 @@ function Composer({ brandId, initial, channels, onAgain }: { brandId: string; in
         {direct.can ? <button type="button" className="btn btn-quiet h-11" disabled={busy} onClick={() => (later ? setLater(false) : pickLater())}>{later ? 'Post now instead' : 'Post later'}</button> : null}
       </div>
     </form>
+  );
+}
+
+/** What TikTok asks of every post: who may respond, and whether it promotes anything. */
+function ForTikTok({ value, photos, onChange }: { value: TikTok; photos: boolean; onChange: (v: TikTok) => void }) {
+  const box = (key: keyof TikTok, text: string) => (
+    <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 size-4 shrink-0" checked={value[key]} onChange={(e) => onChange({ ...value, [key]: e.target.checked })} />{text}</label>
+  );
+  return (
+    <fieldset className="panel grid gap-3 p-4">
+      <legend className="sr-only">For TikTok</legend>
+      <p className="font-medium">On TikTok, people may</p>
+      <div className="flex flex-wrap gap-x-6 gap-y-2">{box('comments', 'Comment')}{photos ? null : <>{box('duet', 'Duet')}{box('stitch', 'Stitch')}</>}</div>
+      {box('ownBrand', 'It promotes our own brand (TikTok labels it “Promotional content”)')}
+      {box('paidPartnership', 'Someone paid for it (TikTok labels it “Paid partnership”)')}
+      <p className="hint">
+        By posting, you agree to TikTok’s {value.paidPartnership ? <><a className="underline" href="https://www.tiktok.com/legal/page/global/bc-policy/en" target="_blank" rel="noreferrer">Branded Content Policy</a> and </> : null}
+        <a className="underline" href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noreferrer">Music Usage Confirmation</a>.
+      </p>
+    </fieldset>
   );
 }
 

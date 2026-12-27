@@ -6,20 +6,17 @@ import type { z } from '@hono/zod-openapi';
 import { and, eq, gt, isNotNull, lt } from 'drizzle-orm';
 import { config } from '../../../config.ts';
 import type * as C from '../../../contracts/publish.ts';
-import { metaLogins, publishChannels } from '../../../db/schema/publish.ts';
+import { metaLogins } from '../../../db/schema/publish.ts';
 import { isUuid, withBrand, withTenant, type Tx } from '../../../db/tenant.ts';
-import { ConflictError, NotFoundError, ValidationError } from '../../../http/errors.ts';
+import { NotFoundError, ValidationError } from '../../../http/errors.ts';
 import { logger } from '../../../log.ts';
 import { open, seal } from '../../../secrets.ts';
-import { foldText } from '../../../text/normalise.ts';
-import { audit } from '../../audit/index.ts';
 import { listBrands } from '../../brands/index.ts';
-import { saveChannelSecret } from '../channel-secrets.ts';
+import { connectAccount, matchAccount } from '../accounts.ts';
 import { listChannels, safeLink, type Channel } from '../channels.ts';
 import { graph, GRAPH_VERSION } from '../connectors/graph.ts';
 import { ConnectorError } from '../connectors/types.ts';
 import { metaReady } from './ready.ts';
-import { currentActor } from '../../../auth/context.ts';
 
 const TTL = 15 * 60_000;
 const FIELDS = 'id,name,link,access_token,instagram_business_account{id,username}';
@@ -131,22 +128,12 @@ async function authorizedPages(tx: Tx, brandId: string, id: string, lock = false
   return JSON.parse(open(row.sealed, aad(id)));
 }
 
-/** A name as the takeover compares it: a hand-posted channel is often named @handle. */
-const takeoverName = (s: string) => foldText(s.replace(/^@+/, ''));
-
-/** The channel this account already is (by its Meta id), else the hand-posted one of the same name it takes over. */
-const match = (channels: Channel[], platform: 'facebook' | 'instagram', externalId: string, name: string) => {
-  const mine = channels.filter((c) => c.platform === platform);
-  const own = mine.find((c) => c.externalId === externalId);
-  return { own, manual: own ? undefined : mine.find((c) => c.connector === 'manual' && takeoverName(c.accountName) === takeoverName(name)) };
-};
-
 /** The login's Pages for the picker: no tokens. */
 export async function loginPages(tx: Tx, brandId: string, id: string): Promise<z.infer<typeof C.MetaLogin>> {
   const granted = await authorizedPages(tx, brandId, id);
   const channels = await listChannels(tx, brandId);
   const state = (platform: 'facebook' | 'instagram', externalId: string, name: string) => {
-    const { own, manual } = match(channels, platform, externalId, name);
+    const { own, manual } = matchAccount(channels, platform, externalId, name);
     return { connected: own?.status === 'connected', replaces: manual?.accountName ?? null };
   };
   return {
@@ -168,33 +155,12 @@ export async function addMetaChannels(tx: Tx, brandId: string, id: string, pick:
   const out: Channel[] = [];
   for (const p of new Set(pick.facebook)) {
     const page = facebook.get(p)!;
-    out.push(await connect(tx, brandId, 'facebook', page.id, page.name, page.link, page.token));
+    out.push(await connectAccount(tx, brandId, { platform: 'facebook', externalId: page.id, name: page.name, link: page.link, secret: { token: page.token }, connector: 'meta', through: 'Facebook Login' }));
   }
   for (const i of new Set(pick.instagram)) {
     const ig = instagram.get(i)!;
-    out.push(await connect(tx, brandId, 'instagram', ig.id, ig.username, safeLink(`https://www.instagram.com/${encodeURIComponent(ig.username)}`), ig.token));
+    out.push(await connectAccount(tx, brandId, { platform: 'instagram', externalId: ig.id, name: ig.username, link: safeLink(`https://www.instagram.com/${encodeURIComponent(ig.username)}`), secret: { token: ig.token }, connector: 'meta', through: 'Facebook Login' }));
   }
   await tx.update(metaLogins).set({ status: 'used', sealed: null }).where(and(eq(metaLogins.id, id), eq(metaLogins.brandId, brandId)));
   return out;
-}
-
-async function connect(
-  tx: Tx, brandId: string, platform: 'facebook' | 'instagram', externalId: string, name: string, link: string | null, token: string,
-): Promise<Channel> {
-  const channels = await listChannels(tx, brandId);
-  const { own, manual } = match(channels, platform, externalId, name);
-  const found = own ?? manual;
-  // The exact comparison the channels_account unique index makes, so the owner is told which name clashes.
-  if (channels.some((c) => c.platform === platform && c.accountName === name && c.id !== found?.id))
-    throw new ConflictError(`Another ${platform} channel is already named ${name}: rename it, then add this ${platform === 'facebook' ? 'Page' : 'account'} again`);
-  const v = { connector: 'meta', mode: 'api', externalId, accountName: name, accountUrl: link, status: 'connected', lastVerifiedAt: new Date() } as const;
-  const [c] = found
-    ? await tx.update(publishChannels).set(v).where(and(eq(publishChannels.id, found.id), eq(publishChannels.brandId, brandId))).returning()
-    : await tx.insert(publishChannels).values({ brandId, platform, ...v }).returning();
-  await saveChannelSecret(tx, brandId, c!.id, { token });
-  await audit(tx, {
-    brandId, actor: currentActor(), action: 'publish.channel.connect', objectType: 'channel', objectId: c!.id, result: 'ok',
-    reason: `${platform} ${name} through Facebook Login${manual ? `, taking over the hand-posted channel ${manual.accountName}` : own ? ', reconnected' : ''}`,
-  });
-  return c!;
 }

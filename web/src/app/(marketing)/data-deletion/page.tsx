@@ -23,6 +23,12 @@ export default function DataDeletion() {
       </ol>
       <p>Removing it also removes its access to the Instagram accounts connected through that Facebook login.</p>
 
+      <p>
+        TikTok, LinkedIn, YouTube, X and Threads: in Prachaar, open <strong>Posts</strong>, then <strong>Channels</strong>, and choose <strong>Disconnect</strong> beside the account. Its login is deleted from
+        Prachaar at once. You can also remove Prachaar in the platform&apos;s own settings; for YouTube, on Google&apos;s{' '}
+        <a href="https://security.google.com/settings/security/permissions">permissions page</a>.
+      </p>
+
       <h2>2. Ask us to delete your data</h2>
       <p>
         Email <a href={`mailto:${CONTACT}?subject=Delete%20my%20data`}>{CONTACT}</a> with the subject <strong>Delete my data</strong>. Tell us:
@@ -32,8 +38,8 @@ export default function DataDeletion() {
         <li>if you are not a Prachaar user (for example, you commented on a brand&apos;s Page, or a brand added you as a contact), which brand it was and the name, email address or phone number it may hold.</li>
       </ul>
       <p>
-        We reply within 7 days, may ask you to confirm the request comes from you, and delete the data within 30 days. That covers your account, the access tokens, the Facebook and Instagram
-        data we stored (posts, comments, messages and their numbers) and contact records. We then write to tell you it is done, with a reference for the request.
+        We reply within 7 days, may ask you to confirm the request comes from you, and delete the data within 30 days. That covers your account, the access tokens, the
+        data we stored from your connected accounts (posts, comments, messages and their numbers) and contact records. We then write to tell you it is done, with a reference for the request.
       </p>
 
       <h2>What we may keep</h2>

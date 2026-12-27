@@ -5249,6 +5249,7 @@
           "youtube",
           "linkedin",
           "x",
+          "threads",
           "whatsapp",
           "email",
           "website"
@@ -6973,6 +6974,7 @@
               "youtube",
               "linkedin",
               "x",
+              "threads",
               "whatsapp",
               "email",
               "website"
@@ -7957,6 +7959,7 @@
                 "youtube",
                 "linkedin",
                 "x",
+                "threads",
                 "whatsapp",
                 "email",
                 "website"
@@ -7970,6 +7973,9 @@
               "$ref": "#/components/schemas/StudioVariant"
             },
             "description": "Per-channel variants of the master copies."
+          },
+          "options": {
+            "$ref": "#/components/schemas/StudioPostOptions"
           }
         },
         "required": [
@@ -8165,6 +8171,7 @@
                   "youtube",
                   "linkedin",
                   "x",
+                  "threads",
                   "whatsapp",
                   "email",
                   "website"
@@ -8178,6 +8185,69 @@
           }
         ],
         "description": "A copy written for one channel, under that channel's limits. At most one per channel and language."
+      },
+      "StudioPostOptions": {
+        "type": "object",
+        "properties": {
+          "youtube": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[^<>]*$"
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "unlisted",
+                  "private"
+                ]
+              },
+              "madeForKids": {
+                "type": "boolean",
+                "description": "The person's own answer to YouTube's \"made for kids\" question."
+              }
+            },
+            "required": [
+              "title",
+              "visibility",
+              "madeForKids"
+            ]
+          },
+          "tiktok": {
+            "type": "object",
+            "properties": {
+              "comments": {
+                "type": "boolean"
+              },
+              "duet": {
+                "type": "boolean"
+              },
+              "stitch": {
+                "type": "boolean"
+              },
+              "ownBrand": {
+                "type": "boolean",
+                "description": "It promotes the brand itself: TikTok labels it \"Promotional content\"."
+              },
+              "paidPartnership": {
+                "type": "boolean",
+                "description": "It promotes someone else for payment: TikTok labels it \"Paid partnership\"."
+              }
+            },
+            "required": [
+              "comments",
+              "duet",
+              "stitch",
+              "ownBrand",
+              "paidPartnership"
+            ]
+          }
+        },
+        "description": "own drafts: the choices made for one platform."
       },
       "StudioLeftOut": {
         "type": "object",
@@ -8398,13 +8468,14 @@
                 "youtube",
                 "linkedin",
                 "x",
+                "threads",
                 "whatsapp",
                 "email",
                 "website"
               ]
             },
             "minItems": 1,
-            "maxItems": 9
+            "maxItems": 10
           },
           "copies": {
             "type": "array",
@@ -8413,6 +8484,16 @@
             },
             "minItems": 1,
             "maxItems": 10
+          },
+          "options": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudioPostOptions"
+              },
+              {
+                "description": "What the person chose for one platform. Part of the post, so the approval covers it."
+              }
+            ]
           }
         },
         "required": [
@@ -8535,14 +8616,25 @@
                 "youtube",
                 "linkedin",
                 "x",
+                "threads",
                 "whatsapp",
                 "email",
                 "website"
               ]
             },
             "minItems": 1,
-            "maxItems": 9,
+            "maxItems": 10,
             "description": "own drafts only: replaces the platforms."
+          },
+          "options": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StudioPostOptions"
+              },
+              {
+                "description": "own drafts only: replaces every platform choice."
+              }
+            ]
           },
           "variants": {
             "type": "array",
@@ -8940,6 +9032,7 @@
               "youtube",
               "linkedin",
               "x",
+              "threads",
               "whatsapp",
               "email",
               "website"
@@ -10368,6 +10461,7 @@
           "youtube",
           "linkedin",
           "x",
+          "threads",
           "whatsapp",
           "email",
           "website"
@@ -10438,14 +10532,19 @@
               "manual",
               "api"
             ],
-            "description": "manual: the owner posts by hand at the scheduled time. api: a connector posts it (Meta for a Facebook Page or an Instagram account)."
+            "description": "manual: the owner posts by hand at the scheduled time. api: a connector posts it."
           },
           "connector": {
             "type": "string",
             "enum": [
               "manual",
               "mock",
-              "meta"
+              "meta",
+              "tiktok",
+              "linkedin",
+              "youtube",
+              "x",
+              "threads"
             ]
           },
           "accountName": {
@@ -10472,6 +10571,14 @@
             "type": "string",
             "example": "2026-12-01T04:15:00.000Z",
             "description": "ISO 8601 timestamp, UTC"
+          },
+          "loginEndsAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "2026-12-01T04:15:00.000Z",
+            "description": "When the account must be connected again, on a platform whose login cannot be renewed (LinkedIn). null otherwise."
           }
         },
         "required": [
@@ -10483,7 +10590,8 @@
           "accountUrl",
           "status",
           "lastVerifiedAt",
-          "createdAt"
+          "createdAt",
+          "loginEndsAt"
         ]
       },
       "PublishChannelCreate": {
@@ -11311,6 +11419,115 @@
           "instagram"
         ],
         "description": "Creates or reconnects one channel per id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login."
+      },
+      "PublishProviderState": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/PublishProvider"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean",
+            "description": "False while this server lacks the platform's app settings: accounts there are posted to by hand."
+          }
+        },
+        "required": [
+          "provider",
+          "name",
+          "ready"
+        ]
+      },
+      "PublishProvider": {
+        "type": "string",
+        "enum": [
+          "tiktok",
+          "linkedin",
+          "youtube",
+          "x",
+          "threads"
+        ]
+      },
+      "PublishPlatformLogin": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/PublishProvider"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "connected": {
+                  "type": "boolean",
+                  "description": "Already a connected channel. Ticking it again replaces its login."
+                },
+                "replaces": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The hand-posted channel of the same name this takes over, or null. Its scheduled posts then go out automatically."
+                },
+                "endsElsewhere": {
+                  "type": "boolean",
+                  "description": "Another brand here was connected to this account, and this sign-in has ended that connection (X allows one at a time)."
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "link",
+                "connected",
+                "replaces",
+                "endsElsewhere"
+              ]
+            },
+            "description": "The accounts the login may post to; empty when it granted none."
+          }
+        },
+        "required": [
+          "provider",
+          "name",
+          "accounts"
+        ],
+        "description": "A finished sign-in at a platform, for 15 minutes or until its accounts are added."
+      },
+      "PublishPlatformPick": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "description": "Creates or reconnects one channel per account id: the channel already made for it, else a hand-posted channel of the same name, else a new one. An id this login did not grant is refused with 400 and nothing changes. Ends the login."
       },
       "InboxList": {
         "type": "object",
@@ -28229,6 +28446,64 @@
         }
       }
     },
+    "/api/brands/{brandId}/publish/channels/{id}/disconnect": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Its login is deleted and ended at the platform; its posts are blocked until the account is connected again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishChannel"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/brands/{brandId}/publish/capabilities": {
       "get": {
         "tags": [
@@ -29259,6 +29534,310 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PublishMetaPick"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The channels made or reconnected",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishChannel"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/connect": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The platforms whose accounts can be connected through their own sign-in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PublishProviderState"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/connect/{provider}": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PublishProvider"
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishMetaConnect"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/publish/connect/{provider}/callback": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "description": "The platform's redirect after its consent page, outside /brands/{brandId} since a platform needs one fixed redirect URI. The brand comes from state.",
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/PublishProvider"
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "code",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "state",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "error",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "To the Channels screen: ?login=<login id>, else ?connect_error=<reason>",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A state that is not one of ours",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/sign-ins/{id}": {
+      "get": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishPlatformLogin"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error: `{ error: { code, message } }`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brandId}/publish/sign-ins/{id}/channels": {
+      "post": {
+        "tags": [
+          "publish"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "0196f3c2-0000-7000-8000-000000000000"
+            },
+            "required": true,
+            "name": "brandId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishPlatformPick"
               }
             }
           }

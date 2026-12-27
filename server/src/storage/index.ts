@@ -41,6 +41,12 @@ export async function getObject(key: string): Promise<Uint8Array> {
   return res.Body!.transformToByteArray();
 }
 
+/** Bytes from..to (inclusive) of a stored object, so a large video is never held whole. */
+export async function getObjectRange(key: string, from: number, to: number): Promise<Uint8Array> {
+  const res = await client.send(new GetObjectCommand({ Bucket, Key: key, Range: `bytes=${from}-${to}` }));
+  return res.Body!.transformToByteArray();
+}
+
 /** The stored object's size in bytes (HEAD, no body); throws when it is missing. */
 export async function objectSize(key: string): Promise<number> {
   return (await client.send(new HeadObjectCommand({ Bucket, Key: key }))).ContentLength ?? 0;
@@ -63,14 +69,14 @@ export async function presignUpload(key: string, contentType: string, maxBytes: 
 }
 
 /** A short-lived download URL. Anything but a raster image comes back as an attachment, never inline. */
-export async function presignDownload(key: string): Promise<string> {
+export async function presignDownload(key: string, expiresIn = EXPIRES_IN): Promise<string> {
   const ext = key.slice(key.lastIndexOf('.') + 1).toLowerCase();
   const command = new GetObjectCommand({
     Bucket,
     Key: key,
     ResponseContentDisposition: RASTER.has(ext) ? undefined : 'attachment',
   });
-  return getSignedUrl(client, command, { expiresIn: EXPIRES_IN });
+  return getSignedUrl(client, command, { expiresIn });
 }
 
 /** Creates the bucket if it is missing. Runs at startup and in tests. */
