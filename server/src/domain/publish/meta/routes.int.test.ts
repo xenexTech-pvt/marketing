@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { launchTestWorkflows, testDb, type TestDb } from '../../../../test/helpers.ts';
+import { createApp as createAppAs } from '../../../app.ts';
 import { createApp } from '../../../test-app.ts';
 import { config } from '../../../config.ts';
 import { withBrand } from '../../../db/tenant.ts';
@@ -126,6 +127,30 @@ describe('connecting Facebook and Instagram', () => {
       config.META_APP_ID = 'app-1';
     }
     expect(await t.adminQuery(`select 1 from meta_logins where brand_id = $1`, [brand])).toEqual([]);
+  });
+
+  it('an Approver of the brand connects its accounts, all the way through; an Editor and another brand\'s Approver cannot', async () => {
+    const [brand, other] = [await t.makeBrand(), await t.makeBrand()];
+    const as = (role: 'approver' | 'editor', b: string) => {
+      const mine = createAppAs(async () => ({ tenantId: t.tenantId, userId: role, email: `${role}@example.test`, name: role, isOwner: false, brandRoles: { [b]: role } }));
+      return async (method: string, path: string, body?: unknown) => {
+        const res = await mine.request(`/api${path}`, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+        const text = await res.text();
+        return { status: res.status, location: res.headers.get('location'), body: text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : text };
+      };
+    };
+    const person = as('approver', brand);
+    const started = await person('POST', `${p(brand)}/meta/connect`);
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    const back = `/publish/meta/callback?${new URLSearchParams({ code: CODE, state: new URL(started.body.url).searchParams.get('state')! })}`;
+    expect((await as('editor', brand)('GET', back)).status).toBe(403);
+    expect((await as('approver', other)('GET', back)).status).toBe(403);
+    const done = await person('GET', back);
+    expect(done.status).toBe(302);
+    const added = await person('POST', `${p(brand)}/meta/logins/${param(done.location, 'meta')}/channels`, { facebook: ['page1'], instagram: ['ig1'] });
+    expect(added.body.map((c: any) => [c.platform, c.status])).toEqual([['facebook', 'connected'], ['instagram', 'connected']]);
+    expect((await person('POST', `${p(brand)}/channels`, { platform: 'tiktok', accountName: '@acme' })).status).toBe(201);
+    expect((await as('editor', brand)('POST', `${p(brand)}/meta/connect`)).status).toBe(403);
   });
 
   it("connect returns Meta's dialog with config_id, the redirect URI and a state of brand.nonce", async () => {

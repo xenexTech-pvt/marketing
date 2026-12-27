@@ -23,7 +23,7 @@ const HELP: Record<StepKey, string> = {
   voice: 'How the brand should sound. Every caption uses it.',
   products: 'What the brand sells and what it costs. A price counts only once it is approved.',
   audience: 'Who the brand sells to: their pains and where they spend time.',
-  channels: 'Where posts will go. An Owner connects the accounts in Publish.',
+  channels: 'Where posts will go. An Owner or Approver connects the accounts in Posts.',
   review: 'How ready the brand is, and what each stage still needs.',
 };
 

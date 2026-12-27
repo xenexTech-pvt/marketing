@@ -21,7 +21,7 @@ function RoleFields({ brands, owner, grants, idPrefix }: { brands: { id: string;
     <fieldset className="grid gap-3">
       <legend className="label pb-1">Role</legend>
       <label className="flex items-center gap-2"><input type="checkbox" name="owner" className="size-4" checked={isOwner} onChange={(e) => setOwner(e.target.checked)} />Owner of every brand</label>
-      {isOwner ? <p className="hint">An Owner can do everything: spend, connect channels, approve, and manage people.</p> : (
+      {isOwner ? <p className="hint">An Owner can do everything: spend, connect accounts, approve, and manage people.</p> : (
         <div className="grid gap-2">
           {brands.map((b) => (
             <div key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
@@ -34,7 +34,7 @@ function RoleFields({ brands, owner, grants, idPrefix }: { brands: { id: string;
               </select>
             </div>
           ))}
-          {brands.length ? <p className="hint">For someone who runs your accounts, choose Approver. To let them post without a second person, turn on “Approvers can post and reply on their own” in the brand’s Approve settings.</p> : null}
+          {brands.length ? <p className="hint">For someone who runs your accounts, choose Approver: they can connect accounts and approve posts. To let them post without a second person, turn on “Approvers can post and reply on their own” in the brand’s Approve settings.</p> : null}
           {brands.length === 0 ? <p className="hint">There are no brands yet. Make an Owner, or create a brand first.</p> : null}
         </div>
       )}

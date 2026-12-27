@@ -31,7 +31,7 @@ export function Channels() {
           <h2 id="ch-h" className="text-xl font-semibold">Your channels</h2>
           <Async q={channels} what="channels">
             {(list) => list.length ? (
-              <WriteScope need="owner"><ul className="grid gap-3">{list.map((c) => <Row key={c.id} brandId={brandId} c={c} />)}</ul></WriteScope>
+              <WriteScope need="approver"><ul className="grid gap-3">{list.map((c) => <Row key={c.id} brandId={brandId} c={c} />)}</ul></WriteScope>
             ) : (
               <StateBlock state="empty" title="No channels yet">Add the first account you post to, such as your Facebook page.</StateBlock>
             )}
@@ -39,7 +39,7 @@ export function Channels() {
           {failure ? <StateBlock state="error" title="Facebook and Instagram were not connected">{failure}</StateBlock> : null}
           {login ? <MetaPicker brandId={brandId} id={login} onAdded={() => setAdded(true)} /> : null}
           <LiveStatus message={added ? 'Channels added.' : ''} />
-          <WriteScope need="owner" quiet>
+          <WriteScope need="approver" quiet>
             {channels.data ? <MetaConnect brandId={brandId} channels={channels.data} /> : null}
             <AddForm brandId={brandId} />
           </WriteScope>

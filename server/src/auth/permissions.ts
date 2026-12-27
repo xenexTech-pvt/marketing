@@ -5,20 +5,19 @@ const W = /^(POST|PUT|PATCH|DELETE)$/;
 
 /**
  * The one permission map: the least role that may call a route under /api/brands/{brandId}. The first rule that matches wins.
- * A read is Viewer. A write is Editor unless listed. Approver is what approves or publishes (and includes Editor); Owner is what
- * spends, connects, sets up the AI, or changes the brand's own rules. Rules that depend on the data, such as approving your own
+ * A read is Viewer. A write is Editor unless listed. Approver is what approves, publishes or connects the accounts that are published to
+ * (and includes Editor); Owner is what spends, sets up the AI, or changes the brand's own rules. Rules that depend on the data, such as approving your own
  * work, are checked where the data is (domain/approve).
  */
 const RULES: Rule[] = [
   {method:/^POST$/,path:/^\/studio\/drafts\/own$/,role:'editor'},
   // A rewrite is one priced model call on a draft's copy; nothing is saved until an edit accepts it.
   { method: /^POST$/, path: /^\/studio\/drafts\/[^/]+\/rewrite$/, role: 'editor' },
-  // Connections, AI setup, budget and the brand's own rules: Owner.
+  // AI setup, budget and the brand's own rules: Owner. The accounts a brand posts to are the Approver's (`/publish/` below).
   { method: W, path: /^\/settings\//, role: 'owner' },
   { method: W, path: /^\/roles(\/|$)/, role: 'owner' },
   { method: W, path: /^\/workflows\/emergency$/, role: 'owner' },
   { method: W, path: /^\/workflows\//, role: 'approver' },
-  { method: W, path: /^\/publish\/(channels|meta)(\/|$)/, role: 'owner' },
   { method: W, path: /^\/publish\/settings$/, role: 'owner' },
   { method: W, path: /^\/approve\/settings$/, role: 'owner' },
   { method: W, path: /^\/paid\/settings$/, role: 'owner' },

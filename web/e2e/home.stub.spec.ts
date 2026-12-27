@@ -104,8 +104,11 @@ test('the brand list shows every brand\'s accounts, and creates a post for one',
   await expect(page.getByRole('link', { name: 'Connect accounts for Patan Crafts' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Create a post for Patan Crafts' })).toHaveCount(0);
 
-  // A person who runs the accounts posts from here; connecting stays with an Owner.
+  // The person who runs the accounts connects them and posts from here; an Editor only writes posts.
   await signInAs(page, { ...OWNER_ME, isOwner: false, brands: [B, 'brand-2', 'brand-3'].map((id) => ({ id, role: 'approver' })) });
+  await page.goto('/app/brands');
+  await expect(page.getByRole('link', { name: 'Connect accounts for Patan Crafts' })).toBeVisible();
+  await signInAs(page, { ...OWNER_ME, isOwner: false, brands: [B, 'brand-2', 'brand-3'].map((id) => ({ id, role: 'editor' })) });
   await page.goto('/app/brands');
   await expect(page.getByRole('link', { name: 'Create a post for Himal Pashmina' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Connect accounts|Reconnect/ })).toHaveCount(0);

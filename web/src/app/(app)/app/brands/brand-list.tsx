@@ -74,7 +74,7 @@ export function BrandList() {
 function Accounts({ brand }: { brand: Schemas['Brand'] }) {
   const q = useChannels(brand.id);
   const canPost = useCan('editor', brand.id);
-  const canConnect = useCan('owner', brand.id);
+  const canConnect = useCan('approver', brand.id);
   const list = q.data?.filter((c) => c.status !== 'disabled') ?? [];
   const connect = `/app/b/${brand.id}/publish/channels`;
   return (
