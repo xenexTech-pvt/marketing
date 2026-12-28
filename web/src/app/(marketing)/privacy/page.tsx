@@ -10,7 +10,8 @@ export default function Privacy() {
   return (
     <LegalPage title="Privacy policy">
       <p>
-        Prachaar is a marketing tool made by Xenextech in Nepal. Brands use it to plan, write, approve and publish their marketing.
+        Prachaar is a marketing tool made by <strong>Xenex Tech Education Pvt. Ltd.</strong> (&ldquo;Xenextech&rdquo;, &ldquo;we&rdquo;), <a href="https://xenextech.com">xenextech.com</a>, a company
+        registered in Nepal with its registered office at Traffic Chowk, Butwal-6, Rupandehi 32907. Brands use it to plan, write, approve and publish their marketing.
         This page says what we collect, why, who we share it with, how long we keep it and how to have it deleted. Questions go to{' '}
         <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.
       </p>
@@ -70,7 +71,7 @@ export default function Privacy() {
       <h2>How long we keep it</h2>
       <ul>
         <li>Account data: while the account is open. When an Owner removes a person, they lose access at once.</li>
-        <li>A brand&apos;s data, including the data from its connected accounts and its contacts: while the brand uses Prachaar, then deleted within 30 days of the brand leaving, or of a deletion request.</li>
+        <li>A brand&apos;s data, including the data from its connected accounts and its contacts: while the brand uses Prachaar, then deleted within 30 days of the brand leaving, or of a deletion request. Data from LinkedIn is deleted within 10 days and data from YouTube within 7.</li>
         <li>The record of who approved and published what: kept as long as the brand&apos;s data, because it shows what went out under the brand&apos;s name.</li>
         <li>Daily backups of the database are kept for 14 days, then deleted.</li>
       </ul>

@@ -4,6 +4,8 @@ Prachaar posts to each platform through that platform's own API, with an app reg
 
 Read in each platform's documentation on 2026-12-27. Rules and prices change: check the page before you act on a number.
 
+Drafted answers for the LinkedIn and TikTok forms, and the icons, are in [platform-apps/](platform-apps/application-answers.md). X is on hold (2026-12-27): its settings stay unset and it is posted to by hand.
+
 ## What to expect
 
 | Platform | First real post | What stands in the way | Cost |
@@ -19,7 +21,7 @@ Do Threads, YouTube, X and the LinkedIn profile app first. Send the LinkedIn Pag
 
 ## Before any of them
 
-- **One company everywhere.** Use the registered company, Xenextech: the same legal name, `xenextech.com`, an email on that domain and the company's own LinkedIn Page. A mismatch is the usual reason for a refusal. Prachaar is the product's name, not the applicant.
+- **One company everywhere.** Use the registered company: the same legal name (**Xenex Tech Education Pvt. Ltd.**, Traffic Chowk, Butwal-6, Rupandehi 32907, as on xenextech.com), `xenextech.com`, an email on that domain and the company's own LinkedIn Page. A mismatch is the usual reason for a refusal. Prachaar is the product's name, not the applicant.
 - **Privacy policy:** `https://pr.xenextech.com/privacy`. **Data deletion:** `https://pr.xenextech.com/data-deletion`. **Website of the product:** `https://pr.xenextech.com`.
 - **Terms of service:** we have no page for this yet. YouTube's audit and LinkedIn's second tier ask for one.
 - **Icon:** the mascot's head on white, 1024 x 1024.

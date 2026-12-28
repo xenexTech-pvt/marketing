@@ -38,7 +38,7 @@ export default function DataDeletion() {
         <li>if you are not a Prachaar user (for example, you commented on a brand&apos;s Page, or a brand added you as a contact), which brand it was and the name, email address or phone number it may hold.</li>
       </ul>
       <p>
-        We reply within 7 days, may ask you to confirm the request comes from you, and delete the data within 30 days. That covers your account, the access tokens, the
+        We reply within 7 days, may ask you to confirm the request comes from you, and delete the data within 30 days (data from LinkedIn within 10 days, and from YouTube within 7). That covers your account, the access tokens, the
         data we stored from your connected accounts (posts, comments, messages and their numbers) and contact records. We then write to tell you it is done, with a reference for the request.
       </p>
 
